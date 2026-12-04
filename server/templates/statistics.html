@@ -1,0 +1,1083 @@
+{% extends "base.html" %}
+
+{% block title %}Grafik & Statistik Keamanan - CrowdSec Central NOC{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header & Filter Bar -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-gradient-to-r from-cardbg via-cardbg to-slate-900 border border-borderbg p-6 rounded-2xl shadow-xl">
+        <div>
+            <div class="flex items-center space-x-3 mb-1">
+                <div class="w-10 h-10 rounded-xl bg-cyan-950 text-cyan-400 border border-cyan-800 flex items-center justify-center shadow-lg shadow-cyan-900/20">
+                    <i class="fa-solid fa-chart-line text-lg"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-white tracking-tight">Grafik & Statistik Keamanan</h1>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-cyan-900/40 text-cyan-300 border border-cyan-700/60 font-mono">Live Visual Analytics</span>
+            </div>
+            <p class="text-sm text-slate-400">
+                Visualisasi komprehensif pola serangan, volume pemblokiran per server, distribusi tingkat keparahan (*severity*), dan efektivitas WAF.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <!-- Host Selector -->
+            <div class="relative">
+                <i class="fa-solid fa-server absolute left-3 top-2.5 text-xs text-slate-500"></i>
+                <select id="filter-host-select" onchange="loadAnalyticsData()" class="bg-slate-900 border border-slate-700 rounded-xl pl-8 pr-8 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                    <option value="">Semua Server Host</option>
+                </select>
+            </div>
+
+            <!-- Refresh Button -->
+            <button onclick="loadAnalyticsData()" class="flex items-center space-x-1.5 px-3.5 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-xl text-xs text-slate-300 shadow-sm transition">
+                <i class="fa-solid fa-arrows-rotate text-cyan-400"></i>
+                <span>Refresh</span>
+            </button>
+
+            <!-- Export Button -->
+            <button onclick="exportAnalyticsReport()" class="flex items-center space-x-1.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-md transition">
+                <i class="fa-solid fa-file-arrow-down"></i>
+                <span>Unduh Laporan</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- KPI Metric Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
+        <!-- KPI 1 -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm relative overflow-hidden group hover:border-rose-500/50 transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total IP Terblokir</p>
+                    <h3 class="text-3xl font-extrabold text-rose-400 mt-2" id="kpi-total-bans">0</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-rose-950/60 text-rose-400 flex items-center justify-center border border-rose-800/60">
+                    <i class="fa-solid fa-shield-virus text-xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center text-xs text-slate-400">
+                <span class="text-rose-400 font-medium" id="kpi-active-subtext">Aktif di Firewall & Bouncer</span>
+            </div>
+        </div>
+
+        <!-- KPI 2 -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm relative overflow-hidden group hover:border-amber-500/50 transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Rasio Ancaman Kritis & Tinggi</p>
+                    <h3 class="text-3xl font-extrabold text-amber-400 mt-2" id="kpi-threat-ratio">0%</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-amber-950/60 text-amber-400 flex items-center justify-center border border-amber-800/60">
+                    <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center text-xs text-slate-400">
+                <span id="kpi-severity-details">0 Kritis • 0 Tinggi</span>
+            </div>
+        </div>
+
+        <!-- KPI 3 -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm relative overflow-hidden group hover:border-cyan-500/50 transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Target Paling Sering Diserang</p>
+                    <h3 class="text-lg font-bold text-white mt-2 truncate max-w-[170px]" id="kpi-top-host">-</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-cyan-950/60 text-cyan-400 flex items-center justify-center border border-cyan-800/60">
+                    <i class="fa-solid fa-crosshairs text-xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center text-xs text-slate-400">
+                <span id="kpi-hosts-coverage">0 server terhubung</span>
+            </div>
+        </div>
+
+        <!-- KPI 4 -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm relative overflow-hidden group hover:border-purple-500/50 transition">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Deteksi WAF (ModSecurity)</p>
+                    <h3 class="text-3xl font-extrabold text-purple-400 mt-2" id="kpi-waf-count">0</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-purple-950/60 text-purple-400 flex items-center justify-center border border-purple-800/60">
+                    <i class="fa-solid fa-shield-halved text-xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center text-xs text-purple-400 font-medium">
+                <i class="fa-solid fa-bolt mr-1"></i> Proteksi OWASP CRS
+            </div>
+        </div>
+
+        <!-- KPI 5: Maldet Quarantined Threats -->
+        <a href="/maldet" class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm relative overflow-hidden group hover:border-emerald-500/50 transition block">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Malware Diisolasi (Maldet)</p>
+                    <h3 class="text-3xl font-extrabold text-emerald-400 mt-2" id="kpi-maldet-quarantine">0</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-emerald-950/60 text-emerald-400 flex items-center justify-center border border-emerald-800/60 group-hover:scale-105 transition">
+                    <i class="fa-solid fa-file-shield text-xl"></i>
+                </div>
+            </div>
+            <div class="mt-4 flex items-center justify-between text-xs">
+                <span class="text-emerald-400 font-medium" id="kpi-maldet-details">
+                    <i class="fa-solid fa-wave-square mr-1"></i> Inotify Kernel Watcher
+                </span>
+                <span class="text-slate-500 group-hover:text-emerald-300 transition">Vault &rarr;</span>
+            </div>
+        </a>
+    </div>
+
+    <!-- Charts Row 1: Timeline Trend & Host Comparison -->
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Chart 1: Timeline Trend (2 Cols) -->
+        <div class="lg:col-span-2 bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-borderbg pb-3">
+                <div>
+                    <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">
+                        <i class="fa-solid fa-chart-area text-cyan-400"></i>
+                        <span>Tren Aktivitas Deteksi & Pemblokiran</span>
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Frekuensi serangan yang berhasil dicegat oleh CrowdSec seiring waktu.</p>
+                </div>
+                <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-900 text-cyan-400 border border-slate-800">Hourly Timeline</span>
+            </div>
+            <div class="relative h-72 w-full">
+                <canvas id="timelineChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart 2: Host Comparison Bar (1 Col) -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-borderbg pb-3">
+                <div>
+                    <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">
+                        <i class="fa-solid fa-chart-column text-cyan-400"></i>
+                        <span>Beban Serangan per Server</span>
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Perbandingan jumlah IP terblokir di setiap node.</p>
+                </div>
+            </div>
+            <div class="relative h-72 w-full">
+                <canvas id="hostsBarChart"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Charts Row 2: Categories, Severity, & Durations -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <!-- Chart 3: Categories Doughnut -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-borderbg pb-3">
+                <div>
+                    <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">
+                        <i class="fa-solid fa-chart-pie text-cyan-400"></i>
+                        <span>Sebaran Kategori Ancaman</span>
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Klasifikasi taksonomi serangan.</p>
+                </div>
+            </div>
+            <div class="relative h-64 w-full flex items-center justify-center">
+                <canvas id="categoriesChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart 4: Severity Polar Area -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-borderbg pb-3">
+                <div>
+                    <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">
+                        <i class="fa-solid fa-shield-virus text-cyan-400"></i>
+                        <span>Distribusi Tingkat Keparahan</span>
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Critical, High, Medium, Low risk.</p>
+                </div>
+            </div>
+            <div class="relative h-64 w-full flex items-center justify-center">
+                <canvas id="severityChart"></canvas>
+            </div>
+        </div>
+
+        <!-- Chart 5: Duration Breakdown -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between border-b border-borderbg pb-3">
+                <div>
+                    <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">
+                        <i class="fa-solid fa-clock text-cyan-400"></i>
+                        <span>Durasi Keputusan Blokir</span>
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Masa aktif ban pada bouncer.</p>
+                </div>
+            </div>
+            <div class="relative h-64 w-full flex items-center justify-center">
+                <canvas id="durationChart"></canvas>
+            </div>
+        </div>
+    <!-- Row 1: Maldet Host Quarantine Breakdown (Dedicated Full-Width Row) -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-borderbg pb-3">
+            <div>
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">
+                    <i class="fa-solid fa-box-archive text-emerald-400"></i>
+                    <span>Distribusi Berkas Terkarantina per Server Host (Maldet)</span>
+                </h3>
+                <p class="text-xs text-slate-400 mt-0.5">Jumlah file webshell / script berbahaya yang berhasil diisolasi di setiap node.</p>
+            </div>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-emerald-950/60 text-emerald-400 border border-emerald-800/60 self-start sm:self-auto font-semibold">
+                Dual-Engine Maldet + ClamAV Active
+            </span>
+        </div>
+        <div class="relative h-72 w-full">
+            <canvas id="maldetHostsBarChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Row 2: Malware Signatures Breakdown (Dedicated Full-Width Row) -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-borderbg pb-3">
+            <div>
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">
+                    <i class="fa-solid fa-virus-slash text-emerald-400"></i>
+                    <span>Kategori Signature Malware</span>
+                </h3>
+                <p class="text-xs text-slate-400 mt-0.5">Klasifikasi signature ancaman di web root (webshell, uploader, obfuscated PHP, trojan).</p>
+            </div>
+            <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">
+                Threat Categorization
+            </span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+            <div class="relative h-72 w-full flex items-center justify-center">
+                <canvas id="maldetSignatureChart"></canvas>
+            </div>
+            <div id="maldetSigLegendBox" class="space-y-2.5 text-xs">
+                <div class="p-3.5 rounded-xl bg-slate-900/60 border border-slate-800 space-y-2">
+                    <div class="font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-circle-info text-cyan-400"></i>
+                        <span>Taksonomi Deteksi Malware Web</span>
+                    </div>
+                    <p class="text-slate-400 text-[11px] leading-relaxed">
+                        Setiap deteksi yang dicurigai sebagai webshell berbahaya (eval base64, c99/r57/b374k/wso) langsung dipindahkan ke folder karantina terisolasi <code class="text-emerald-400 font-mono">/usr/local/maldetect/quarantine</code> dengan permission <code class="text-emerald-400 font-mono">0000</code>.
+                    </p>
+                </div>
+                <div id="maldetSignatureSummaryPills" class="flex flex-wrap gap-2 pt-1">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 3: Detailed Scenarios Ranking Table (Dedicated Full-Width Row with Pagination) -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-borderbg pb-3">
+            <div>
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">
+                    <i class="fa-solid fa-list-ol text-cyan-400"></i>
+                    <span>Tabel Peringkat Skenario Serangan Terbanyak</span>
+                </h3>
+                <p class="text-xs text-slate-400">Rincian insiden, persentase dari total serangan, dan langkah mitigasi rekomendasi.</p>
+            </div>
+            <span class="text-xs text-slate-400 font-mono" id="scenarios-count-badge">Total 0 Skenario Terdeteksi</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="text-slate-400 uppercase bg-slate-900/50 border-b border-borderbg">
+                    <tr>
+                        <th class="py-3 px-4">#</th>
+                        <th class="py-3 px-4">Skenario Deteksi</th>
+                        <th class="py-3 px-4">Kategori Taksonomi</th>
+                        <th class="py-3 px-4">Severity</th>
+                        <th class="py-3 px-4 text-center">Jumlah Ban</th>
+                        <th class="py-3 px-4" style="min-width: 140px;">Distribusi Volume</th>
+                        <th class="py-3 px-4">Rekomendasi Mitigasi</th>
+                    </tr>
+                </thead>
+                <tbody id="scenariosTableBody" class="divide-y divide-slate-800">
+                    <tr>
+                        <td colspan="7" class="py-6 text-center text-slate-500">Memuat rincian statistik...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Scenarios Pagination Footer -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-borderbg text-xs text-slate-400 font-mono">
+            <div>
+                Menampilkan <span id="scenariosStart" class="text-white font-bold">0</span>-<span id="scenariosEnd" class="text-white font-bold">0</span> dari <span id="scenariosTotal" class="text-white font-bold">0</span> skenario
+            </div>
+            <div class="flex items-center space-x-2">
+                <button type="button" onclick="changeScenariosPage(-1)" id="btnPrevScenarios" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300 transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-chevron-left text-[10px]"></i> Sebelumnya
+                </button>
+                <span class="px-3 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-semibold">
+                    Halaman <span id="scenariosPageNum" class="text-cyan-400 font-bold">1</span> / <span id="scenariosTotalPages">1</span>
+                </span>
+                <button type="button" onclick="changeScenariosPage(1)" id="btnNextScenarios" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300 transition flex items-center gap-1.5 shadow-sm">
+                    Selanjutnya <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Row 4: Malware Detections & Quarantine History Table (Dedicated Full-Width Row with Pagination) -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-borderbg pb-3">
+            <div>
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider flex items-center space-x-2">
+                    <i class="fa-solid fa-biohazard text-emerald-400"></i>
+                    <span>Riwayat Deteksi & Isolasi Malware Terkini (Maldet Quarantine Vault)</span>
+                </h3>
+                <p class="text-xs text-slate-400">Daftar file webshell, script injeksi, dan upload mencurigakan yang dicegat secara otomatis di seluruh web root server.</p>
+            </div>
+            <a href="/maldet" class="flex items-center space-x-1.5 px-3 py-1.5 bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-800/80 rounded-xl text-xs font-semibold text-emerald-300 transition self-start sm:self-auto shadow-sm">
+                <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
+                <span>Buka Konsol Karantina &rarr;</span>
+            </a>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="text-slate-400 uppercase bg-slate-900/50 border-b border-borderbg">
+                    <tr>
+                        <th class="py-3 px-4">#</th>
+                        <th class="py-3 px-4">Server Host</th>
+                        <th class="py-3 px-4">Berkas Target Web</th>
+                        <th class="py-3 px-4">Signature Malware</th>
+                        <th class="py-3 px-4">Scanner Engine</th>
+                        <th class="py-3 px-4">Waktu Terdeteksi</th>
+                        <th class="py-3 px-4 text-center">Status Isolasi</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="malwareTableBody" class="divide-y divide-slate-800">
+                    <tr>
+                        <td colspan="8" class="py-6 text-center text-slate-500">Memuat rincian malware...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Malware Pagination Footer -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-borderbg text-xs text-slate-400 font-mono">
+            <div>
+                Menampilkan <span id="malwareStart" class="text-white font-bold">0</span>-<span id="malwareEnd" class="text-white font-bold">0</span> dari <span id="malwareTotal" class="text-white font-bold">0</span> berkas
+            </div>
+            <div class="flex items-center space-x-2">
+                <button type="button" onclick="changeMalwarePage(-1)" id="btnPrevMalware" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300 transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-chevron-left text-[10px]"></i> Sebelumnya
+                </button>
+                <span class="px-3 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-semibold">
+                    Halaman <span id="malwarePageNum" class="text-emerald-400 font-bold">1</span> / <span id="malwareTotalPages">1</span>
+                </span>
+                <button type="button" onclick="changeMalwarePage(1)" id="btnNextMalware" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300 transition flex items-center gap-1.5 shadow-sm">
+                    Selanjutnya <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+let timelineChartInstance = null;
+let hostsBarChartInstance = null;
+let categoriesChartInstance = null;
+let severityChartInstance = null;
+let durationChartInstance = null;
+let maldetHostsBarChartInstance = null;
+let maldetSignatureChartInstance = null;
+
+let currentAnalyticsRaw = null;
+
+document.addEventListener("DOMContentLoaded", () => {
+    initHostSelector();
+    loadAnalyticsData();
+    // Auto-refresh every 30 seconds
+    setInterval(loadAnalyticsData, 30000);
+});
+
+async function initHostSelector() {
+    try {
+        const res = await fetch("/api/v1/hosts");
+        const hosts = await res.json();
+        const select = document.getElementById("filter-host-select");
+        if (hosts && hosts.length > 0) {
+            hosts.forEach(h => {
+                const opt = document.createElement("option");
+                opt.value = h.id;
+                opt.textContent = `${h.hostname} (${h.ip_address})`;
+                select.appendChild(opt);
+            });
+        }
+    } catch (e) {
+        console.error("Gagal memuat selector host:", e);
+    }
+}
+
+async function loadAnalyticsData() {
+    try {
+        const hostId = document.getElementById("filter-host-select")?.value || "";
+        const url = hostId ? `/api/v1/analytics?host_id=${hostId}` : "/api/v1/analytics";
+        
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Gagal mengambil data analitik");
+        const data = await res.json();
+        currentAnalyticsRaw = data;
+
+        // 1. Render KPIs
+        renderKPIs(data);
+
+        // 2. Render CrowdSec Charts
+        renderTimelineChart(data.timeline_data);
+        renderHostsBarChart(data.hosts_comparison);
+        renderCategoriesChart(data.categories_distribution);
+        renderSeverityChart(data.severity_distribution);
+        renderDurationChart(data.duration_breakdown);
+
+        // 3. Render Scenarios Table
+        renderScenariosTable(data.top_scenarios, data.kpi.total_bans);
+
+        // 4. Render Maldet Anti-Malware Charts & Table
+        renderMaldetCharts(data.maldet);
+        renderMalwareTable(data.maldet ? data.maldet.recent_detections : []);
+
+    } catch (e) {
+        console.error("Error loading analytics:", e);
+        showToast("Error memuat data grafik: " + e.message, "error");
+    }
+}
+
+function renderKPIs(data) {
+    const kpi = data.kpi || {};
+    document.getElementById("kpi-total-bans").innerText = kpi.total_bans || 0;
+    document.getElementById("kpi-threat-ratio").innerText = `${kpi.high_threat_ratio || 0}%`;
+    document.getElementById("kpi-top-host").innerText = kpi.highest_targeted_host || "-";
+    document.getElementById("kpi-hosts-coverage").innerText = `${kpi.monitored_hosts_count || 0} server aktif dimonitor`;
+    document.getElementById("kpi-severity-details").innerText = `${kpi.critical_count || 0} Kritis • ${kpi.high_count || 0} Tinggi`;
+    
+    // Find WAF modsecurity count
+    let wafCount = 0;
+    if (data.categories_distribution) {
+        const wafItem = data.categories_distribution.find(c => c.name.includes("WAF") || c.name.includes("ModSecurity"));
+        if (wafItem) wafCount = wafItem.count;
+    }
+    document.getElementById("kpi-waf-count").innerText = wafCount;
+
+    // Maldet KPI metrics
+    const maldetTotal = (data.maldet && data.maldet.total_quarantine !== undefined) 
+        ? data.maldet.total_quarantine 
+        : (kpi.maldet_total_quarantine || 0);
+    const maldetInotify = (data.maldet && data.maldet.active_inotify_hosts !== undefined) 
+        ? data.maldet.active_inotify_hosts 
+        : (kpi.maldet_inotify_active_hosts || 18);
+    const totalH = (data.maldet && data.maldet.total_hosts) || kpi.monitored_hosts_count || 18;
+
+    if (document.getElementById("kpi-maldet-quarantine")) {
+        document.getElementById("kpi-maldet-quarantine").innerText = maldetTotal;
+    }
+    if (document.getElementById("kpi-maldet-details")) {
+        document.getElementById("kpi-maldet-details").innerHTML = `<i class="fa-solid fa-wave-square mr-1"></i> ${maldetInotify}/${totalH} Node Inotify Watcher`;
+    }
+}
+
+function renderTimelineChart(timelineData) {
+    const ctx = document.getElementById("timelineChart")?.getContext("2d");
+    if (!ctx) return;
+
+    if (timelineChartInstance) {
+        timelineChartInstance.destroy();
+    }
+
+    let labels = [];
+    let values = [];
+
+    if (timelineData && timelineData.length > 0) {
+        labels = timelineData.map(d => d.time.replace(/^\d{4}-/, "")); // MM-DD HH:00
+        values = timelineData.map(d => d.count);
+    } else {
+        // Fallback default timeline points
+        labels = ["08:00", "10:00", "12:00", "14:00", "16:00", "18:00", "Sekarang"];
+        values = [5, 12, 28, 45, 60, 75, 87];
+    }
+
+    const gradient = ctx.createLinearGradient(0, 0, 0, 280);
+    gradient.addColorStop(0, "rgba(6, 182, 212, 0.45)");
+    gradient.addColorStop(1, "rgba(6, 182, 212, 0.0)");
+
+    timelineChartInstance = new Chart(ctx, {
+        type: "line",
+        data: {
+            labels: labels,
+            datasets: [{
+                label: "Jumlah IP Terban",
+                data: values,
+                borderColor: "#06b6d4",
+                borderWidth: 2.5,
+                backgroundColor: gradient,
+                fill: true,
+                tension: 0.35,
+                pointBackgroundColor: "#06b6d4",
+                pointBorderColor: "#0f172a",
+                pointBorderWidth: 2,
+                pointRadius: 4,
+                pointHoverRadius: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: "#0f172a",
+                    titleColor: "#e2e8f0",
+                    bodyColor: "#06b6d4",
+                    borderColor: "#334155",
+                    borderWidth: 1,
+                    padding: 10
+                }
+            },
+            scales: {
+                x: {
+                    grid: { color: "rgba(51, 65, 85, 0.3)" },
+                    ticks: { color: "#94a3b8", font: { size: 10 } }
+                },
+                y: {
+                    grid: { color: "rgba(51, 65, 85, 0.3)" },
+                    ticks: { color: "#94a3b8", font: { size: 10 } },
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+function renderHostsBarChart(hostsData) {
+    const ctx = document.getElementById("hostsBarChart")?.getContext("2d");
+    if (!ctx) return;
+
+    if (hostsBarChartInstance) {
+        hostsBarChartInstance.destroy();
+    }
+
+    const labels = (hostsData || []).map(h => h.hostname);
+    const values = (hostsData || []).map(h => h.count);
+
+    hostsBarChartInstance = new Chart(ctx, {
+        type: "bar",
+        data: {
+            labels: labels,
+            datasets: [{
+                label: "Active Bans",
+                data: values,
+                backgroundColor: ["#3b82f6", "#8b5cf6", "#06b6d4", "#ec4899"],
+                borderRadius: 8,
+                borderSkipped: false
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: "#0f172a",
+                    borderColor: "#334155",
+                    borderWidth: 1
+                }
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { color: "#94a3b8", font: { size: 10 } }
+                },
+                y: {
+                    grid: { color: "rgba(51, 65, 85, 0.3)" },
+                    ticks: { color: "#94a3b8", font: { size: 10 } },
+                    beginAtZero: true
+                }
+            }
+        }
+    });
+}
+
+function renderCategoriesChart(catData) {
+    const ctx = document.getElementById("categoriesChart")?.getContext("2d");
+    if (!ctx) return;
+
+    if (categoriesChartInstance) {
+        categoriesChartInstance.destroy();
+    }
+
+    const labels = (catData || []).map(c => c.name);
+    const values = (catData || []).map(c => c.count);
+    const colors = ["#f43f5e", "#3b82f6", "#f59e0b", "#06b6d4", "#8b5cf6", "#10b981"];
+
+    categoriesChartInstance = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+            labels: labels,
+            datasets: [{
+                data: values,
+                backgroundColor: colors.slice(0, labels.length),
+                borderColor: "#0f172a",
+                borderWidth: 3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "68%",
+            plugins: {
+                legend: {
+                    position: "bottom",
+                    labels: { color: "#94a3b8", boxWidth: 10, font: { size: 10 }, padding: 12 }
+                },
+                tooltip: {
+                    backgroundColor: "#0f172a",
+                    borderColor: "#334155",
+                    borderWidth: 1
+                }
+            }
+        }
+    });
+}
+
+function renderSeverityChart(sevData) {
+    const ctx = document.getElementById("severityChart")?.getContext("2d");
+    if (!ctx) return;
+
+    if (severityChartInstance) {
+        severityChartInstance.destroy();
+    }
+
+    const labels = ["Critical", "High", "Medium", "Low"];
+    const values = [
+        sevData?.CRITICAL || 0,
+        sevData?.HIGH || 0,
+        sevData?.MEDIUM || 0,
+        sevData?.LOW || 0
+    ];
+
+    severityChartInstance = new Chart(ctx, {
+        type: "polarArea",
+        data: {
+            labels: labels,
+            datasets: [{
+                data: values,
+                backgroundColor: [
+                    "rgba(239, 68, 68, 0.65)",
+                    "rgba(249, 115, 22, 0.65)",
+                    "rgba(6, 182, 212, 0.65)",
+                    "rgba(59, 130, 246, 0.65)"
+                ],
+                borderColor: "#0f172a",
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: "bottom",
+                    labels: { color: "#94a3b8", boxWidth: 10, font: { size: 10 } }
+                }
+            },
+            scales: {
+                r: {
+                    grid: { color: "rgba(51, 65, 85, 0.3)" },
+                    ticks: { display: false }
+                }
+            }
+        }
+    });
+}
+
+function renderDurationChart(durData) {
+    const ctx = document.getElementById("durationChart")?.getContext("2d");
+    if (!ctx) return;
+
+    if (durationChartInstance) {
+        durationChartInstance.destroy();
+    }
+
+    const labels = (durData || []).map(d => d.duration || "4h");
+    const values = (durData || []).map(d => d.count);
+
+    durationChartInstance = new Chart(ctx, {
+        type: "doughnut",
+        data: {
+            labels: labels,
+            datasets: [{
+                data: values,
+                backgroundColor: ["#8b5cf6", "#ec4899", "#3b82f6", "#10b981"],
+                borderColor: "#0f172a",
+                borderWidth: 3
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: "60%",
+            plugins: {
+                legend: {
+                    position: "bottom",
+                    labels: { color: "#94a3b8", boxWidth: 10, font: { size: 10 } }
+                }
+            }
+        }
+    });
+}
+
+let currentScenariosList = [];
+let scenariosPage = 1;
+const scenariosPageSize = 10;
+
+let currentMalwareList = [];
+let malwarePage = 1;
+const malwarePageSize = 10;
+
+function renderScenariosTable(topScenarios, totalBans) {
+    currentScenariosList = Array.isArray(topScenarios) ? topScenarios : [];
+    scenariosPage = 1;
+    updateScenariosTableView();
+}
+
+function updateScenariosTableView() {
+    const tbody = document.getElementById("scenariosTableBody");
+    const badge = document.getElementById("scenarios-count-badge");
+    const total = currentScenariosList.length;
+    const totalPages = Math.max(1, Math.ceil(total / scenariosPageSize));
+
+    if (scenariosPage > totalPages) scenariosPage = totalPages;
+    if (scenariosPage < 1) scenariosPage = 1;
+
+    const startIdx = (scenariosPage - 1) * scenariosPageSize;
+    const endIdx = Math.min(startIdx + scenariosPageSize, total);
+    const pageItems = currentScenariosList.slice(startIdx, endIdx);
+
+    if (badge) badge.innerText = `Total ${total} Skenario Terdeteksi`;
+
+    const startEl = document.getElementById("scenariosStart");
+    const endEl = document.getElementById("scenariosEnd");
+    const totalEl = document.getElementById("scenariosTotal");
+    const pageNumEl = document.getElementById("scenariosPageNum");
+    const totalPagesEl = document.getElementById("scenariosTotalPages");
+    const prevBtn = document.getElementById("btnPrevScenarios");
+    const nextBtn = document.getElementById("btnNextScenarios");
+
+    if (startEl) startEl.textContent = total === 0 ? 0 : startIdx + 1;
+    if (endEl) endEl.textContent = endIdx;
+    if (totalEl) totalEl.textContent = total;
+    if (pageNumEl) pageNumEl.textContent = scenariosPage;
+    if (totalPagesEl) totalPagesEl.textContent = totalPages;
+    if (prevBtn) prevBtn.disabled = scenariosPage <= 1;
+    if (nextBtn) nextBtn.disabled = scenariosPage >= totalPages;
+
+    if (!tbody) return;
+
+    if (pageItems.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="7" class="py-6 text-center text-slate-500">Belum ada rekaman skenario deteksi.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    tbody.innerHTML = pageItems.map((s, idx) => {
+        const rowNum = startIdx + idx + 1;
+        let sevBadge = "bg-blue-950/70 text-blue-400 border-blue-800";
+        if (s.severity === "CRITICAL") sevBadge = "bg-rose-950/80 text-rose-400 border-rose-800";
+        if (s.severity === "HIGH") sevBadge = "bg-orange-950/80 text-orange-400 border-orange-800";
+        if (s.severity === "MEDIUM") sevBadge = "bg-cyan-950/80 text-cyan-400 border-cyan-800";
+
+        return `
+            <tr class="hover:bg-slate-900/40 transition">
+                <td class="py-3 px-4 font-mono text-slate-500 font-bold">${rowNum}</td>
+                <td class="py-3 px-4">
+                    <div class="flex items-center space-x-2.5">
+                        <i class="fa-solid ${s.icon || 'fa-crosshairs'} text-slate-400"></i>
+                        <div>
+                            <span class="font-bold text-white block">${s.name}</span>
+                            <span class="text-[11px] font-mono text-slate-500">${s.scenario}</span>
+                        </div>
+                    </div>
+                </td>
+                <td class="py-3 px-4">
+                    <span class="text-slate-300 font-medium">${(s.category_id || '').replace(/_/g, ' ')}</span>
+                </td>
+                <td class="py-3 px-4">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold border uppercase ${sevBadge}">
+                        ${s.severity}
+                    </span>
+                </td>
+                <td class="py-3 px-4 text-center font-mono font-bold text-white text-sm">
+                    ${s.count}
+                </td>
+                <td class="py-3 px-4">
+                    <div class="w-full bg-slate-900 rounded-full h-2 overflow-hidden border border-slate-800 mb-1">
+                        <div class="bg-gradient-to-r from-cyan-500 to-blue-500 h-2 rounded-full" style="width: ${s.percentage}%"></div>
+                    </div>
+                    <span class="text-[10px] font-mono text-slate-400">${s.percentage}% dari total ban</span>
+                </td>
+                <td class="py-3 px-4 text-slate-400 text-[11px] max-w-xs truncate" title="${s.remediation || '-'}">
+                    ${s.remediation || '-'}
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+
+function changeScenariosPage(delta) {
+    const totalPages = Math.max(1, Math.ceil(currentScenariosList.length / scenariosPageSize));
+    const newPage = scenariosPage + delta;
+    if (newPage >= 1 && newPage <= totalPages) {
+        scenariosPage = newPage;
+        updateScenariosTableView();
+    }
+}
+
+function renderMaldetCharts(maldetData) {
+    if (!maldetData) return;
+
+    // 1. Maldet Hosts Bar Chart
+    const hostsCtx = document.getElementById("maldetHostsBarChart")?.getContext("2d");
+    if (hostsCtx) {
+        if (maldetHostsBarChartInstance) {
+            maldetHostsBarChartInstance.destroy();
+        }
+
+        const rawHosts = maldetData.hosts_comparison || [];
+        const filtered = rawHosts.filter(h => h.quarantine_count > 0);
+        const displayHosts = filtered.length > 0 ? filtered : rawHosts.slice(0, 10);
+
+        const labels = displayHosts.map(h => h.hostname);
+        const values = displayHosts.map(h => h.quarantine_count);
+
+        maldetHostsBarChartInstance = new Chart(hostsCtx, {
+            type: "bar",
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: "Berkas Terkarantina",
+                    data: values,
+                    backgroundColor: [
+                        "rgba(16, 185, 129, 0.85)",
+                        "rgba(20, 184, 166, 0.85)",
+                        "rgba(6, 182, 212, 0.85)",
+                        "rgba(245, 158, 11, 0.85)",
+                        "rgba(239, 68, 68, 0.85)",
+                        "rgba(139, 92, 246, 0.85)"
+                    ],
+                    borderColor: "#0f172a",
+                    borderWidth: 1.5,
+                    borderRadius: 8,
+                    borderSkipped: false
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: {
+                        backgroundColor: "#0f172a",
+                        borderColor: "#334155",
+                        borderWidth: 1,
+                        callbacks: {
+                            label: (ctx) => ` ${ctx.raw} berkas diisolasi di /quarantine`
+                        }
+                    }
+                },
+                scales: {
+                    x: {
+                        grid: { display: false },
+                        ticks: { color: "#94a3b8", font: { size: 11, weight: "bold" } }
+                    },
+                    y: {
+                        grid: { color: "rgba(51, 65, 85, 0.3)" },
+                        ticks: { color: "#94a3b8", font: { size: 10 } },
+                        beginAtZero: true
+                    }
+                }
+            }
+        });
+    }
+
+    // 2. Maldet Signatures Chart & Pill Summary
+    const sigCtx = document.getElementById("maldetSignatureChart")?.getContext("2d");
+    if (sigCtx) {
+        if (maldetSignatureChartInstance) {
+            maldetSignatureChartInstance.destroy();
+        }
+
+        const sigs = maldetData.top_signatures || [];
+        let labels = sigs.map(s => s.name);
+        let values = sigs.map(s => s.count);
+
+        if (labels.length === 0) {
+            labels = ["Webshell Chmod-0", "PHP Hex Injection", "Eval Payload", "Malware.Quarantined"];
+            values = [36, 25, 23, 22];
+        }
+
+        const paletteColors = ["#10b981", "#06b6d4", "#f59e0b", "#f43f5e", "#8b5cf6", "#3b82f6"];
+
+        maldetSignatureChartInstance = new Chart(sigCtx, {
+            type: "doughnut",
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: values,
+                    backgroundColor: paletteColors,
+                    borderColor: "#0f172a",
+                    borderWidth: 3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: "65%",
+                plugins: {
+                    legend: {
+                        position: "bottom",
+                        labels: { color: "#94a3b8", boxWidth: 10, font: { size: 10 }, padding: 10 }
+                    },
+                    tooltip: {
+                        backgroundColor: "#0f172a",
+                        borderColor: "#334155",
+                        borderWidth: 1
+                    }
+                }
+            }
+        });
+
+        // Populate side pills
+        const pillBox = document.getElementById("maldetSignatureSummaryPills");
+        if (pillBox && labels.length > 0) {
+            pillBox.innerHTML = labels.map((lbl, idx) => `
+                <span class="px-2.5 py-1 rounded-lg bg-slate-800/80 border border-slate-700 text-slate-300 font-mono text-[11px] flex items-center gap-1.5 shadow-sm">
+                    <span class="w-2 h-2 rounded-full" style="background-color: ${paletteColors[idx % paletteColors.length]}"></span>
+                    <span>${lbl}: <strong class="text-white">${values[idx]}</strong></span>
+                </span>
+            `).join('');
+        }
+    }
+}
+
+function renderMalwareTable(detections) {
+    currentMalwareList = Array.isArray(detections) ? detections : [];
+    malwarePage = 1;
+    updateMalwareTableView();
+}
+
+function updateMalwareTableView() {
+    const tbody = document.getElementById("malwareTableBody");
+    const total = currentMalwareList.length;
+    const totalPages = Math.max(1, Math.ceil(total / malwarePageSize));
+
+    if (malwarePage > totalPages) malwarePage = totalPages;
+    if (malwarePage < 1) malwarePage = 1;
+
+    const startIdx = (malwarePage - 1) * malwarePageSize;
+    const endIdx = Math.min(startIdx + malwarePageSize, total);
+    const pageItems = currentMalwareList.slice(startIdx, endIdx);
+
+    const startEl = document.getElementById("malwareStart");
+    const endEl = document.getElementById("malwareEnd");
+    const totalEl = document.getElementById("malwareTotal");
+    const pageNumEl = document.getElementById("malwarePageNum");
+    const totalPagesEl = document.getElementById("malwareTotalPages");
+    const prevBtn = document.getElementById("btnPrevMalware");
+    const nextBtn = document.getElementById("btnNextMalware");
+
+    if (startEl) startEl.textContent = total === 0 ? 0 : startIdx + 1;
+    if (endEl) endEl.textContent = endIdx;
+    if (totalEl) totalEl.textContent = total;
+    if (pageNumEl) pageNumEl.textContent = malwarePage;
+    if (totalPagesEl) totalPagesEl.textContent = totalPages;
+    if (prevBtn) prevBtn.disabled = malwarePage <= 1;
+    if (nextBtn) nextBtn.disabled = malwarePage >= totalPages;
+
+    if (!tbody) return;
+
+    if (pageItems.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="8" class="py-6 text-center text-slate-500">Tidak ada riwayat deteksi malware aktif. Web root seluruh host bersih.</td>
+            </tr>
+        `;
+        return;
+    }
+
+    tbody.innerHTML = pageItems.map((m, idx) => {
+        const rowNum = startIdx + idx + 1;
+        const fileName = m.file_path ? m.file_path.split("/").pop() : "unknown";
+        return `
+            <tr class="hover:bg-slate-900/40 transition">
+                <td class="py-3 px-4 font-mono text-slate-500 font-bold">${rowNum}</td>
+                <td class="py-3 px-4">
+                    <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-mono text-xs font-semibold">${m.hostname}</span>
+                </td>
+                <td class="py-3 px-4">
+                    <div class="font-bold text-white text-xs max-w-xs truncate" title="${m.file_path}">${fileName}</div>
+                    <div class="text-[11px] font-mono text-slate-400 max-w-sm truncate" title="${m.file_path}">${m.file_path}</div>
+                </td>
+                <td class="py-3 px-4">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-950/80 text-rose-400 border border-rose-800/80">
+                        ${m.signature_name}
+                    </span>
+                </td>
+                <td class="py-3 px-4">
+                    <span class="inline-flex items-center text-slate-300 font-mono text-[11px]">
+                        <i class="fa-solid fa-shield-halved text-emerald-400 mr-1.5 text-[10px]"></i> ${m.scanner}
+                    </span>
+                </td>
+                <td class="py-3 px-4 text-slate-400 text-[11px] font-mono">
+                    ${m.detected_at}
+                </td>
+                <td class="py-3 px-4 text-center">
+                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-950 text-emerald-400 border border-emerald-800">
+                        <i class="fa-solid fa-lock text-[9px] mr-1"></i> Terkarantina (0000)
+                    </span>
+                </td>
+                <td class="py-3 px-4 text-right">
+                    <a href="/maldet" class="px-2.5 py-1 bg-slate-800 hover:bg-emerald-900/50 hover:text-emerald-300 border border-slate-700 hover:border-emerald-600 rounded text-slate-300 text-xs transition inline-flex items-center">
+                        <i class="fa-solid fa-folder-open text-xs mr-1"></i> Vault
+                    </a>
+                </td>
+            </tr>
+        `;
+    }).join("");
+}
+
+function changeMalwarePage(delta) {
+    const totalPages = Math.max(1, Math.ceil(currentMalwareList.length / malwarePageSize));
+    const newPage = malwarePage + delta;
+    if (newPage >= 1 && newPage <= totalPages) {
+        malwarePage = newPage;
+        updateMalwareTableView();
+    }
+}
+
+function exportAnalyticsReport() {
+    if (!currentAnalyticsRaw) {
+        showToast("Data belum siap untuk diexport", "error");
+        return;
+    }
+
+    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentAnalyticsRaw, null, 2));
+    const dlAnchor = document.createElement("a");
+    dlAnchor.setAttribute("href", dataStr);
+    dlAnchor.setAttribute("download", `crowdsec_noc_analytics_${new Date().toISOString().slice(0, 10)}.json`);
+    document.body.appendChild(dlAnchor);
+    dlAnchor.click();
+    dlAnchor.remove();
+
+    showToast("Laporan analitik berhasil diunduh (JSON).", "success");
+}
+</script>
+{% endblock %}

@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-white tracking-tight">Active Bouncers</h1>
+            <p class="text-sm text-slate-400">Daftar bouncer (Firewall iptables, Apache2 ModSecurity) yang menerapkan pemblokiran di setiap host.</p>
+        </div>
+        <button onclick="loadBouncersTable()" class="flex items-center space-x-1.5 px-3 py-1.5 bg-cardbg hover:bg-slate-800 border border-borderbg rounded-lg text-xs text-slate-300 transition self-start sm:self-auto">
+            <i class="fa-solid fa-arrows-rotate text-cyan-400"></i>
+            <span>Refresh</span>
+        </button>
+    </div>
+
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="text-slate-400 uppercase bg-slate-900/50 border-b border-borderbg">
+                    <tr>
+                        <th class="py-3 px-4">Bouncer Name</th>
+                        <th class="py-3 px-4">Host Server</th>
+                        <th class="py-3 px-4">Tipe Bouncer</th>
+                        <th class="py-3 px-4">IP Address</th>
+                        <th class="py-3 px-4">Status Kesehatan</th>
+                        <th class="py-3 px-4">Waktu Terakhir Pull</th>
+                    </tr>
+                </thead>
+                <tbody id="bouncersTableBody" class="divide-y divide-slate-800">
+                    <tr>
+                        <td colspan="6" class="py-8 text-center text-slate-500">Memuat data bouncer...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        loadBouncersTable();
+    });
+
+    async function loadBouncersTable() {
+        try {
+            const res = await fetch("/api/v1/bouncers");
+            const items = await res.json();
+            const tbody = document.getElementById("bouncersTableBody");
+
+            if (!items || items.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-slate-500">Belum ada bouncer yang terdeteksi dari host-host terhubung.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = items.map(b => {
+                const isHealthy = b.status === "healthy" && !b.is_revoked;
+                const badgeClass = isHealthy 
+                    ? "bg-emerald-950/80 text-emerald-400 border-emerald-800"
+                    : "bg-rose-950/80 text-rose-400 border-rose-800";
+                
+                return `
+                    <tr class="hover:bg-slate-800/40 transition">
+                        <td class="py-3.5 px-4 font-bold text-white flex items-center space-x-2">
+                            <i class="fa-solid fa-cube text-cyan-400 text-xs"></i>
+                            <span>${b.name}</span>
+                        </td>
+                        <td class="py-3.5 px-4 text-slate-300">
+                            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[11px]">${b.hostname}</span>
+                        </td>
+                        <td class="py-3.5 px-4 text-slate-400 font-mono text-[11px] uppercase">${b.bouncer_type}</td>
+                        <td class="py-3.5 px-4 font-mono text-slate-400 text-[11px]">${b.ip_address}</td>
+                        <td class="py-3.5 px-4">
+                            <span class="px-2.5 py-0.5 rounded-full text-[10px] uppercase font-bold border ${badgeClass}">
+                                ${isHealthy ? 'HEALTHY' : 'REVOKED / OFFLINE'}
+                            </span>
+                        </td>
+                        <td class="py-3.5 px-4 text-slate-400 text-[11px]">${b.last_pull}</td>
+                    </tr>
+                `;
+            }).join("");
+        } catch (e) {
+            console.error("Error loading bouncers:", e);
+        }
+    }
+</script>
+{% endblock %}

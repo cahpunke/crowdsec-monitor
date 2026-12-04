@@ -1,0 +1,867 @@
+{% extends "base.html" %}
+
+{% block title %}Hub Collections Catalog - CrowdSec Central NOC{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header & Action Bar -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-cardbg via-cardbg to-slate-900 border border-borderbg p-6 rounded-2xl shadow-xl">
+        <div>
+            <div class="flex items-center space-x-3 mb-1">
+                <div class="w-10 h-10 rounded-xl bg-purple-950 text-purple-400 border border-purple-800 flex items-center justify-center shadow-lg shadow-purple-900/20">
+                    <i class="fa-solid fa-boxes-stacked text-lg"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-white tracking-tight">CrowdSec Hub Collections</h1>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-purple-900/40 text-purple-300 border border-purple-700/60 font-mono">Official & Recommended</span>
+            </div>
+            <p class="text-sm text-slate-400">
+                Bundel proteksi terintegrasi (Log Parsers + Detection Scenarios + WAF Rules). Pantau status instalasi di setiap host dan instalasi jarak jauh (remote dispatch).
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <button onclick="triggerHubUpdateAll()" class="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium px-4 py-2.5 rounded-xl border border-slate-700 shadow-md transition">
+                <i class="fa-solid fa-arrows-rotate text-purple-400 text-xs"></i>
+                <span>Update Hub di Semua Host</span>
+            </button>
+            <a href="https://app.crowdsec.net/hub/collections" target="_blank" rel="noopener noreferrer" class="flex items-center space-x-2 bg-purple-600 hover:bg-purple-500 text-white text-sm font-medium px-4 py-2.5 rounded-xl shadow-lg shadow-purple-600/30 transition">
+                <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+                <span>Explore Official Hub</span>
+            </a>
+        </div>
+    </div>
+
+    <!-- Info Banner: Panduan Koleksi CrowdSec -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-4.5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+        <div class="flex items-start space-x-3.5">
+            <div class="w-10 h-10 rounded-xl bg-cyan-950/80 text-cyan-400 border border-cyan-800/60 flex items-center justify-center shrink-0 mt-0.5">
+                <i class="fa-solid fa-circle-info text-base"></i>
+            </div>
+            <div class="text-xs text-slate-300 leading-relaxed">
+                <p class="font-bold text-white text-sm mb-1">Mengapa sebagian koleksi berstatus "Belum terpasang di host manapun"?</p>
+                <div class="space-y-1 text-slate-400">
+                    <p>• <strong>Koleksi Dasar vs Tambahan:</strong> Secara default, CrowdSec awal hanya mengaktifkan parser standar OS & Web. Koleksi spesifik seperti <em>WordPress, PHP, MySQL, AppSec,</em> dan <em>CVE</em> memang belum terpasang sebelum di-deploy.</p>
+                    <p>• <strong>Sinkronisasi Host Client:</strong> Agar server client (<code class="text-cyan-400 font-mono text-[11px]">server-siakad</code> & <code class="text-cyan-400 font-mono text-[11px]">upgripnk.ac.id</code>) otomatis sinkron dan dapat di-install secara remote, pastikan agent client diupdate ke versi terbaru.</p>
+                </div>
+            </div>
+        </div>
+        <button onclick="openAgentSyncHelpModal()" class="shrink-0 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-cyan-300 border border-slate-700 rounded-xl transition flex items-center space-x-2">
+            <i class="fa-solid fa-terminal text-cyan-400"></i>
+            <span>Cara Update Agent Host</span>
+        </button>
+    </div>
+
+    <!-- Filter & Search Controls -->
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-3 bg-cardbg border border-borderbg p-3.5 rounded-xl">
+        <!-- Category & Status Filter Pills -->
+        <div class="flex flex-wrap items-center gap-1.5 w-full sm:w-auto" id="category-filters">
+            <button onclick="filterCategory('all')" class="category-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition">
+                Semua Koleksi
+            </button>
+            <button onclick="toggleStatusFilter()" id="status-filter-btn" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-300 bg-amber-950/40 border border-amber-800/60 hover:bg-amber-900/50 transition flex items-center space-x-1.5">
+                <i class="fa-solid fa-bolt text-amber-400"></i>
+                <span>Perlu Di-install (<span id="uninstalled-badge-count">0</span>)</span>
+            </button>
+            <span class="text-slate-600 hidden sm:inline">|</span>
+            <button onclick="filterCategory('OS & System')" class="category-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition">
+                OS & System
+            </button>
+            <button onclick="filterCategory('Web Server')" class="category-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition">
+                Web Server
+            </button>
+            <button onclick="filterCategory('WAF & Security')" class="category-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-pink-300 bg-pink-950/40 border border-pink-800/50 hover:bg-pink-900/60 transition flex items-center space-x-1.5">
+                <i class="fa-solid fa-shield-virus text-pink-400"></i>
+                <span>WAF & PHP-RCE</span>
+            </button>
+            <button onclick="filterCategory('Web Attacks')" class="category-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition">
+                Web Attacks
+            </button>
+            <button onclick="filterCategory('CVE & Exploit')" class="category-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition">
+                CVE & Exploits
+            </button>
+            <button onclick="filterCategory('CMS & Apps')" class="category-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition">
+                CMS & Apps
+            </button>
+            <button onclick="filterCategory('Database')" class="category-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition">
+                Database
+            </button>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="relative w-full sm:w-64">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs text-slate-500"></i>
+            <input type="text" id="collection-search" onkeyup="searchCollections()" placeholder="Cari nama koleksi..." class="w-full bg-slate-900 border border-slate-700/80 rounded-lg pl-8 pr-3 py-1.5 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500">
+        </div>
+    </div>
+
+    <!-- Collections Grid Container -->
+    <div id="collections-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div class="col-span-full py-16 text-center text-slate-500">
+            <i class="fa-solid fa-circle-notch fa-spin text-2xl mb-2 text-cyan-400"></i>
+            <p class="text-sm">Memuat katalog koleksi CrowdSec Hub...</p>
+        </div>
+    </div>
+
+</div>
+
+<!-- Modal: Deploy / Manage Collection -->
+<div id="deployCollectionModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-lg w-full p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+        <button onclick="closeDeployModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+
+        <div class="flex items-center space-x-3 mb-4">
+            <div id="modal-icon-box" class="w-10 h-10 rounded-xl bg-purple-950 text-purple-400 flex items-center justify-center border border-purple-800">
+                <i class="fa-solid fa-box-archive text-lg"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-bold text-white tracking-tight" id="modal-title">Deploy Collection</h3>
+                <p class="text-xs text-slate-400" id="modal-subtitle">crowdsecurity/collection</p>
+            </div>
+        </div>
+
+        <form id="deployCollectionForm" onsubmit="submitCollectionAction(event)" class="space-y-4">
+            <input type="hidden" id="modal-collection-name" name="collection_name">
+
+            <!-- Target Scope Selection -->
+            <div>
+                <div class="flex items-center justify-between mb-1.5">
+                    <label class="block text-xs font-semibold text-slate-300">Target Host Server</label>
+                    <span id="target-count-badge" class="text-[11px] font-mono text-cyan-400"></span>
+                </div>
+                
+                <!-- Target Scope Mode Selector -->
+                <div class="grid grid-cols-2 gap-2 mb-3">
+                    <label id="lbl-scope-uninstalled" class="cursor-pointer border border-cyan-500 bg-cyan-950/40 rounded-xl p-2.5 flex items-center space-x-2.5 transition">
+                        <input type="radio" name="target_mode" value="uninstalled" checked onchange="onTargetModeChange()" class="text-cyan-500 focus:ring-0">
+                        <div class="text-left">
+                            <span class="text-xs font-semibold block text-slate-200" id="scope-uninstalled-title">⚡ Belum Terpasang</span>
+                            <span class="text-[10px] text-cyan-300 block" id="scope-uninstalled-subtitle">Deploy serentak</span>
+                        </div>
+                    </label>
+                    <label id="lbl-scope-all" class="cursor-pointer border border-slate-700 hover:border-slate-600 rounded-xl p-2.5 flex items-center space-x-2.5 transition">
+                        <input type="radio" name="target_mode" value="all" onchange="onTargetModeChange()" class="text-cyan-500 focus:ring-0">
+                        <div class="text-left">
+                            <span class="text-xs font-semibold block text-slate-200">🌐 Seluruh Host</span>
+                            <span class="text-[10px] text-slate-400 block" id="scope-all-subtitle">Semua host aktif</span>
+                        </div>
+                    </label>
+                    <label id="lbl-scope-single" class="cursor-pointer border border-slate-700 hover:border-slate-600 rounded-xl p-2.5 flex items-center space-x-2.5 transition">
+                        <input type="radio" name="target_mode" value="single" onchange="onTargetModeChange()" class="text-cyan-500 focus:ring-0">
+                        <div class="text-left">
+                            <span class="text-xs font-semibold block text-slate-200">🎯 Satu Host</span>
+                            <span class="text-[10px] text-slate-400 block">Pilih via dropdown</span>
+                        </div>
+                    </label>
+                    <label id="lbl-scope-custom" class="cursor-pointer border border-slate-700 hover:border-slate-600 rounded-xl p-2.5 flex items-center space-x-2.5 transition">
+                        <input type="radio" name="target_mode" value="custom" onchange="onTargetModeChange()" class="text-cyan-500 focus:ring-0">
+                        <div class="text-left">
+                            <span class="text-xs font-semibold block text-slate-200">☑️ Pilih Manual</span>
+                            <span class="text-[10px] text-slate-400 block">Checklist host</span>
+                        </div>
+                    </label>
+                </div>
+
+                <!-- Single Host Container -->
+                <div id="single-host-container" class="hidden">
+                    <select id="modal-host-select" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+                        <option value="">Pilih Host...</option>
+                    </select>
+                </div>
+
+                <!-- Multi-Host Checklist Container -->
+                <div id="multi-host-container" class="hidden space-y-2">
+                    <div class="flex items-center justify-between text-[11px] pb-1 border-b border-slate-800">
+                        <span class="text-slate-400">Centang host yang dituju:</span>
+                        <div class="flex items-center space-x-1.5">
+                            <button type="button" onclick="selectOnlyUninstalled()" class="px-2 py-0.5 rounded bg-cyan-950 hover:bg-cyan-900 text-cyan-300 text-[10px] border border-cyan-800 transition">
+                                ⚡ Belum Terpasang
+                            </button>
+                            <button type="button" onclick="selectAllHostCheckboxes(true)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] transition">
+                                Semua
+                            </button>
+                            <button type="button" onclick="selectAllHostCheckboxes(false)" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-400 text-[10px] transition">
+                                Bersihkan
+                            </button>
+                        </div>
+                    </div>
+                    <div id="hosts-checkbox-list" class="max-h-40 overflow-y-auto space-y-1.5 pr-1 divide-y divide-slate-800/40">
+                        <!-- Rendered by JS -->
+                    </div>
+                </div>
+
+                <!-- Host Target List Preview Box -->
+                <div id="target-preview-box" class="mt-2.5 p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-slate-400 text-[11px] font-medium flex items-center gap-1.5">
+                            <i class="fa-solid fa-server text-cyan-400"></i>
+                            <span id="target-preview-title">Daftar Host Sasaran:</span>
+                        </span>
+                        <span id="target-preview-count" class="text-[10px] font-mono px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800">0 Host</span>
+                    </div>
+                    <div id="target-preview-names" class="text-[11px] text-slate-300 font-mono leading-relaxed max-h-16 overflow-y-auto">
+                        -
+                    </div>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Tindakan (Action)</label>
+                <div class="grid grid-cols-3 gap-2">
+                    <label class="cursor-pointer border border-slate-700 has-[:checked]:border-cyan-500 has-[:checked]:bg-cyan-950/40 rounded-lg p-2.5 text-center transition">
+                        <input type="radio" name="collection_action" value="install" checked class="hidden">
+                        <i class="fa-solid fa-download text-cyan-400 text-sm mb-1 block"></i>
+                        <span class="text-xs font-semibold block text-slate-200">Install</span>
+                    </label>
+                    <label class="cursor-pointer border border-slate-700 has-[:checked]:border-purple-500 has-[:checked]:bg-purple-950/40 rounded-lg p-2.5 text-center transition">
+                        <input type="radio" name="collection_action" value="upgrade" class="hidden">
+                        <i class="fa-solid fa-arrow-up-right-dots text-purple-400 text-sm mb-1 block"></i>
+                        <span class="text-xs font-semibold block text-slate-200">Upgrade</span>
+                    </label>
+                    <label class="cursor-pointer border border-slate-700 has-[:checked]:border-rose-500 has-[:checked]:bg-rose-950/40 rounded-lg p-2.5 text-center transition">
+                        <input type="radio" name="collection_action" value="remove" class="hidden">
+                        <i class="fa-solid fa-trash-can text-rose-400 text-sm mb-1 block"></i>
+                        <span class="text-xs font-semibold block text-slate-200">Remove</span>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Execution Preview -->
+            <div class="bg-slate-950/80 border border-slate-800 rounded-lg p-3 font-mono text-xs text-slate-400">
+                <span class="text-slate-500"># Eksekusi agent pada host:</span><br>
+                <span class="text-cyan-400" id="modal-cmd-preview">sudo cscli collections install &lt;collection&gt; && sudo systemctl reload crowdsec</span>
+            </div>
+
+            <div class="flex items-center justify-end space-x-3 pt-2">
+                <button type="button" onclick="closeDeployModal()" class="px-4 py-2 rounded-lg text-sm text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition">
+                    Batal
+                </button>
+                <button type="submit" id="modal-submit-btn" class="flex items-center space-x-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-sm font-medium px-5 py-2.5 rounded-xl shadow-md transition">
+                    <i class="fa-solid fa-paper-plane text-xs"></i>
+                    <span id="modal-submit-btn-text">Eksekusi Perintah</span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Cara Update Agent di Host -->
+<div id="agentSyncHelpModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-xl w-full p-6 shadow-2xl relative">
+        <button onclick="closeAgentSyncHelpModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+
+        <div class="flex items-center space-x-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-cyan-950 text-cyan-400 flex items-center justify-center border border-cyan-800">
+                <i class="fa-solid fa-terminal text-lg"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-bold text-white tracking-tight">Perbarui Agent pada Host Client</h3>
+                <p class="text-xs text-slate-400">Jalankan perintah ini di server client (server-siakad / upgripnk.ac.id)</p>
+            </div>
+        </div>
+
+        <div class="space-y-3 text-xs text-slate-300">
+            <p>Salin dan jalankan 1 perintah ini pada terminal server client sebagai root/sudo:</p>
+            <div class="relative bg-slate-950/90 border border-slate-800 rounded-xl p-3 font-mono text-[11px] text-cyan-300 select-all">
+                <code>sudo curl -sSL http://172.1.5.253:8888/static/crowdsec-agent.py -o /usr/local/bin/crowdsec-agent && sudo chmod +x /usr/local/bin/crowdsec-agent && sudo systemctl restart crowdsec-agent</code>
+            </div>
+            <p class="text-slate-400 text-[11px] leading-relaxed">
+                <i class="fa-solid fa-circle-check text-emerald-400 mr-1"></i>
+                <strong>Manfaat update:</strong> Agent akan langsung membaca seluruh daftar koleksi yang terpasang di host (<code class="font-mono text-white">cscli collections list</code>) dan mengaktifkan fitur remote deploy/install koleksi langsung dari Web Central NOC.
+            </p>
+        </div>
+
+        <div class="mt-5 flex justify-end">
+            <button onclick="closeAgentSyncHelpModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl transition">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+// Fallback if safeFetchJson has not loaded yet
+if (typeof window.safeFetchJson !== 'function') {
+    window.safeFetchJson = async function(url, options = {}) {
+        let res;
+        try {
+            res = await fetch(url, options);
+        } catch (networkErr) {
+            throw new Error("Koneksi jaringan gagal: " + networkErr.message);
+        }
+        const contentType = res.headers.get("content-type") || "";
+        let data = null;
+        if (contentType.includes("application/json")) {
+            try {
+                data = await res.json();
+            } catch (jsonErr) {
+                throw new Error("Respon JSON tidak valid dari server (" + res.status + ")");
+            }
+        } else {
+            const text = await res.text();
+            if (res.status === 401 || res.status === 403 || text.includes("/login") || text.includes("Autentikasi")) {
+                throw new Error("Sesi login telah berakhir. Silakan muat ulang halaman untuk login kembali.");
+            }
+            if (!res.ok) {
+                throw new Error("Server error (" + res.status + "): " + text.substring(0, 100));
+            }
+            throw new Error("Respon server tidak dalam format JSON (" + res.status + ")");
+        }
+        if (!res.ok) {
+            const errMsg = data?.detail || data?.message || data?.error || ("HTTP Error " + res.status);
+            throw new Error(errMsg);
+        }
+        return data;
+    };
+}
+
+let allCollectionsData = [];
+let availableHostsList = [];
+let currentCategory = 'all';
+let currentStatusFilter = 'all'; // 'all' | 'uninstalled'
+let currentModalCol = null;
+
+async function loadCollections() {
+    try {
+        allCollectionsData = await safeFetchJson('/api/v1/collections');
+        
+        // Simpan daftar available hosts dari item pertama
+        if (allCollectionsData.length > 0 && allCollectionsData[0].available_hosts) {
+            availableHostsList = allCollectionsData[0].available_hosts;
+        }
+
+        updateUninstalledBadgeCount();
+        renderCollections();
+    } catch (err) {
+        document.getElementById('collections-grid').innerHTML = `
+            <div class="col-span-full py-12 text-center text-rose-400">
+                <i class="fa-solid fa-triangle-exclamation text-2xl mb-2"></i>
+                <p class="text-sm font-semibold">Gagal memuat katalog koleksi</p>
+                <p class="text-xs text-rose-300 mt-1">${err.message}</p>
+                <button onclick="loadCollections()" class="mt-3 px-3.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs text-cyan-400 border border-slate-700 rounded-lg transition inline-flex items-center space-x-1.5">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                    <span>Muat Ulang Koleksi</span>
+                </button>
+            </div>
+        `;
+    }
+}
+
+function updateUninstalledBadgeCount() {
+    const totalHosts = availableHostsList.length;
+    const needInstallCols = allCollectionsData.filter(c => (c.installed_count || 0) < totalHosts);
+    const badge = document.getElementById('uninstalled-badge-count');
+    if (badge) badge.innerText = needInstallCols.length;
+}
+
+function toggleStatusFilter() {
+    currentStatusFilter = currentStatusFilter === 'uninstalled' ? 'all' : 'uninstalled';
+    const btn = document.getElementById('status-filter-btn');
+    if (btn) {
+        if (currentStatusFilter === 'uninstalled') {
+            btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-200 bg-amber-600/30 border border-amber-500 shadow-sm shadow-amber-500/20 transition flex items-center space-x-1.5';
+        } else {
+            btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-300 bg-amber-950/40 border border-amber-800/60 hover:bg-amber-900/50 transition flex items-center space-x-1.5';
+        }
+    }
+    renderCollections();
+}
+
+function filterCategory(cat) {
+    currentCategory = cat;
+    
+    // Update tombol aktif kategori
+    document.querySelectorAll('.category-btn').forEach(btn => {
+        const isMatch = (cat === 'all' && btn.innerText.includes('Semua')) || 
+                        btn.innerText.trim() === cat || 
+                        (cat === 'WAF & Security' && btn.innerText.includes('WAF'));
+        if (isMatch) {
+            btn.className = 'category-btn active px-3 py-1.5 rounded-lg text-xs font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition';
+        } else {
+            btn.className = 'category-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition';
+        }
+    });
+
+    renderCollections();
+}
+
+function searchCollections() {
+    renderCollections();
+}
+
+function renderCollections() {
+    const query = (document.getElementById('collection-search')?.value || '').toLowerCase().trim();
+    const container = document.getElementById('collections-grid');
+    const totalHosts = availableHostsList.length;
+
+    const filtered = allCollectionsData.filter(col => {
+        const matchCategory = (currentCategory === 'all' || col.category === currentCategory);
+        const uninstalledCount = totalHosts - (col.installed_count || 0);
+        const matchStatus = (currentStatusFilter === 'all') || (currentStatusFilter === 'uninstalled' && uninstalledCount > 0);
+        const matchQuery = !query || (
+            col.name.toLowerCase().includes(query) ||
+            col.title.toLowerCase().includes(query) ||
+            col.description.toLowerCase().includes(query) ||
+            (col.tags && col.tags.some(t => t.toLowerCase().includes(query)))
+        );
+        return matchCategory && matchStatus && matchQuery;
+    });
+
+    if (filtered.length === 0) {
+        container.innerHTML = `
+            <div class="col-span-full py-16 text-center text-slate-500 bg-cardbg border border-borderbg rounded-2xl">
+                <i class="fa-solid fa-box-open text-3xl mb-3 text-slate-600"></i>
+                <p class="text-base font-semibold text-slate-400">Tidak ada koleksi yang cocok</p>
+                <p class="text-xs text-slate-500 mt-1">Coba sesuaikan kata kunci pencarian atau filter status/kategori.</p>
+                ${currentStatusFilter === 'uninstalled' ? `
+                    <button onclick="toggleStatusFilter()" class="mt-3 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 transition">
+                        Tampilkan Semua Koleksi
+                    </button>
+                ` : ''}
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = filtered.map(col => {
+        const colorClass = getColorClasses(col.color);
+        const uninstalledCount = Math.max(0, totalHosts - (col.installed_count || 0));
+        
+        // Render installed hosts badges
+        let hostStatusHtml = '';
+        if (col.installed_hosts && col.installed_hosts.length > 0) {
+            hostStatusHtml = col.installed_hosts.map(h => `
+                <span class="inline-flex items-center space-x-1.5 px-2 py-0.5 rounded-md text-[11px] font-mono bg-emerald-950/60 text-emerald-400 border border-emerald-800/60">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                    <span>${h.hostname}</span>
+                    <span class="text-emerald-500/70 text-[10px]">(${h.version || 'installed'})</span>
+                </span>
+            `).join(' ');
+        } else {
+            hostStatusHtml = `
+                <span class="text-xs text-slate-500 italic">Belum terpasang di host manapun</span>
+            `;
+        }
+
+        // Render contained items tags
+        const itemsTags = (col.contained_items || []).slice(0, 4).map(item => `
+            <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">
+                ${item.replace('crowdsecurity/', '')}
+            </span>
+        `).join('');
+
+        return `
+            <div class="bg-cardbg border border-borderbg hover:border-slate-700/80 rounded-2xl p-5 shadow-lg flex flex-col justify-between transition group relative">
+                <div>
+                    <!-- Top Bar: Category & Hub Link -->
+                    <div class="flex items-center justify-between mb-3">
+                        <span class="text-[11px] font-semibold px-2.5 py-0.5 rounded-md ${colorClass.badge}">
+                            ${col.category}
+                        </span>
+                        <div class="flex items-center space-x-2">
+                            ${uninstalledCount > 0 ? `
+                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-950/80 text-amber-400 border border-amber-800/70">
+                                    ${uninstalledCount} Belum Terpasang
+                                </span>
+                            ` : `
+                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-800/70">
+                                    Lengkap
+                                </span>
+                            `}
+                            <a href="${col.hub_url}" target="_blank" rel="noopener noreferrer" title="Buka di CrowdSec Hub" class="text-slate-500 hover:text-cyan-400 transition text-xs">
+                                <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Title & Icon -->
+                    <div class="flex items-start space-x-3 mb-2.5">
+                        <div class="w-10 h-10 rounded-xl ${colorClass.iconBox} flex items-center justify-center shrink-0 border mt-0.5 shadow-sm">
+                            <i class="${col.icon || 'fa-solid fa-cube'} text-lg"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <h3 class="font-bold text-white text-base tracking-tight group-hover:text-cyan-300 transition truncate">${col.title}</h3>
+                            <p class="text-xs font-mono text-cyan-400/90 truncate">${col.name}</p>
+                        </div>
+                    </div>
+
+                    <!-- Description -->
+                    <p class="text-xs text-slate-400 line-clamp-3 mb-3 leading-relaxed">
+                        ${col.description}
+                    </p>
+
+                    <!-- Target recommendation banner -->
+                    <div class="bg-slate-900/60 border border-slate-800/80 rounded-lg px-2.5 py-1.5 mb-3 flex items-center space-x-2 text-[11px] text-slate-300">
+                        <i class="fa-solid fa-bullseye text-cyan-400 shrink-0"></i>
+                        <span class="truncate"><strong>Target:</strong> ${col.target_recommendation}</span>
+                    </div>
+
+                    <!-- Contained Items Tags -->
+                    <div class="flex flex-wrap gap-1 mb-4">
+                        ${itemsTags}
+                    </div>
+                </div>
+
+                <div class="border-t border-borderbg/80 pt-3 mt-1">
+                    <!-- Installed status per host -->
+                    <div class="mb-3">
+                        <div class="text-[11px] font-semibold text-slate-400 mb-1.5 flex items-center justify-between">
+                            <span>Status Host</span>
+                            <span class="font-mono text-xs text-slate-300">${col.installed_count || 0}/${totalHosts} Terpasang</span>
+                        </div>
+                        <div class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto">
+                            ${hostStatusHtml}
+                        </div>
+                    </div>
+
+                    <!-- Action Deploy Buttons -->
+                    <div class="flex items-center gap-2 pt-1">
+                        ${uninstalledCount > 0 ? `
+                            <button onclick="openDeployModal('${col.name}', 'uninstalled')" class="flex-1 flex items-center justify-center space-x-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold py-2 px-2.5 rounded-xl shadow-md shadow-emerald-950/40 transition">
+                                <i class="fa-solid fa-bolt text-xs"></i>
+                                <span>Install Semua Belum (${uninstalledCount})</span>
+                            </button>
+                            <button onclick="openDeployModal('${col.name}')" title="Kelola per host..." class="px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-xl border border-slate-700 transition">
+                                <i class="fa-solid fa-sliders"></i>
+                            </button>
+                        ` : `
+                            <button onclick="openDeployModal('${col.name}')" class="flex-1 flex items-center justify-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold py-2 rounded-xl border border-slate-700 transition">
+                                <i class="fa-solid fa-circle-check text-emerald-400 text-xs"></i>
+                                <span>Lengkap (${col.installed_count} Host) • Kelola</span>
+                            </button>
+                        `}
+                    </div>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function getColorClasses(color) {
+    const map = {
+        purple: { badge: 'bg-purple-950/70 text-purple-300 border border-purple-800', iconBox: 'bg-purple-950 text-purple-400 border-purple-800' },
+        blue: { badge: 'bg-blue-950/70 text-blue-300 border border-blue-800', iconBox: 'bg-blue-950 text-blue-400 border-blue-800' },
+        rose: { badge: 'bg-rose-950/70 text-rose-300 border border-rose-800', iconBox: 'bg-rose-950 text-rose-400 border-rose-800' },
+        red: { badge: 'bg-red-950/70 text-red-300 border border-red-800', iconBox: 'bg-red-950 text-red-400 border-red-800' },
+        orange: { badge: 'bg-orange-950/70 text-orange-300 border border-orange-800', iconBox: 'bg-orange-950 text-orange-400 border-orange-800' },
+        sky: { badge: 'bg-sky-950/70 text-sky-300 border border-sky-800', iconBox: 'bg-sky-950 text-sky-400 border-sky-800' },
+        indigo: { badge: 'bg-indigo-950/70 text-indigo-300 border border-indigo-800', iconBox: 'bg-indigo-950 text-indigo-400 border-indigo-800' },
+        emerald: { badge: 'bg-emerald-950/70 text-emerald-300 border border-emerald-800', iconBox: 'bg-emerald-950 text-emerald-400 border-emerald-800' },
+        teal: { badge: 'bg-teal-950/70 text-teal-300 border border-teal-800', iconBox: 'bg-teal-950 text-teal-400 border-teal-800' },
+        cyan: { badge: 'bg-cyan-950/70 text-cyan-300 border border-cyan-800', iconBox: 'bg-cyan-950 text-cyan-400 border-cyan-800' },
+        amber: { badge: 'bg-amber-950/70 text-amber-300 border border-amber-800', iconBox: 'bg-amber-950 text-amber-400 border-amber-800' },
+        violet: { badge: 'bg-violet-950/70 text-violet-300 border border-violet-800', iconBox: 'bg-violet-950 text-violet-400 border-violet-800' },
+        pink: { badge: 'bg-pink-950/70 text-pink-300 border border-pink-800', iconBox: 'bg-pink-950 text-pink-400 border-pink-800' },
+    };
+    return map[color] || map.cyan;
+}
+
+let collectionsMap = {};
+
+function openDeployModal(name, preferredScope = null) {
+    if (Object.keys(collectionsMap).length === 0 && allCollectionsData.length > 0) {
+        allCollectionsData.forEach(c => { collectionsMap[c.name] = c; });
+    }
+
+    const col = collectionsMap[name] || allCollectionsData.find(c => c.name === name);
+    if (!col) return;
+    currentModalCol = col;
+
+    document.getElementById('modal-collection-name').value = col.name;
+    document.getElementById('modal-title').innerText = col.title;
+    document.getElementById('modal-subtitle').innerText = `${col.name} • ${col.category}`;
+    
+    // Update modal icon box
+    const iconBox = document.getElementById('modal-icon-box');
+    if (iconBox) {
+        const colorClass = getColorClasses(col.color);
+        iconBox.className = `w-10 h-10 rounded-xl ${colorClass.iconBox} flex items-center justify-center border shadow-sm`;
+        iconBox.innerHTML = `<i class="${col.icon || 'fa-solid fa-cube'} text-lg"></i>`;
+    }
+
+    const installedHostIds = new Set((col.installed_hosts || []).map(h => h.host_id));
+    const uninstalledHosts = availableHostsList.filter(h => !installedHostIds.has(h.id));
+    
+    // Update Subtitles on Target Mode options
+    document.getElementById('scope-uninstalled-title').innerText = `⚡ Belum Terpasang (${uninstalledHosts.length})`;
+    document.getElementById('scope-uninstalled-subtitle').innerText = uninstalledHosts.length > 0 
+        ? `${uninstalledHosts.length} server belum punya` 
+        : `Sudah terpasang di semua host`;
+    document.getElementById('scope-all-subtitle').innerText = `Seluruh ${availableHostsList.length} server`;
+
+    // Populate Single Host Select
+    const select = document.getElementById('modal-host-select');
+    let optionsHtml = '<option value="">-- Pilih Satu Host Server --</option>';
+    availableHostsList.forEach(h => {
+        const isInstalled = installedHostIds.has(h.id);
+        const statusTag = isInstalled ? '✅ Terpasang' : '⚪ Belum terpasang';
+        optionsHtml += `<option value="${h.id}" data-installed="${isInstalled ? 'true' : 'false'}">${h.hostname} ${h.ip_address ? '(' + h.ip_address + ')' : ''} — ${statusTag}</option>`;
+    });
+    select.innerHTML = optionsHtml;
+
+    // Populate Multi-Host Checkbox List
+    const checkboxContainer = document.getElementById('hosts-checkbox-list');
+    if (checkboxContainer) {
+        checkboxContainer.innerHTML = availableHostsList.map(h => {
+            const isInstalled = installedHostIds.has(h.id);
+            return `
+                <label class="flex items-center justify-between p-2 rounded-lg hover:bg-slate-900/80 cursor-pointer text-xs transition">
+                    <div class="flex items-center space-x-2.5">
+                        <input type="checkbox" value="${h.id}" data-installed="${isInstalled ? 'true' : 'false'}" class="modal-host-cb rounded border-slate-700 bg-slate-900 text-cyan-500 focus:ring-0">
+                        <span class="font-medium text-slate-200">${h.hostname}</span>
+                        <span class="text-[10px] text-slate-500 font-mono">${h.ip_address || ''}</span>
+                    </div>
+                    ${isInstalled 
+                        ? '<span class="text-[10px] text-emerald-400 font-mono bg-emerald-950/60 px-1.5 py-0.5 rounded border border-emerald-800/60">Terpasang</span>'
+                        : '<span class="text-[10px] text-amber-400 font-mono bg-amber-950/60 px-1.5 py-0.5 rounded border border-amber-800/60">Belum</span>'
+                    }
+                </label>
+            `;
+        }).join('');
+
+        // Attach change listeners to checkboxes
+        checkboxContainer.querySelectorAll('.modal-host-cb').forEach(cb => {
+            cb.addEventListener('change', updateCustomTargetSummary);
+        });
+    }
+
+    // Default target mode selection
+    let targetMode = 'uninstalled';
+    if (preferredScope) {
+        targetMode = preferredScope;
+    } else if (uninstalledHosts.length === 0) {
+        targetMode = 'all';
+    }
+    
+    const targetRadio = document.querySelector(`input[name="target_mode"][value="${targetMode}"]`);
+    if (targetRadio) targetRadio.checked = true;
+
+    // Default action to install if uninstalled hosts exist, otherwise upgrade
+    const inRadio = document.querySelector('input[name="collection_action"][value="install"]');
+    const upRadio = document.querySelector('input[name="collection_action"][value="upgrade"]');
+    if (uninstalledHosts.length > 0 && inRadio) {
+        inRadio.checked = true;
+    } else if (upRadio) {
+        upRadio.checked = true;
+    }
+
+    onTargetModeChange();
+    document.getElementById('deployCollectionModal').classList.remove('hidden');
+}
+
+function onTargetModeChange() {
+    const mode = document.querySelector('input[name="target_mode"]:checked')?.value || 'uninstalled';
+    const singleContainer = document.getElementById('single-host-container');
+    const multiContainer = document.getElementById('multi-host-container');
+    const previewCount = document.getElementById('target-preview-count');
+    const previewNames = document.getElementById('target-preview-names');
+    const btnText = document.getElementById('modal-submit-btn-text');
+    const col = currentModalCol;
+
+    // Update radio cards visual border
+    ['uninstalled', 'all', 'single', 'custom'].forEach(m => {
+        const lbl = document.getElementById(`lbl-scope-${m}`);
+        if (lbl) {
+            if (m === mode) {
+                lbl.className = 'cursor-pointer border border-cyan-500 bg-cyan-950/40 rounded-xl p-2.5 flex items-center space-x-2.5 transition';
+            } else {
+                lbl.className = 'cursor-pointer border border-slate-700 hover:border-slate-600 rounded-xl p-2.5 flex items-center space-x-2.5 transition';
+            }
+        }
+    });
+
+    singleContainer.classList.toggle('hidden', mode !== 'single');
+    multiContainer.classList.toggle('hidden', mode !== 'custom');
+
+    const installedHostIds = new Set((col?.installed_hosts || []).map(h => h.host_id));
+    const uninstalledHosts = availableHostsList.filter(h => !installedHostIds.has(h.id));
+
+    if (mode === 'uninstalled') {
+        const count = uninstalledHosts.length;
+        previewCount.innerText = `${count} Host`;
+        previewNames.innerHTML = count > 0 
+            ? uninstalledHosts.map(h => `<span class="inline-block px-1.5 py-0.5 m-0.5 rounded bg-slate-900 border border-slate-800 text-cyan-300 text-[10px]">${h.hostname}</span>`).join(' ')
+            : '<span class="text-emerald-400">Semua host sudah terpasang koleksi ini.</span>';
+        if (btnText) btnText.innerText = count > 0 ? `Pasang ke ${count} Host Belum` : `Eksekusi Perintah`;
+    } else if (mode === 'all') {
+        const count = availableHostsList.length;
+        previewCount.innerText = `${count} Host`;
+        previewNames.innerHTML = availableHostsList.map(h => `<span class="inline-block px-1.5 py-0.5 m-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 text-[10px]">${h.hostname}</span>`).join(' ');
+        if (btnText) btnText.innerText = `Deploy ke Seluruh ${count} Host`;
+    } else if (mode === 'single') {
+        const select = document.getElementById('modal-host-select');
+        const selHost = availableHostsList.find(h => h.id == select?.value);
+        if (selHost) {
+            previewCount.innerText = '1 Host';
+            previewNames.innerHTML = `<span class="inline-block px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 text-cyan-300 text-[10px]">${selHost.hostname} (${selHost.ip_address || ''})</span>`;
+            if (btnText) btnText.innerText = `Eksekusi ke ${selHost.hostname}`;
+        } else {
+            previewCount.innerText = '0 Host';
+            previewNames.innerHTML = '<span class="text-slate-500 italic">Pilih satu host pada menu dropdown di atas.</span>';
+            if (btnText) btnText.innerText = 'Eksekusi Perintah';
+        }
+    } else if (mode === 'custom') {
+        updateCustomTargetSummary();
+    }
+
+    updateCommandPreview();
+}
+
+function updateCustomTargetSummary() {
+    const checked = Array.from(document.querySelectorAll('.modal-host-cb:checked'));
+    const previewCount = document.getElementById('target-preview-count');
+    const previewNames = document.getElementById('target-preview-names');
+    const btnText = document.getElementById('modal-submit-btn-text');
+
+    previewCount.innerText = `${checked.length} Host Terpilih`;
+    if (checked.length > 0) {
+        const names = checked.map(cb => {
+            const h = availableHostsList.find(x => x.id == cb.value);
+            return `<span class="inline-block px-1.5 py-0.5 m-0.5 rounded bg-slate-900 border border-slate-800 text-cyan-300 text-[10px]">${h?.hostname || cb.value}</span>`;
+        }).join(' ');
+        previewNames.innerHTML = names;
+        if (btnText) btnText.innerText = `Eksekusi ke ${checked.length} Host Terpilih`;
+    } else {
+        previewNames.innerHTML = '<span class="text-slate-500 italic">Belum ada host yang dicentang. Silakan centang host di atas.</span>';
+        if (btnText) btnText.innerText = 'Eksekusi Perintah';
+    }
+}
+
+function selectOnlyUninstalled() {
+    document.querySelectorAll('.modal-host-cb').forEach(cb => {
+        cb.checked = cb.getAttribute('data-installed') === 'false';
+    });
+    updateCustomTargetSummary();
+}
+
+function selectAllHostCheckboxes(check) {
+    document.querySelectorAll('.modal-host-cb').forEach(cb => {
+        cb.checked = check;
+    });
+    updateCustomTargetSummary();
+}
+
+function closeDeployModal() {
+    document.getElementById('deployCollectionModal').classList.add('hidden');
+    currentModalCol = null;
+}
+
+// Update command preview dynamically on radio button change
+document.querySelectorAll('input[name="collection_action"]').forEach(radio => {
+    radio.addEventListener('change', updateCommandPreview);
+});
+
+// Update command preview and smart-switch action when host changes
+document.getElementById('modal-host-select')?.addEventListener('change', function() {
+    const selectedOpt = this.options[this.selectedIndex];
+    const isInstalled = selectedOpt?.getAttribute('data-installed') === 'true';
+    if (this.value) {
+        if (isInstalled) {
+            const upRadio = document.querySelector('input[name="collection_action"][value="upgrade"]');
+            if (upRadio) upRadio.checked = true;
+        } else {
+            const inRadio = document.querySelector('input[name="collection_action"][value="install"]');
+            if (inRadio) inRadio.checked = true;
+        }
+    }
+    onTargetModeChange();
+});
+
+function updateCommandPreview() {
+    const colName = document.getElementById('modal-collection-name')?.value || '<collection>';
+    const action = document.querySelector('input[name="collection_action"]:checked')?.value || 'install';
+    const previewEl = document.getElementById('modal-cmd-preview');
+    if (previewEl) {
+        previewEl.innerText = `sudo cscli collections ${action} ${colName} && sudo systemctl reload crowdsec`;
+    }
+}
+
+async function submitCollectionAction(e) {
+    e.preventDefault();
+    const colName = document.getElementById('modal-collection-name').value;
+    const action = document.querySelector('input[name="collection_action"]:checked').value;
+    const mode = document.querySelector('input[name="target_mode"]:checked')?.value || 'uninstalled';
+    const btn = document.getElementById('modal-submit-btn');
+
+    const payload = {
+        collection: colName,
+        action: action
+    };
+
+    if (mode === 'uninstalled') {
+        payload.target = 'uninstalled';
+    } else if (mode === 'all') {
+        payload.target = 'all';
+    } else if (mode === 'single') {
+        const hostId = parseInt(document.getElementById('modal-host-select').value);
+        if (!hostId) {
+            showToast('Pilih satu host server terlebih dahulu', 'error');
+            return;
+        }
+        payload.host_id = hostId;
+    } else if (mode === 'custom') {
+        const checked = Array.from(document.querySelectorAll('.modal-host-cb:checked')).map(cb => parseInt(cb.value));
+        if (checked.length === 0) {
+            showToast('Centang setidaknya satu host server', 'error');
+            return;
+        }
+        payload.host_ids = checked;
+    }
+
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-xs"></i> <span>Mengantrikan Task...</span>';
+
+    try {
+        const data = await safeFetchJson('/api/v1/collections/action', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payload)
+        });
+
+        showToast(data.message || 'Instruksi berhasil diantrikan ke host target!', 'success');
+        closeDeployModal();
+        setTimeout(loadCollections, 1500);
+    } catch (err) {
+        showToast(`${err.message}`, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa-solid fa-paper-plane text-xs"></i> <span id="modal-submit-btn-text">Eksekusi Perintah</span>';
+    }
+}
+
+async function triggerHubUpdateAll() {
+    if (!confirm("Kirim instruksi 'cscli hub update && cscli hub upgrade' ke semua host aktif?")) return;
+
+    try {
+        for (const h of availableHostsList) {
+            await safeFetchJson(`/api/v1/hosts/${h.id}/action`, {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({ host_id: h.id, action: 'hub_update' })
+            });
+        }
+        showToast('Instruksi pembaruan hub berhasil dikirim ke seluruh host!', 'success');
+    } catch (err) {
+        showToast(`Gagal: ${err.message}`, 'error');
+    }
+}
+
+function openAgentSyncHelpModal() {
+    document.getElementById('agentSyncHelpModal').classList.remove('hidden');
+}
+
+function closeAgentSyncHelpModal() {
+    document.getElementById('agentSyncHelpModal').classList.add('hidden');
+}
+
+function escapeHtml(text) {
+    return text.replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+document.addEventListener('DOMContentLoaded', loadCollections);
+</script>
+{% endblock %}

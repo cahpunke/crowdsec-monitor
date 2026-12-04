@@ -1,0 +1,1254 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <title>{{ title or "NOC Threat Monitor" }} - Universitas PGRI Pontianak</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        darkbg: '#070b14',
+                        sidebarbg: '#0a101d',
+                        cardbg: '#0c1527',
+                        cardborder: '#15243e',
+                        aegiscyan: '#00e5ff',
+                        aegisblue: '#38bdf8',
+                        aegisindigo: '#6366f1',
+                        aegisemerald: '#10b981',
+                        aegisrose: '#f43f5e',
+                        aegisamber: '#f59e0b',
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="/static/js/globe.gl.min.js"></script>
+    <script>
+        // Universal Safe Fetch wrapper
+        window.safeFetchJson = async function(url, options = {}) {
+            const opt = { ...options };
+            if (opt.body && typeof opt.body === "string") {
+                opt.headers = {
+                    "Content-Type": "application/json",
+                    ...(opt.headers || {})
+                };
+            }
+
+            let res;
+            try {
+                res = await fetch(url, opt);
+            } catch (networkErr) {
+                throw new Error("Koneksi jaringan gagal: " + networkErr.message);
+            }
+
+            const contentType = res.headers.get("content-type") || "";
+            let data = null;
+
+            if (contentType.includes("application/json")) {
+                try {
+                    data = await res.json();
+                } catch (jsonErr) {
+                    throw new Error("Respon JSON tidak valid dari server (" + res.status + ")");
+                }
+            } else {
+                const text = await res.text();
+                if (res.status === 401 || res.status === 403 || text.includes("/login") || text.includes("Autentikasi")) {
+                    throw new Error("Sesi login telah berakhir. Silakan muat ulang halaman untuk login kembali.");
+                }
+                if (!res.ok) {
+                    throw new Error("Server error (" + res.status + "): " + text.substring(0, 100));
+                }
+                throw new Error("Respon server tidak dalam format JSON (" + res.status + ")");
+            }
+
+            if (!res.ok) {
+                let errMsg = "";
+                if (typeof data?.detail === "string") {
+                    errMsg = data.detail;
+                } else if (Array.isArray(data?.detail)) {
+                    errMsg = data.detail.map(e => {
+                        const loc = Array.isArray(e.loc) ? e.loc.filter(x => x !== 'body').join('.') : (e.loc || '');
+                        return loc ? `${loc}: ${e.msg}` : (e.msg || JSON.stringify(e));
+                    }).join(', ');
+                } else if (typeof data?.detail === "object" && data?.detail !== null) {
+                    errMsg = JSON.stringify(data.detail);
+                } else if (typeof data?.message === "string") {
+                    errMsg = data.message;
+                } else if (typeof data?.error === "string") {
+                    errMsg = data.error;
+                } else {
+                    errMsg = "HTTP Error " + res.status;
+                }
+                throw new Error(errMsg);
+            }
+
+            return data;
+        };
+
+        // Current authenticated user context
+        window.CURRENT_USER = {
+            id: parseInt("{{ current_user.id if current_user else 0 }}", 10),
+            username: "{{ current_user.username if current_user else '' }}",
+            role: "{{ current_user.role if current_user else 'guest' }}",
+            fullName: "{{ current_user.full_name if current_user else '' }}"
+        };
+
+        // Autopilot Status Cache
+        window.AEGIS_AUTOPILOT = true;
+
+        async function checkAgenticStatus() {
+            try {
+                const data = await safeFetchJson('/api/v1/agentic/status');
+                window.AEGIS_AUTOPILOT = data.autopilot_enabled;
+                updateAutopilotPillUI();
+            } catch (e) {
+                console.debug("Agentic status check:", e);
+            }
+        }
+
+        async function toggleAgenticAutopilot() {
+            const newState = !window.AEGIS_AUTOPILOT;
+            try {
+                const res = await safeFetchJson('/api/v1/agentic/toggle-autopilot', {
+                    method: 'POST',
+                    body: JSON.stringify({ enabled: newState })
+                });
+                window.AEGIS_AUTOPILOT = newState;
+                updateAutopilotPillUI();
+                showToast(res.message, "success");
+            } catch (e) {
+                showToast("Gagal mengubah mode autopilot: " + e.message, "error");
+            }
+        }
+
+        function updateAutopilotPillUI() {
+            const pill = document.getElementById("autopilotPill");
+            const label = document.getElementById("autopilotLabel");
+            const dot = document.getElementById("autopilotDot");
+            const sideStatus = document.getElementById("sideAgenticStatus");
+
+            if (window.AEGIS_AUTOPILOT) {
+                if (pill) {
+                    pill.className = "flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-cyan-950/60 border border-cyan-500/50 text-cyan-300 text-xs font-mono shadow-sm cursor-pointer hover:bg-cyan-900/60 transition";
+                }
+                if (label) label.textContent = "AUTO-DEFENSE: AKTIF";
+                if (dot) dot.className = "w-2 h-2 rounded-full bg-cyan-400 telemetry-live-dot";
+                if (sideStatus) sideStatus.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span> Mitigasi Otomatis Aktif';
+            } else {
+                if (pill) {
+                    pill.className = "flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-amber-950/60 border border-amber-500/50 text-amber-300 text-xs font-mono shadow-sm cursor-pointer hover:bg-amber-900/60 transition";
+                }
+                if (label) label.textContent = "MODE SUPERVISI (MANUAL)";
+                if (dot) dot.className = "w-2 h-2 rounded-full bg-amber-400";
+                if (sideStatus) sideStatus.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Supervisi Manual';
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", () => {
+            checkAgenticStatus();
+            
+            // Global search keyboard shortcut (CMD+K / CTRL+K)
+            document.addEventListener("keydown", (e) => {
+                if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+                    e.preventDefault();
+                    openCommandPalette();
+                } else if (e.key === "Escape") {
+                    closeCommandPalette();
+                }
+            });
+        });
+    </script>
+    <script src="/static/js/app.js?v=3.5"></script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .font-mono { font-family: 'JetBrains Mono', monospace; }
+    </style>
+</head>
+<body class="bg-darkbg text-slate-200 min-h-screen flex antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+    <!-- Mobile Navigation Toggle Overlay -->
+    <div id="sidebarOverlay" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-40 lg:hidden hidden"></div>
+
+    <!-- Main Sidebar (Left Column) -->
+    <aside id="aegisSidebar" class="fixed lg:sticky top-0 left-0 h-screen w-72 bg-[#090f1c]/95 border-r border-[#15233c] flex flex-col justify-between z-50 transition-transform duration-300 -translate-x-full lg:translate-x-0 overflow-y-auto">
+        <div class="p-5 flex-1 flex flex-col min-h-0">
+            <!-- App Brand & Title -->
+            <div class="flex items-center justify-between pb-5 border-b border-[#14223b] mb-4">
+                <a href="/" class="flex items-center space-x-3 group">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-500 via-blue-600 to-indigo-600 flex items-center justify-center shadow-md shadow-cyan-500/20 group-hover:scale-105 transition-transform duration-200">
+                        <i class="fa-solid fa-shield-halved text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center space-x-1.5">
+                            <span class="font-bold text-base text-white tracking-tight">NOC Threat Monitor</span>
+                        </div>
+                        <p class="text-[10px] text-slate-400 font-mono tracking-wider">UNIVERSITAS PGRI PONTIANAK</p>
+                    </div>
+                </a>
+                <button onclick="toggleMobileSidebar()" class="lg:hidden text-slate-400 hover:text-white p-1">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <!-- Workspace Navigation Menu with Collapsible Dropdowns -->
+            <div class="flex-1 overflow-y-auto pr-1 space-y-4">
+                
+                <!-- Group 1: Workspace & SOC Core -->
+                {% set is_workspace_active = active_page in ['overview', 'hosts', 'topology', 'threat_map', 'ai-investigator', 'threat_hunting', 'cases', 'entities'] %}
+                <div class="rounded-xl border border-[#14223c]/60 bg-[#070d1a]/40 overflow-hidden">
+                    <button type="button" onclick="toggleSidebarGroup('groupWorkspace')" class="w-full px-3 py-2.5 flex items-center justify-between text-left hover:bg-[#121c2f]/80 transition group">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-shapes text-cyan-400 text-xs"></i>
+                            <span class="text-[11px] font-bold text-slate-300 group-hover:text-white tracking-wider font-mono uppercase">WORKSPACE & SOC</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="px-1.5 py-0.2 rounded text-[9px] font-mono bg-cyan-950 text-cyan-400 border border-cyan-800/60">8 MENU</span>
+                            <i id="chevron_groupWorkspace" class="fa-solid fa-chevron-down text-slate-500 text-[10px] transition-transform duration-200 {% if not is_workspace_active %} -rotate-90 {% endif %}"></i>
+                        </div>
+                    </button>
+                    <nav id="groupWorkspace" class="space-y-1 p-1.5 pt-0.5 border-t border-[#121f37]/50 {% if not is_workspace_active %}hidden{% endif %}">
+                        <!-- Overview -->
+                        <a href="/" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'overview' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-chart-pie w-4 text-center {% if active_page == 'overview' %}text-cyan-400{% else %}text-slate-500{% endif %}"></i>
+                            <span class="flex-1">Overview</span>
+                        </a>
+
+                        <!-- Servers / Monitored Hosts -->
+                        <a href="/hosts" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'hosts' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-server w-4 text-center {% if active_page == 'hosts' %}text-cyan-400{% else %}text-slate-500{% endif %}"></i>
+                            <span class="flex-1">Servers</span>
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-mono bg-cyan-950/80 text-cyan-400 border border-cyan-800/60">18</span>
+                        </a>
+
+                        <!-- Infrastructure & Topology Map -->
+                        <a href="/topology" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'topology' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-network-wired w-4 text-center {% if active_page == 'topology' %}text-cyan-400{% else %}text-slate-500{% endif %}"></i>
+                            <span class="flex-1">Infrastructure</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-blue-950/80 text-blue-300 border border-blue-800/60 animate-pulse">MAP</span>
+                        </a>
+
+                        <!-- Cyber World Threat Map (SelfThreatMap) -->
+                        <a href="/threat-map" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'threat_map' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-earth-americas w-4 text-center {% if active_page == 'threat_map' %}text-cyan-400{% else %}text-slate-500{% endif %}"></i>
+                            <span class="flex-1">Cyber Threat Map</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-cyan-950/80 text-cyan-300 border border-cyan-800/60 animate-pulse">LIVE</span>
+                        </a>
+
+                        <!-- Agentic AI SOC (ADR - AI Detection and Response) -->
+                        <a href="/ai-investigator" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'ai-investigator' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-amber-300 hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-brain w-4 text-center text-amber-400"></i>
+                            <span class="flex-1">Agentic AI SOC</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-amber-950/80 text-amber-300 border border-amber-800/60">ADR</span>
+                        </a>
+
+                        <!-- Threat Intelligence & Hunting (Falcon Style) -->
+                        <a href="/threat-hunting" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'threat_hunting' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-rose-300 hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-crosshairs w-4 text-center text-rose-400"></i>
+                            <span class="flex-1">Threat Hunting</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-rose-950/80 text-rose-300 border border-rose-800/60">FALCON</span>
+                        </a>
+
+                        <!-- AiSOC Incident Cases Queue -->
+                        <a href="/cases" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'cases' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-indigo-300 hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-briefcase w-4 text-center text-indigo-400"></i>
+                            <span class="flex-1">Incident Cases</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-indigo-950/80 text-indigo-300 border border-indigo-800/60">QUEUE</span>
+                        </a>
+
+                        <!-- AiSOC Entity Risk & Blast Radius -->
+                        <a href="/entities" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'entities' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-rose-300 hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-atom w-4 text-center text-rose-400"></i>
+                            <span class="flex-1">Entity Risk Graph</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-rose-950/80 text-rose-300 border border-rose-800/60">BLAST</span>
+                        </a>
+                    </nav>
+                </div>
+
+                <!-- Group 2: Security & Defense Layers -->
+                {% set is_defense_active = active_page in ['decisions', 'bouncers', 'attacks', 'collections', 'waf', 'wazuh', 'maldet', 'anti_persistence', 'mikrotik', 'unifi', 'detection_rules'] %}
+                <div class="rounded-xl border border-[#14223c]/60 bg-[#070d1a]/40 overflow-hidden">
+                    <button type="button" onclick="toggleSidebarGroup('groupDefense')" class="w-full px-3 py-2.5 flex items-center justify-between text-left hover:bg-[#121c2f]/80 transition group">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-shield-halved text-indigo-400 text-xs"></i>
+                            <span class="text-[11px] font-bold text-slate-300 group-hover:text-white tracking-wider font-mono uppercase">SECURITY LAYERS</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="px-1.5 py-0.2 rounded text-[9px] font-mono bg-indigo-950 text-indigo-400 border border-indigo-800/60">7 DEFENSE</span>
+                            <i id="chevron_groupDefense" class="fa-solid fa-chevron-down text-slate-500 text-[10px] transition-transform duration-200 {% if not is_defense_active %} -rotate-90 {% endif %}"></i>
+                        </div>
+                    </button>
+                    <nav id="groupDefense" class="space-y-1 p-1.5 pt-0.5 border-t border-[#121f37]/50 {% if not is_defense_active %}hidden{% endif %}">
+                        <!-- CrowdSec IPS -->
+                        <a href="/decisions" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page in ['decisions', 'bouncers', 'attacks', 'collections'] %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-shield-virus w-4 text-center text-cyan-400"></i>
+                            <span class="flex-1">CrowdSec IPS</span>
+                            <span class="text-[10px] text-slate-500 font-mono">v1.8.2</span>
+                        </a>
+
+                        <!-- WAF Perimeter -->
+                        <a href="/waf" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'waf' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-layer-group w-4 text-center text-indigo-400"></i>
+                            <span class="flex-1">WAF ModSecurity</span>
+                            <span class="px-1 py-0.2 rounded text-[9px] font-mono bg-indigo-950/80 text-indigo-300">CRS</span>
+                        </a>
+
+                        <!-- Wazuh SIEM & FIM -->
+                        <a href="/wazuh" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'wazuh' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-shield-cat w-4 text-center text-purple-400"></i>
+                            <span class="flex-1">Wazuh SIEM</span>
+                            <span class="px-1 py-0.2 rounded text-[9px] font-mono bg-purple-950/80 text-purple-300">FIM</span>
+                        </a>
+
+                        <!-- Anti-Malware (LMD) -->
+                        <a href="/maldet" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'maldet' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-bug-slash w-4 text-center text-emerald-400"></i>
+                            <span class="flex-1">Anti-Malware</span>
+                            <span class="px-1 py-0.2 rounded text-[9px] font-mono bg-emerald-950/80 text-emerald-300">LMD</span>
+                        </a>
+
+                        <!-- Anti-Persistence -->
+                        <a href="/anti-persistence" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'anti_persistence' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-broom w-4 text-center text-amber-400"></i>
+                            <span class="flex-1">Anti-Persistence</span>
+                        </a>
+
+                        <!-- MikroTik Edge Defense -->
+                        <a href="/mikrotik" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'mikrotik' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-route w-4 text-center text-teal-400"></i>
+                            <span class="flex-1">MikroTik Router</span>
+                            <span class="px-1 py-0.2 rounded text-[9px] font-mono bg-teal-950/80 text-teal-300">EDGE</span>
+                        </a>
+
+                        <!-- UniFi Network & AP Monitoring -->
+                        <a href="/unifi" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'unifi' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-wifi w-4 text-center text-cyan-400"></i>
+                            <span class="flex-1">UniFi AP & Switch</span>
+                            <span class="px-1 py-0.2 rounded text-[9px] font-mono bg-cyan-950/80 text-cyan-300">WIFI</span>
+                        </a>
+
+                        <!-- AiSOC Detection Rules & Noise Tuning -->
+                        <a href="/detection-rules" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'detection_rules' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-purple-300 hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-sliders w-4 text-center text-purple-400"></i>
+                            <span class="flex-1">Rules & Noise Tuning</span>
+                            <span class="px-1 py-0.2 rounded text-[9px] font-mono bg-purple-950/80 text-purple-300">TUNING</span>
+                        </a>
+                    </nav>
+                </div>
+
+                <!-- Group 3: Operations & Reports -->
+                {% set is_ops_active = active_page in ['wallboard', 'statistics', 'tasks', 'executive_report'] %}
+                <div class="rounded-xl border border-[#14223c]/60 bg-[#070d1a]/40 overflow-hidden">
+                    <button type="button" onclick="toggleSidebarGroup('groupOperations')" class="w-full px-3 py-2.5 flex items-center justify-between text-left hover:bg-[#121c2f]/80 transition group">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-chart-line text-blue-400 text-xs"></i>
+                            <span class="text-[11px] font-bold text-slate-300 group-hover:text-white tracking-wider font-mono uppercase">OPERATIONS & LOGS</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="px-1.5 py-0.2 rounded text-[9px] font-mono bg-blue-950 text-blue-400 border border-blue-800/60">4 MENU</span>
+                            <i id="chevron_groupOperations" class="fa-solid fa-chevron-down text-slate-500 text-[10px] transition-transform duration-200 {% if not is_ops_active %} -rotate-90 {% endif %}"></i>
+                        </div>
+                    </button>
+                    <nav id="groupOperations" class="space-y-1 p-1.5 pt-0.5 border-t border-[#121f37]/50 {% if not is_ops_active %}hidden{% endif %}">
+                        <!-- SOC Wallboard (TV display) -->
+                        <a href="/wallboard" target="_blank" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium text-rose-300 hover:text-white hover:bg-rose-950/40 transition duration-150">
+                            <i class="fa-solid fa-tv w-4 text-center text-rose-400"></i>
+                            <span class="flex-1">SOC Wallboard</span>
+                            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-rose-950 text-rose-300 border border-rose-800">TV</span>
+                        </a>
+
+                        <!-- Analytics & Stats -->
+                        <a href="/statistics" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'statistics' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-chart-line w-4 text-center text-blue-400"></i>
+                            <span class="flex-1">Security Analytics</span>
+                        </a>
+
+                        <!-- Task Queue & Executions -->
+                        <a href="/tasks" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'tasks' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-terminal w-4 text-center text-slate-400"></i>
+                            <span class="flex-1">Operations & Tasks</span>
+                        </a>
+
+                        <!-- Executive Report -->
+                        <a href="/executive-report" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'executive_report' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-file-contract w-4 text-center text-emerald-400"></i>
+                            <span class="flex-1">Executive Report</span>
+                            <span class="px-1 py-0.2 rounded text-[9px] font-mono bg-emerald-950 text-emerald-300">PDF</span>
+                        </a>
+                    </nav>
+                </div>
+
+                <!-- Group 4: System Administration -->
+                {% if not current_user or current_user.role == 'admin' %}
+                {% set is_admin_active = active_page in ['users', 'settings'] %}
+                <div class="rounded-xl border border-[#14223c]/60 bg-[#070d1a]/40 overflow-hidden">
+                    <button type="button" onclick="toggleSidebarGroup('groupAdmin')" class="w-full px-3 py-2.5 flex items-center justify-between text-left hover:bg-[#121c2f]/80 transition group">
+                        <div class="flex items-center space-x-2">
+                            <i class="fa-solid fa-gears text-slate-400 text-xs"></i>
+                            <span class="text-[11px] font-bold text-slate-300 group-hover:text-white tracking-wider font-mono uppercase">SYSTEM CONTROL</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="px-1.5 py-0.2 rounded text-[9px] font-mono bg-slate-800 text-slate-300 border border-slate-700">ADMIN</span>
+                            <i id="chevron_groupAdmin" class="fa-solid fa-chevron-down text-slate-500 text-[10px] transition-transform duration-200 {% if not is_admin_active %} -rotate-90 {% endif %}"></i>
+                        </div>
+                    </button>
+                    <nav id="groupAdmin" class="space-y-1 p-1.5 pt-0.5 border-t border-[#121f37]/50 {% if not is_admin_active %}hidden{% endif %}">
+                        <!-- Users & Roles -->
+                        <a href="/users" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'users' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-users-gear w-4 text-center text-slate-400"></i>
+                            <span class="flex-1">Users & Roles</span>
+                        </a>
+
+                        <!-- Settings -->
+                        <a href="/settings" class="flex items-center space-x-3 px-3 py-2 rounded-xl text-xs font-medium transition duration-150 {% if active_page == 'settings' %}nav-pill-active font-semibold{% else %}text-slate-400 hover:text-white hover:bg-[#121c2f]/70{% endif %}">
+                            <i class="fa-solid fa-gear w-4 text-center text-slate-400"></i>
+                            <span class="flex-1">Settings</span>
+                        </a>
+                    </nav>
+                </div>
+                {% endif %}
+
+            </div>
+        </div>
+
+        <!-- System Status Box (Matching Bottom Left of Reference Image) -->
+        <div class="p-4 m-3 bg-[#0c1424]/90 border border-[#162540] rounded-2xl text-[11px] font-mono space-y-2">
+            <div class="flex items-center justify-between pb-1.5 border-b border-[#14223b]">
+                <span class="text-slate-400 font-bold uppercase tracking-wider text-[10px]">System Status</span>
+                <span class="px-1.5 py-0.5 rounded bg-cyan-950/80 text-cyan-400 text-[9px] border border-cyan-800/60">noc.upgripnk</span>
+            </div>
+            <div class="space-y-1.5 pt-1 text-slate-300">
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-400">API Services</span>
+                    <span class="text-emerald-400 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Operational
+                    </span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-400">Database Engine</span>
+                    <span class="text-emerald-400 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Operational
+                    </span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-400">Job Workers</span>
+                    <span class="text-emerald-400 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Running
+                    </span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-400">Mitigasi Otomatis</span>
+                    <span id="sideAgenticStatus" class="text-cyan-400 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 telemetry-live-dot"></span> Mitigasi Otomatis Aktif
+                    </span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span class="text-slate-400">CrowdSec IPS</span>
+                    <span class="text-emerald-400 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> 18 Nodes Synced
+                    </span>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Main Workspace Container (Right Column) -->
+    <div class="flex-1 flex flex-col min-w-0 min-h-screen">
+        <!-- Top Workspace Bar (Matching Search, Agentic Pill, Profile in Reference Image) -->
+        <header class="sticky top-0 z-30 bg-[#070b14]/85 backdrop-blur-xl border-b border-[#14223b] px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <!-- Mobile Menu Toggle Button -->
+            <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-xl bg-cardbg border border-cardborder text-slate-300 hover:text-white">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+
+            <!-- Global Search & Command Bar Trigger (⌘ / K) -->
+            <div class="flex-1 max-w-xl min-w-[190px] sm:min-w-[280px] md:min-w-[340px]">
+                <button 
+                    type="button" 
+                    onclick="openCommandPalette()" 
+                    class="w-full flex items-center justify-between bg-[#0b1220]/90 hover:bg-[#101c33] border border-[#162540] hover:border-cyan-500/70 rounded-xl px-3 sm:px-4 py-2 text-xs text-slate-400 transition group shadow-inner cursor-pointer"
+                    title="Buka Aegis Command Bar & Spotlight AI (⌘ / K atau Ctrl+K)"
+                >
+                    <div class="flex items-center space-x-2.5 truncate">
+                        <i class="fa-solid fa-magnifying-glass text-slate-500 group-hover:text-cyan-400 transition-colors"></i>
+                        <span class="text-slate-400 group-hover:text-slate-200 truncate font-medium">Cari server, IP, atau perintah AI (⌘ / K)...</span>
+                    </div>
+                    <div class="flex items-center space-x-1 flex-shrink-0 ml-2">
+                        <kbd class="px-2 py-0.5 text-[10px] font-mono text-cyan-300 bg-cyan-950/80 border border-cyan-800/80 rounded-md font-bold shadow-sm">⌘ / K</kbd>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Top Controls: Autopilot Toggle, Sync Pulse, Quick Actions & Profile -->
+            <div class="flex items-center space-x-2 sm:space-x-2.5 flex-shrink-0">
+                <!-- Agentic Autopilot Mode Toggle Pill -->
+                {% if not current_user or current_user.role == 'admin' %}
+                <button 
+                    id="autopilotPill" 
+                    onclick="toggleAgenticAutopilot()" 
+                    title="Klik untuk mengubah mode antara Autonomous Defense (Full Auto-Pilot) dan Supervised (Co-Pilot)"
+                    class="hidden md:flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-cyan-950/60 border border-cyan-500/50 text-cyan-300 text-xs font-mono shadow-lg shadow-cyan-950/40 hover:bg-cyan-900/60 transition flex-shrink-0"
+                >
+                    <span id="autopilotDot" class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                    <span id="autopilotLabel">AUTOPILOT: ACTIVE</span>
+                </button>
+                {% endif %}
+
+                <!-- Live Agent Pulse -->
+                <div class="hidden xl:flex items-center space-x-2 px-3 py-1.5 rounded-xl bg-emerald-950/50 border border-emerald-800/60 text-xs text-emerald-400 font-mono flex-shrink-0">
+                    <span class="relative flex h-2 w-2">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                    </span>
+                    <span>18/18 SECURED</span>
+                </div>
+
+                <!-- Troubleshoot / Quick Unban IP -->
+                <button onclick="openTroubleshootModal()" class="flex items-center space-x-1.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow-md shadow-emerald-950/40 transition flex-shrink-0">
+                    <i class="fa-solid fa-wand-magic-sparkles text-[11px]"></i>
+                    <span class="hidden sm:inline">Cek & Unban IP</span>
+                </button>
+
+                <!-- Threat Hunt Launcher Button -->
+                {% if not current_user or current_user.role == 'admin' %}
+                <a href="/threat-hunting" class="hidden 2xl:flex items-center space-x-1.5 bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow-md shadow-rose-950/40 transition flex-shrink-0">
+                    <i class="fa-solid fa-crosshairs text-[11px]"></i>
+                    <span>Threat Hunt</span>
+                </a>
+
+                <!-- Add Host Button -->
+                <button onclick="openAddHostModal()" class="hidden xl:flex items-center space-x-1.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow-md shadow-cyan-950/40 transition flex-shrink-0">
+                    <i class="fa-solid fa-plus text-[11px]"></i>
+                    <span>Tambah Host</span>
+                </button>
+                {% endif %}
+
+                <!-- User Profile Pill (Matching Reference Image User Pill) -->
+                {% if current_user %}
+                <div class="flex items-center space-x-2.5 pl-2 border-l border-[#15233c]">
+                    <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 text-white flex items-center justify-center text-xs font-bold shadow-md shadow-cyan-500/20">
+                        {{ current_user.username[0]|upper }}
+                    </div>
+                    <div class="hidden lg:block text-left text-xs leading-tight">
+                        <div class="font-semibold text-white truncate max-w-[120px]">{{ current_user.full_name }}</div>
+                        <div class="text-[10px] text-cyan-400 font-mono flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                            {{ current_user.role|upper }}
+                        </div>
+                    </div>
+                    <a href="/logout" class="p-2 rounded-xl bg-[#0c1527] hover:bg-rose-950/60 hover:border-rose-700 border border-[#162540] text-slate-400 hover:text-rose-300 text-xs transition" title="Logout">
+                        <i class="fa-solid fa-arrow-right-from-bracket"></i>
+                    </a>
+                </div>
+                {% else %}
+                <a href="/login" class="flex items-center space-x-2 bg-gradient-to-r from-cyan-600 to-blue-600 text-white text-xs font-semibold px-3 py-2 rounded-xl shadow-md transition">
+                    <i class="fa-solid fa-right-to-bracket text-xs"></i>
+                    <span>Login</span>
+                </a>
+                {% endif %}
+            </div>
+        </header>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+            <!-- Viewer Notice Banner -->
+            {% if current_user and current_user.role == 'viewer' %}
+            <div class="bg-gradient-to-r from-amber-950/40 via-amber-900/20 to-amber-950/40 border border-amber-800/60 rounded-2xl p-3.5 flex items-center justify-between text-xs shadow-md">
+                <div class="flex items-center space-x-3">
+                    <div class="w-8 h-8 rounded-xl bg-amber-950 border border-amber-800 flex items-center justify-center text-amber-400 flex-shrink-0">
+                        <i class="fa-solid fa-eye text-sm"></i>
+                    </div>
+                    <div>
+                        <span class="font-bold text-amber-300">Mode Monitoring Saja (Viewer)</span>
+                        <p class="text-slate-400 text-[11px]">Anda masuk sebagai <strong class="text-slate-200">{{ current_user.full_name }}</strong>. Hak akses hanya untuk melihat status telemetri dan topologi keamanan.</p>
+                    </div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-amber-950 border border-amber-700 text-amber-300 font-mono text-[10px] font-semibold uppercase">READ-ONLY</span>
+            </div>
+            {% endif %}
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col space-y-2"></div>
+
+    <!-- Modal: Add Host (1-Line Installer) -->
+    <div id="addHostModal" class="fixed inset-0 bg-black/75 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-[#0c1527] border border-[#162540] rounded-3xl max-w-2xl w-full p-6 shadow-2xl relative">
+            <button onclick="closeAddHostModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            <div class="flex items-center space-x-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-cyan-950 text-cyan-400 flex items-center justify-center border border-cyan-800">
+                    <i class="fa-solid fa-terminal text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-white">Tambah Host Baru ke Armada Aegis</h3>
+                    <p class="text-xs text-slate-400">Jalankan satu perintah ini di terminal server Linux target Anda (OJS, SIAKAD, Moodle, dll.)</p>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 uppercase tracking-wider mb-2 font-mono">1-Line Installer Command</label>
+                    <div class="relative">
+                        <pre id="installerCommandCode" class="bg-[#070b14] p-4 rounded-2xl text-xs font-mono text-cyan-300 overflow-x-auto border border-[#162540] select-all">Loading command...</pre>
+                        <button onclick="copyInstallerCommand()" class="absolute top-2 right-2 px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs rounded-xl border border-slate-700 transition flex items-center space-x-1">
+                            <i class="fa-regular fa-copy"></i>
+                            <span id="copyBtnText">Salin</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="bg-slate-900/60 p-4 rounded-2xl border border-slate-800 text-xs text-slate-400 space-y-1.5">
+                    <p class="font-semibold text-slate-200">ℹ️ Cara Kerja Skrip:</p>
+                    <p>• Otomatis mendeteksi CrowdSec 1.8.2, Wazuh SIEM, dan LMD Maldet yang terpasang.</p>
+                    <p>• Mengunduh agen ringan tanpa dependensi luar (zero external dependencies).</p>
+                    <p>• Mengonfigurasi dan mengaktifkan service otomatis via <code class="text-cyan-400 font-mono">systemd</code>.</p>
+                    <p>• Host akan langsung terhubung ke dashboard ini dalam &lt; 15 detik!</p>
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end">
+                <button onclick="closeAddHostModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-xl text-xs font-medium">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Manual Ban IP -->
+    <div id="manualBanModal" class="fixed inset-0 bg-black/75 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-[#0c1527] border border-[#162540] rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+            <button onclick="closeManualBanModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            <div class="flex items-center space-x-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-rose-950 text-rose-400 flex items-center justify-center border border-rose-800">
+                    <i class="fa-solid fa-ban text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-white">Manual Ban IP</h3>
+                    <p class="text-xs text-slate-400">Kirim instruksi blokir IP ke agent host CrowdSec</p>
+                </div>
+            </div>
+
+            <form id="manualBanForm" onsubmit="submitManualBan(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Target IP Address</label>
+                    <input type="text" id="banIpInput" required placeholder="Contoh: 194.26.29.112" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Target Host</label>
+                    <select id="banHostSelect" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+                        <option value="">Semua Host (Global Cluster Ban)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Durasi Ban</label>
+                    <select id="banDurationSelect" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+                        <option value="1h">1 Jam</option>
+                        <option value="4h" selected>4 Jam</option>
+                        <option value="24h">24 Jam (1 Hari)</option>
+                        <option value="168h">7 Hari</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Alasan / Catatan</label>
+                    <input type="text" id="banReasonInput" value="Manual ban by Aegis SOC" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+                </div>
+
+                <div class="mt-6 flex justify-end space-x-2">
+                    <button type="button" onclick="closeManualBanModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-medium">Batal</button>
+                    <button type="submit" class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-medium shadow-md shadow-rose-900/30">Kirim Instruksi Ban</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Modal: Universal IP Troubleshooter & Safe Unban Wizard -->
+    <div id="troubleshootModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-[#0c1527] border border-[#162540] rounded-3xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[90vh] flex flex-col">
+            <button onclick="closeTroubleshootModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+            <div class="flex items-center space-x-3 mb-4">
+                <div class="w-10 h-10 rounded-xl bg-emerald-950 text-emerald-400 flex items-center justify-center border border-emerald-800">
+                    <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-white">Universal IP Troubleshooter & Safe Unban Wizard</h3>
+                    <p class="text-xs text-slate-400">Pemeriksaan komprehensif 18 host CrowdSec, Wazuh SIEM, guardrail kampus, dan router MikroTik</p>
+                </div>
+            </div>
+
+            <!-- Search Form -->
+            <form onsubmit="runTroubleshootLookup(event)" class="flex gap-2 mb-4">
+                <input type="text" id="tbIpInput" required placeholder="Ketik IP Dosen / Mahasiswa / Penyerang (contoh: 172.1.5.56 atau 109.160.32.112)" class="flex-1 bg-[#070b14] border border-[#162540] rounded-xl px-4 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+                <button type="submit" id="btnTbSearch" class="px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold rounded-xl shadow-md transition flex items-center space-x-2">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                    <span>Diagnosa</span>
+                </button>
+            </form>
+
+            <!-- Results Container -->
+            <div id="tbResultContainer" class="flex-1 overflow-y-auto space-y-4 pr-1 hidden">
+                <!-- Guardrail Banner -->
+                <div id="tbGuardrailBanner" class="p-3.5 rounded-2xl border text-xs flex items-center space-x-3"></div>
+
+                <!-- Recommendation Banner -->
+                <div id="tbRecBanner" class="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-xs text-slate-300"></div>
+
+                <!-- 2-Columns: CrowdSec & Wazuh/Mikrotik -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <!-- CrowdSec Bans -->
+                    <div class="bg-[#070b14] p-4 rounded-2xl border border-[#162540] space-y-2">
+                        <div class="flex justify-between items-center text-slate-400 font-mono">
+                            <span class="font-bold text-white">CrowdSec Decisions</span>
+                            <span id="tbBansCount" class="text-cyan-400 font-bold">0 Active</span>
+                        </div>
+                        <div id="tbBansList" class="space-y-1.5 text-[11px] max-h-36 overflow-y-auto font-mono"></div>
+                    </div>
+
+                    <!-- MikroTik & Wazuh -->
+                    <div class="bg-[#070b14] p-4 rounded-2xl border border-[#162540] space-y-2">
+                        <div class="flex justify-between items-center text-slate-400 font-mono">
+                            <span class="font-bold text-white">MikroTik & Wazuh</span>
+                            <span id="tbMtBadge" class="text-slate-400">Status</span>
+                        </div>
+                        <div id="tbMtWazuhList" class="space-y-1.5 text-[11px] max-h-36 overflow-y-auto font-mono"></div>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                {% if not current_user or current_user.role == 'admin' %}
+                <div class="pt-4 border-t border-[#14223b] flex flex-wrap gap-2 justify-end">
+                    <button type="button" onclick="executeSafeUnban()" id="btnTbSafeUnban" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-emerald-950/40 transition flex items-center space-x-2">
+                        <i class="fa-solid fa-lock-open"></i>
+                        <span>Unban di Semua Host & MikroTik (1-Klik)</span>
+                    </button>
+                    <button type="button" onclick="executeGlobalBanFromTb()" id="btnTbGlobalBan" class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-xl text-xs font-semibold shadow-md shadow-rose-950/40 transition flex items-center space-x-2">
+                        <i class="fa-solid fa-shield-halved"></i>
+                        <span>Global Ban (18 Host + MikroTik)</span>
+                    </button>
+                </div>
+                {% else %}
+                <div class="pt-4 border-t border-[#14223b] flex items-center justify-between text-xs text-amber-400/90">
+                    <div class="flex items-center space-x-2">
+                        <i class="fa-solid fa-lock text-amber-400"></i>
+                        <span>Tindakan Unban / Ban dinonaktifkan untuk peran Viewer.</span>
+                    </div>
+                    <span class="px-2 py-0.5 rounded bg-amber-950 border border-amber-800 text-amber-300 font-mono text-[10px]">READ-ONLY</span>
+                </div>
+                {% endif %}
+            </div>
+
+            <!-- Loading Spinner -->
+            <div id="tbLoading" class="hidden py-8 text-center text-xs text-slate-400">
+                <i class="fa-solid fa-spinner fa-spin text-2xl text-cyan-400 mb-2"></i>
+                <p>Memeriksa seluruh host, database, dan router MikroTik...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Aegis SOC Spotlight Command Palette (⌘ / K) -->
+    <div id="aegisCommandPaletteModal" onclick="if(event.target === this) closeCommandPalette()" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-start justify-center p-3 sm:p-4 pt-12 sm:pt-20 transition-all duration-200">
+        <div class="bg-[#0b1220] border border-cyan-500/50 rounded-3xl max-w-2xl w-full shadow-2xl shadow-cyan-950/70 overflow-hidden relative flex flex-col max-h-[85vh] animate-in fade-in zoom-in-95 duration-150">
+            
+            <!-- Command Input Bar -->
+            <div class="p-4 sm:p-5 border-b border-[#162540] flex items-center gap-3 bg-[#080d18]">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-cyan-600 to-blue-600 flex items-center justify-center text-white flex-shrink-0 shadow-lg shadow-cyan-500/20">
+                    <i class="fa-solid fa-terminal text-base"></i>
+                </div>
+                <input 
+                    type="text" 
+                    id="commandPaletteInput" 
+                    placeholder="Ketik perintah atau cari (contoh: status armada, scan webshell, unban 103.x, host siakad)..." 
+                    class="w-full bg-transparent text-white text-sm sm:text-base placeholder-slate-500 focus:outline-none font-medium selection:bg-cyan-500/40"
+                    autocomplete="off"
+                    spellcheck="false"
+                    oninput="handlePaletteInput(this.value)"
+                    onkeydown="handlePaletteKeydown(event)"
+                >
+                <div class="flex items-center gap-2 flex-shrink-0">
+                    <span id="paletteLoadingSpinner" class="hidden text-cyan-400">
+                        <i class="fa-solid fa-spinner fa-spin text-base"></i>
+                    </span>
+                    <button onclick="closeCommandPalette()" class="px-2.5 py-1 bg-slate-800/90 hover:bg-slate-700 text-slate-300 hover:text-white rounded-xl text-xs font-mono border border-slate-700/80 transition flex items-center gap-1" title="Tutup (Esc)">
+                        <i class="fa-solid fa-xmark text-[11px]"></i>
+                        <span class="hidden sm:inline">ESC</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Dynamic Suggestions / Results List -->
+            <div id="commandPaletteResults" class="p-3 sm:p-4 overflow-y-auto space-y-4 flex-1">
+                <!-- Injected via JavaScript -->
+            </div>
+
+            <!-- Footer / Keyboard Shortcuts Guide -->
+            <div class="px-5 py-2.5 bg-[#070b14] border-t border-[#14223b] flex items-center justify-between text-[11px] text-slate-500 font-mono">
+                <div class="flex items-center space-x-3 sm:space-x-4">
+                    <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">↵</kbd> Jalankan</span>
+                    <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">↑</kbd> <kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">↓</kbd> Pilih</span>
+                    <span><kbd class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Esc</kbd> Tutup</span>
+                </div>
+                <div class="flex items-center space-x-1.5 text-cyan-400">
+                    <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse"></span>
+                    <span class="font-semibold">Aegis Agentic AI SOC</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function toggleMobileSidebar() {
+            const sb = document.getElementById("aegisSidebar");
+            const ov = document.getElementById("sidebarOverlay");
+            if (sb && ov) {
+                sb.classList.toggle("-translate-x-full");
+                ov.classList.toggle("hidden");
+            }
+        }
+
+        function toggleSidebarGroup(groupId) {
+            const content = document.getElementById(groupId);
+            const chevron = document.getElementById('chevron_' + groupId);
+            if (!content) return;
+            const isHidden = content.classList.contains('hidden');
+            content.classList.toggle('hidden', !isHidden);
+            if (chevron) {
+                if (isHidden) {
+                    chevron.classList.remove('-rotate-90');
+                } else {
+                    chevron.classList.add('-rotate-90');
+                }
+            }
+        }
+
+        // ==========================================
+        // AEGIS SOC COMMAND PALETTE (SPOTLIGHT ⌘ / K)
+        // ==========================================
+        let paletteSelectedIndex = 0;
+        let currentPaletteItems = [];
+
+        const PALETTE_BASE_COMMANDS = [
+            {
+                category: "🤖 AGENTIC AI COMMANDS",
+                items: [
+                    {
+                        title: "Status Armada Server",
+                        desc: "Ringkasan kesehatan & ancaman 18 host Linux secara otonom",
+                        icon: "fa-solid fa-robot",
+                        iconColor: "text-cyan-400",
+                        type: "ai_command",
+                        query: "status armada server"
+                    },
+                    {
+                        title: "Cari Webshell di Server",
+                        desc: "Luncurkan Falcon Threat Hunt untuk deteksi stealth backdoor / eval()",
+                        icon: "fa-solid fa-crosshairs",
+                        iconColor: "text-rose-400",
+                        type: "ai_command",
+                        query: "cari webshell di server"
+                    },
+                    {
+                        title: "Scan Persistence Cron & Systemd",
+                        desc: "Audit backdoor berkala, crontab, dan systemd timer",
+                        icon: "fa-solid fa-clock",
+                        iconColor: "text-amber-400",
+                        type: "ai_command",
+                        query: "scan persistence cron"
+                    },
+                    {
+                        title: "Cek Serangan SQL Injection",
+                        desc: "Investigasi log ancaman di WAF ModSecurity",
+                        icon: "fa-solid fa-layer-group",
+                        iconColor: "text-indigo-400",
+                        type: "ai_command",
+                        query: "cek serangan sql injection"
+                    },
+                    {
+                        title: "Reset Safety Circuit Breaker",
+                        desc: "Kembalikan rate-limit safety mitigasi AI ke kondisi Normal (Healthy)",
+                        icon: "fa-solid fa-bolt-lightning",
+                        iconColor: "text-emerald-400",
+                        type: "ai_command",
+                        query: "reset circuit breaker"
+                    }
+                ]
+            },
+            {
+                category: "🎯 NAVIGASI CEPAT & INTELIJEN",
+                items: [
+                    {
+                        title: "Threat Hunting & Library 818 Skills",
+                        desc: "Eksplorasi 818 skill cybersecurity standar MITRE ATT&CK & NIST",
+                        icon: "fa-solid fa-book-skull",
+                        iconColor: "text-purple-400",
+                        type: "navigate",
+                        url: "/threat-hunting"
+                    },
+                    {
+                        title: "NOC TV Wallboard Display",
+                        desc: "Tampilan layar penuh 24/7 dengan audio synthesizer untuk ruang NOC",
+                        icon: "fa-solid fa-tv",
+                        iconColor: "text-rose-400",
+                        type: "navigate",
+                        url: "/wallboard/tv"
+                    },
+                    {
+                        title: "Daftar 18 Monitored Server Hosts",
+                        desc: "Inspeksi IP, status agen CrowdSec, Wazuh, dan metrik sistem",
+                        icon: "fa-solid fa-server",
+                        iconColor: "text-cyan-400",
+                        type: "navigate",
+                        url: "/hosts"
+                    },
+                    {
+                        title: "Wazuh SIEM & FIM Orchestrator",
+                        desc: "Pusat monitoring integritas file sistem (FIM) & log keamanan",
+                        icon: "fa-solid fa-shield-cat",
+                        iconColor: "text-purple-400",
+                        type: "navigate",
+                        url: "/wazuh"
+                    },
+                    {
+                        title: "MikroTik Edge Defense Router",
+                        desc: "Perlindungan router gateway, IP list, dan firewall perimeter",
+                        icon: "fa-solid fa-route",
+                        iconColor: "text-teal-400",
+                        type: "navigate",
+                        url: "/mikrotik"
+                    },
+                    {
+                        title: "WAF ModSecurity & Virtual Patch",
+                        desc: "Aturan perlindungan OWASP Core Rule Set (CRS)",
+                        icon: "fa-solid fa-shield-halved",
+                        iconColor: "text-blue-400",
+                        type: "navigate",
+                        url: "/waf"
+                    }
+                ]
+            }
+        ];
+
+        function openCommandPalette(defaultQuery = "") {
+            const modal = document.getElementById("aegisCommandPaletteModal");
+            const input = document.getElementById("commandPaletteInput");
+            if (!modal || !input) return;
+
+            modal.classList.remove("hidden");
+            input.value = defaultQuery;
+            renderPaletteSuggestions(defaultQuery);
+
+            setTimeout(() => {
+                input.focus();
+                input.select();
+            }, 50);
+        }
+
+        function closeCommandPalette() {
+            const modal = document.getElementById("aegisCommandPaletteModal");
+            if (modal) modal.classList.add("hidden");
+        }
+
+        function handlePaletteInput(val) {
+            renderPaletteSuggestions(val);
+        }
+
+        function renderPaletteSuggestions(rawQuery) {
+            const container = document.getElementById("commandPaletteResults");
+            if (!container) return;
+
+            const q = (rawQuery || "").trim().toLowerCase();
+            currentPaletteItems = [];
+            paletteSelectedIndex = 0;
+
+            let html = "";
+
+            // 1. If user typed an IP address, prioritize IP Troubleshooter
+            if (/^(?:[0-9]{1,3}\.){1,3}[0-9]{1,3}$/.test(q) || /^[0-9]{1,3}\./.test(q)) {
+                const item = {
+                    title: `Diagnosa & Safe Unban IP: ${q}`,
+                    desc: "Periksa status di 18 host CrowdSec, Wazuh SIEM, dan router MikroTik",
+                    icon: "fa-solid fa-wand-magic-sparkles",
+                    iconColor: "text-emerald-400",
+                    type: "ip_diagnose",
+                    ip: q
+                };
+                currentPaletteItems.push(item);
+
+                html += `
+                    <div>
+                        <div class="px-2 mb-1.5 text-[10px] font-bold text-emerald-400 tracking-wider font-mono uppercase flex items-center gap-1.5">
+                            <i class="fa-solid fa-bolt"></i> UNIVERSAL IP ACTION
+                        </div>
+                        <div onclick="executePaletteItem(0)" class="palette-item p-3 rounded-2xl bg-[#0c1527] hover:bg-[#12203b] border border-emerald-500/60 cursor-pointer transition flex items-center justify-between group">
+                            <div class="flex items-center space-x-3 min-w-0">
+                                <div class="w-8 h-8 rounded-xl bg-emerald-950 text-emerald-400 flex items-center justify-center border border-emerald-800 flex-shrink-0">
+                                    <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
+                                </div>
+                                <div class="truncate">
+                                    <div class="text-xs font-bold text-white group-hover:text-emerald-300 transition truncate">${item.title}</div>
+                                    <div class="text-[11px] text-slate-400 truncate">${item.desc}</div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-800 flex-shrink-0 ml-2">↵ Diagnosa</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // 2. If user typed a custom query, offer direct AI Execution at the top
+            if (q.length > 0) {
+                const aiItem = {
+                    title: `Jalankan Perintah AI: "${rawQuery}"`,
+                    desc: "Kirim instruksi otonom ke Aegis Agentic AI SOC Assistant",
+                    icon: "fa-solid fa-microchip",
+                    iconColor: "text-cyan-400",
+                    type: "ai_command",
+                    query: rawQuery
+                };
+                const idx = currentPaletteItems.length;
+                currentPaletteItems.push(aiItem);
+
+                html += `
+                    <div>
+                        <div class="px-2 mb-1.5 text-[10px] font-bold text-cyan-400 tracking-wider font-mono uppercase flex items-center gap-1.5">
+                            <i class="fa-solid fa-brain"></i> AGENTIC AI EXECUTION
+                        </div>
+                        <div onclick="executePaletteItem(${idx})" class="palette-item p-3 rounded-2xl bg-[#0c1527] hover:bg-[#12203b] border border-cyan-500/60 cursor-pointer transition flex items-center justify-between group">
+                            <div class="flex items-center space-x-3 min-w-0">
+                                <div class="w-8 h-8 rounded-xl bg-cyan-950 text-cyan-400 flex items-center justify-center border border-cyan-800 flex-shrink-0">
+                                    <i class="fa-solid fa-robot text-xs"></i>
+                                </div>
+                                <div class="truncate">
+                                    <div class="text-xs font-bold text-white group-hover:text-cyan-300 transition truncate">${aiItem.title}</div>
+                                    <div class="text-[11px] text-slate-400 truncate">${aiItem.desc}</div>
+                                </div>
+                            </div>
+                            <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-800 flex-shrink-0 ml-2">↵ Jalankan</span>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // 3. Render Categorized Items (Filtered if query exists)
+            PALETTE_BASE_COMMANDS.forEach(cat => {
+                const filtered = cat.items.filter(it => {
+                    if (!q) return true;
+                    return it.title.toLowerCase().includes(q) || 
+                           it.desc.toLowerCase().includes(q) || 
+                           (it.query && it.query.toLowerCase().includes(q));
+                });
+
+                if (filtered.length > 0) {
+                    html += `
+                        <div>
+                            <div class="px-2 mb-1.5 text-[10px] font-bold text-slate-400 tracking-wider font-mono uppercase">${cat.category}</div>
+                            <div class="space-y-1.5">
+                    `;
+
+                    filtered.forEach(item => {
+                        const idx = currentPaletteItems.length;
+                        currentPaletteItems.push(item);
+
+                        html += `
+                            <div onclick="executePaletteItem(${idx})" class="palette-item p-2.5 rounded-xl bg-[#090f1d] hover:bg-[#101b30] border border-[#162540] hover:border-cyan-500/40 cursor-pointer transition flex items-center justify-between group">
+                                <div class="flex items-center space-x-3 min-w-0">
+                                    <div class="w-7 h-7 rounded-lg bg-[#070b14] flex items-center justify-center border border-[#14223b] ${item.iconColor} flex-shrink-0">
+                                        <i class="${item.icon} text-xs"></i>
+                                    </div>
+                                    <div class="truncate">
+                                        <div class="text-xs font-semibold text-slate-200 group-hover:text-white transition truncate">${item.title}</div>
+                                        <div class="text-[11px] text-slate-400 truncate">${item.desc}</div>
+                                    </div>
+                                </div>
+                                <i class="fa-solid fa-chevron-right text-[10px] text-slate-600 group-hover:text-cyan-400 transition ml-2"></i>
+                            </div>
+                        `;
+                    });
+
+                    html += `
+                            </div>
+                        </div>
+                    `;
+                }
+            });
+
+            if (currentPaletteItems.length === 0) {
+                html = `
+                    <div class="py-8 text-center text-slate-400 text-xs">
+                        <i class="fa-solid fa-magnifying-glass text-2xl text-slate-600 mb-2"></i>
+                        <p>Tidak ditemukan hasil pencarian untuk "${rawQuery}".</p>
+                        <p class="text-[11px] text-slate-500 mt-1">Tekan <kbd class="px-1 bg-slate-800 rounded">Enter</kbd> untuk mengirimkan sebagai perintah bebas ke Agentic AI.</p>
+                    </div>
+                `;
+            }
+
+            container.innerHTML = html;
+            highlightPaletteItem(0);
+        }
+
+        function highlightPaletteItem(index) {
+            const elements = document.querySelectorAll(".palette-item");
+            elements.forEach((el, i) => {
+                if (i === index) {
+                    el.classList.add("ring-1", "ring-cyan-500", "bg-[#101c33]");
+                } else {
+                    el.classList.remove("ring-1", "ring-cyan-500", "bg-[#101c33]");
+                }
+            });
+        }
+
+        function handlePaletteKeydown(e) {
+            if (e.key === "ArrowDown") {
+                e.preventDefault();
+                if (currentPaletteItems.length > 0) {
+                    paletteSelectedIndex = (paletteSelectedIndex + 1) % currentPaletteItems.length;
+                    highlightPaletteItem(paletteSelectedIndex);
+                }
+            } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                if (currentPaletteItems.length > 0) {
+                    paletteSelectedIndex = (paletteSelectedIndex - 1 + currentPaletteItems.length) % currentPaletteItems.length;
+                    highlightPaletteItem(paletteSelectedIndex);
+                }
+            } else if (e.key === "Enter") {
+                e.preventDefault();
+                if (currentPaletteItems.length > 0 && currentPaletteItems[paletteSelectedIndex]) {
+                    executePaletteItem(paletteSelectedIndex);
+                } else {
+                    const val = document.getElementById("commandPaletteInput")?.value?.trim();
+                    if (val) executePaletteCommand(val);
+                }
+            } else if (e.key === "Escape") {
+                closeCommandPalette();
+            }
+        }
+
+        async function executePaletteItem(index) {
+            const item = currentPaletteItems[index];
+            if (!item) return;
+
+            if (item.type === "navigate" && item.url) {
+                closeCommandPalette();
+                window.location.href = item.url;
+            } else if (item.type === "ip_diagnose" && item.ip) {
+                closeCommandPalette();
+                openTroubleshootModal();
+                const tbInput = document.getElementById("tbIpInput");
+                if (tbInput) {
+                    tbInput.value = item.ip;
+                    document.getElementById("btnTbSearch")?.click();
+                }
+            } else if (item.type === "ai_command" && item.query) {
+                await executePaletteCommand(item.query);
+            }
+        }
+
+        async function executePaletteCommand(cmdText) {
+            const spinner = document.getElementById("paletteLoadingSpinner");
+            const input = document.getElementById("commandPaletteInput");
+            if (spinner) spinner.classList.remove("hidden");
+
+            try {
+                showToast("🤖 Memproses perintah Agentic AI...", "info");
+                const res = await fetch('/api/v1/agentic/nl-command', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({ query: cmdText })
+                });
+                const data = await res.json();
+
+                if (spinner) spinner.classList.add("hidden");
+                closeCommandPalette();
+
+                if (data.action === 'navigate' && data.url) {
+                    showToast(data.message, "info");
+                    setTimeout(() => window.location.href = data.url, 600);
+                    return;
+                }
+
+                if (data.status === 'success') {
+                    showToast(data.message, "success");
+                } else if (data.status === 'warning') {
+                    showToast(data.message, "warning");
+                } else if (data.status === 'ai_assistant') {
+                    showToast(data.message, "info");
+                } else {
+                    showToast(data.message || 'Perintah selesai diproses.', "info");
+                }
+            } catch(e) {
+                if (spinner) spinner.classList.add("hidden");
+                console.error("NL Command error:", e);
+                showToast("Gagal memproses perintah: " + e.message, "error");
+            }
+        }
+
+        // Backward compatibility for existing searches
+        async function handleGlobalSearch(query) {
+            openCommandPalette(query);
+        }
+
+        // Global Toast Notification System
+        function showToast(a, b) {
+            let msg = a;
+            let type = b || 'info';
+            if (['success', 'error', 'warning', 'info'].includes(a) && typeof b === 'string') {
+                type = a;
+                msg = b;
+            }
+            let container = document.getElementById("toast-container") || document.getElementById("toastContainer");
+            if (!container) {
+                container = document.createElement("div");
+                container.id = "toast-container";
+                container.className = "fixed bottom-5 right-5 z-50 flex flex-col space-y-2 max-w-sm pointer-events-none";
+                document.body.appendChild(container);
+            }
+            const isErr = (type === "error");
+            const isWarn = (type === "warning");
+            const isSuccess = (type === "success");
+            const bgClass = isErr ? "bg-rose-950/95 border-rose-700 text-rose-200" :
+                            isWarn ? "bg-amber-950/95 border-amber-700 text-amber-200" :
+                            isSuccess ? "bg-emerald-950/95 border-emerald-700 text-emerald-200" :
+                            "bg-[#0d182e]/95 border-cyan-700 text-cyan-200";
+            const iconClass = isErr ? "fa-circle-xmark text-rose-400" :
+                              isWarn ? "fa-triangle-exclamation text-amber-400" :
+                              isSuccess ? "fa-circle-check text-emerald-400" :
+                              "fa-circle-info text-cyan-400";
+
+            const toast = document.createElement("div");
+            toast.className = `pointer-events-auto flex items-start space-x-3 p-3.5 rounded-xl border backdrop-blur-md shadow-2xl transition-all duration-300 transform translate-y-2 opacity-0 text-xs ${bgClass}`;
+            toast.innerHTML = `
+                <i class="fa-solid ${iconClass} text-sm mt-0.5"></i>
+                <div class="flex-1 font-medium leading-relaxed">${msg}</div>
+                <button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-white transition ml-1 text-xs">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            `;
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 4500);
+        }
+    </script>
+</body>
+</html>

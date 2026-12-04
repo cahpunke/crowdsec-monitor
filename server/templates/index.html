@@ -1,0 +1,2552 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Safety Rate-Limiting Banner -->
+    <div id="circuitBreakerBanner" class="hidden p-4 rounded-2xl bg-zinc-900/90 border border-rose-500/50 shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4 motion-reveal">
+        <div class="flex items-center space-x-3.5">
+            <div class="w-10 h-10 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-400 flex items-center justify-center text-base flex-shrink-0">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <div>
+                <div class="text-sm font-bold text-white tracking-wide flex items-center gap-2">
+                    AMBANG BATAS MITIGASI TERCAPAI
+                    <span class="px-2 py-0.5 rounded text-[10px] bg-rose-950 text-rose-300 border border-rose-800 font-mono">SUPERVISI AKTIF</span>
+                </div>
+                <p class="text-xs text-zinc-300 mt-0.5">
+                    Jumlah mitigasi otomatis melampaui batas aman (12 aksi/5 menit). Sistem dialihkan ke mode supervisi untuk menjaga stabilitas jaringan.
+                </p>
+            </div>
+        </div>
+        <button onclick="resetCircuitBreaker()" class="px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-semibold text-xs tracking-wider uppercase transition shadow flex items-center gap-2 flex-shrink-0 interactive-tap">
+            <i class="fa-solid fa-rotate"></i>
+            <span>Reset Batas Mitigasi</span>
+        </button>
+    </div>
+
+    <!-- Top KPI Metrics Cards (Enterprise SOC Standard) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        
+        <!-- Card 1: Total Servers -->
+        <div class="aegis-card p-5 relative overflow-hidden group">
+            <div class="flex items-start justify-between">
+                <div>
+                    <span class="text-xs font-semibold text-zinc-400 uppercase tracking-wider font-mono">Total Servers</span>
+                    <h3 class="text-3xl font-extrabold text-white mt-2 font-mono tracking-tight" id="cardTotalServers">18</h3>
+                    <div class="mt-3 flex items-center space-x-2 text-xs font-mono">
+                        <span class="flex items-center text-emerald-400 gap-1.5">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 telemetry-live-dot"></span>
+                            <span id="cardOnlineServers">18 Online</span>
+                        </span>
+                        <span class="text-zinc-600">•</span>
+                        <span class="flex items-center text-zinc-400 gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>
+                            <span id="cardOfflineServers">0 Stopped</span>
+                        </span>
+                    </div>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-zinc-800/80 border border-zinc-700/60 flex items-center justify-center text-cyan-400 group-hover:border-cyan-500/40 group-hover:bg-cyan-950/20 transition duration-200">
+                    <i class="fa-solid fa-server text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 2: Security Providers -->
+        <div class="aegis-card p-5 relative overflow-hidden group">
+            <div class="flex items-start justify-between">
+                <div>
+                    <span class="text-xs font-semibold text-zinc-400 uppercase tracking-wider font-mono">Mesin Keamanan</span>
+                    <h3 class="text-3xl font-extrabold text-cyan-400 mt-2 font-mono tracking-tight">5 Aktif</h3>
+                    <div class="mt-3 text-xs text-zinc-400 font-mono truncate max-w-[200px]">
+                        CrowdSec • Wazuh • WAF • LMD • MikroTik
+                    </div>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-zinc-800/80 border border-zinc-700/60 flex items-center justify-center text-blue-400 group-hover:border-blue-500/40 group-hover:bg-blue-950/20 transition duration-200">
+                    <i class="fa-solid fa-shield-halved text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 3: Autonomous Defenses Active -->
+        <div class="aegis-card p-5 relative overflow-hidden group">
+            <div class="flex items-start justify-between">
+                <div>
+                    <span class="text-xs font-semibold text-zinc-400 uppercase tracking-wider font-mono">Mitigasi Otomatis</span>
+                    <h3 class="text-3xl font-extrabold text-emerald-400 mt-2 font-mono tracking-tight" id="cardAutoMitigated">5/5 Aktif</h3>
+                    <div class="mt-3 text-xs text-zinc-400 font-mono flex items-center gap-1.5">
+                        <span class="text-cyan-400 font-semibold" id="cardActiveBansCount">0 Active Bans</span>
+                        <span class="text-zinc-600">•</span>
+                        <span>Auto-Heal Aktif</span>
+                    </div>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-zinc-800/80 border border-zinc-700/60 flex items-center justify-center text-emerald-400 group-hover:border-emerald-500/40 group-hover:bg-emerald-950/20 transition duration-200">
+                    <i class="fa-solid fa-lock text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Card 4: Active Threat Alerts -->
+        <div class="aegis-card p-5 relative overflow-hidden group">
+            <div class="flex items-start justify-between">
+                <div>
+                    <span class="text-xs font-semibold text-zinc-400 uppercase tracking-wider font-mono">Peringatan Keamanan</span>
+                    <h3 class="text-3xl font-extrabold text-rose-400 mt-2 font-mono tracking-tight" id="cardAlertsCount">0</h3>
+                    <div class="mt-3 flex items-center space-x-2 text-xs font-mono">
+                        <span class="text-rose-400 font-medium" id="cardCriticalAlerts">0 critical</span>
+                        <span class="text-zinc-600">•</span>
+                        <span class="text-amber-400 font-medium" id="cardWarningAlerts">0 warning</span>
+                    </div>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-zinc-800/80 border border-zinc-700/60 flex items-center justify-center text-rose-400 group-hover:border-rose-500/40 group-hover:bg-rose-950/20 transition duration-200">
+                    <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Middle Row: Global Infrastructure / Attack Surface Map + Health & Resource Usage -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column (8 cols): Global Infrastructure & Attack Surface Map -->
+        <div class="lg:col-span-8 aegis-card p-6 flex flex-col justify-between relative overflow-hidden">
+            <!-- Header with Tabs: Map | List | Regions -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#14223b] gap-3">
+                <div class="flex items-center space-x-3">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-cyan-500 to-blue-600 flex items-center justify-center text-white shadow-md shadow-cyan-500/20">
+                        <i class="fa-solid fa-earth-asia text-sm"></i>
+                    </div>
+                    <div>
+                        <h2 class="text-base font-bold text-white tracking-tight flex items-center gap-2">
+                            Global Infrastructure & Attack Surface
+                            <span class="px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 text-[10px] font-mono">18 NODES</span>
+                        </h2>
+                        <p class="text-xs text-slate-400">1 central NOC gateway • 1 edge router • 18 campus production server nodes</p>
+                    </div>
+                </div>
+
+                <!-- Tabs: Map (Topology) | World Map (Negara Serangan) | List | Tiers -->
+                <div class="flex items-center p-1 rounded-xl bg-[#070b14] border border-[#162540] text-xs font-mono">
+                    <button onclick="switchInfraTab('map')" id="tabBtnMap" class="px-3 py-1 rounded-lg bg-blue-600 text-white font-semibold transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-network-wired text-cyan-400"></i>
+                        <span>Topologi</span>
+                    </button>
+                    <button onclick="switchInfraTab('world')" id="tabBtnWorld" class="px-3 py-1 rounded-lg text-slate-400 hover:text-white transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-earth-americas text-rose-400"></i>
+                        <span>Peta Serangan Negara</span>
+                        <span id="badgeWorldCountries" class="px-1.5 py-0.2 rounded bg-rose-950 text-rose-400 text-[9px] border border-rose-800">21</span>
+                    </button>
+                    <button onclick="switchInfraTab('list')" id="tabBtnList" class="px-3 py-1 rounded-lg text-slate-400 hover:text-white transition">List</button>
+                    <button onclick="switchInfraTab('regions')" id="tabBtnRegions" class="px-3 py-1 rounded-lg text-slate-400 hover:text-white transition">Tiers</button>
+                </div>
+            </div>
+
+            <!-- Tab Content: Map View (Interactive Topology Visualizer) -->
+            <div id="infraViewMap" class="relative my-4 min-h-[420px] rounded-2xl bg-[#070b14] border border-[#15233c] overflow-hidden cyber-grid flex flex-col justify-between p-4">
+                <!-- Top Status Header in Topology Map -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-2.5 border-b border-[#14223b] text-[11px] font-mono text-slate-400 gap-2 z-10 relative">
+                    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <span class="flex items-center gap-1.5 text-rose-400 font-bold bg-rose-950/60 px-2.5 py-1 rounded-lg border border-rose-800/80">
+                            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                            <span id="topoActiveInterceptsCount">Vektor Serangan Terintercept: Sinkronisasi...</span>
+                        </span>
+                        <span class="text-cyan-400 font-semibold flex items-center gap-1.5 bg-cyan-950/60 px-2 py-0.5 rounded-lg border border-cyan-800/80 text-[10px]">
+                            <i class="fa-solid fa-shield-halved"></i> ModSecurity WAF • CrowdSec LAPI • Wazuh SIEM
+                        </span>
+                    </div>
+                    <div class="flex items-center space-x-2 text-[10px]">
+                        <div class="flex items-center gap-1.5 bg-[#0e172a] border border-slate-700/80 rounded-lg px-2 py-0.5 text-slate-300">
+                            <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
+                            <label for="flightPathStyleSelect" class="text-[10px] text-zinc-400 font-semibold hidden md:inline">Mode Visualisasi:</label>
+                            <select id="flightPathStyleSelect" onchange="changeFlightPathStyle(this.value)" class="bg-transparent border-0 text-cyan-400 text-[10px] font-mono focus:outline-none cursor-pointer">
+                                <option value="auto">⚡ Dinamis (Per Vektor)</option>
+                                <option value="hp64">🎯 Arc Presisi (Standard)</option>
+                                <option value="rakete">🚀 Lintasan Langsung (Direct)</option>
+                                <option value="laserpuls">⚡ Pulse Telemetri</option>
+                                <option value="plasma">🔮 Spektrum Gradien</option>
+                                <option value="blitz">⚡ Sinyal Cepat (High-Speed)</option>
+                                <option value="komet">☄️ Animasi Trail Kontinu</option>
+                                <option value="tracer">🔫 Trace Garis Vektor</option>
+                                <option value="paket">📦 Paket Terenkripsi</option>
+                                <option value="sinus">🌊 Gelombang Sinusoidal</option>
+                                <option value="hologramm">🌐 Garis Grid Koordinat</option>
+                            </select>
+                        </div>
+                        <span class="text-emerald-400 flex items-center gap-1 bg-emerald-950/60 px-2.5 py-1 rounded border border-emerald-800/60 font-semibold">
+                            <i class="fa-solid fa-lock text-xs"></i> 18 Node Internal Protected
+                        </span>
+                    </div>
+                </div>
+
+                <canvas id="attackSurfaceCanvas" class="w-full h-[360px]"></canvas>
+
+                <!-- Floating Cyber Badges on Map -->
+                <div class="flex flex-wrap items-center justify-between pt-3 border-t border-[#14223b] text-[11px] font-mono text-slate-400 gap-2">
+                    <div class="flex items-center space-x-3">
+                        <span class="flex items-center gap-1.5 text-cyan-400">
+                            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+                            Central NOC Gateway: 172.1.5.253
+                        </span>
+                        <span class="flex items-center gap-1 text-emerald-400">
+                            <i class="fa-solid fa-shield-halved text-xs"></i> CrowdSec Mesh Synced
+                        </span>
+                        <span class="flex items-center gap-1 text-amber-400">
+                            <i class="fa-solid fa-shield-virus text-xs"></i> ModSecurity CRS Active
+                        </span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300">
+                            Avg Latency: <strong class="text-emerald-400 font-bold" id="mapAvgLatency">0.4ms</strong>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Content: World Attack Map (Realistic 3D Holographic Earth Command Center) -->
+            <div id="infraViewWorld" class="relative my-4 min-h-[440px] rounded-2xl bg-[#060a13] border border-[#15233c] overflow-hidden flex flex-col justify-between p-4 hidden shadow-2xl shadow-cyan-950/20">
+                <!-- Top Status Header in World Map -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#14223b] text-[11px] font-mono text-slate-400 gap-2 z-10 relative">
+                    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <span class="flex items-center gap-1.5 text-rose-400 font-bold bg-rose-950/60 px-2.5 py-1 rounded-lg border border-rose-800/80">
+                            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                            <span id="worldActiveAttacksCount">261</span> Vektor Serangan Terblokir
+                        </span>
+                        <span class="text-cyan-400 font-semibold flex items-center gap-1.5 bg-cyan-950/60 px-2.5 py-1 rounded-lg border border-cyan-800/80">
+                            <i class="fa-solid fa-crosshairs text-xs"></i> Target: UPGRIPNK Data Center (Pontianak, ID)
+                        </span>
+                        <span class="text-slate-400 text-[10px] hidden md:inline-flex items-center gap-1">
+                            <i class="fa-solid fa-hand-pointer text-cyan-400"></i> Drag mouse / sentuh untuk rotasi 3D
+                        </span>
+                    </div>
+
+                    <div class="flex items-center space-x-2">
+                        <!-- Mode Switcher: 8K SOC Command Center vs 3D Hologram Globe -->
+                        <div class="flex items-center p-0.5 rounded-lg bg-[#0b1220] border border-[#182845] text-[10px]">
+                            <button onclick="switchGlobeMode('3d')" id="btnGlobeMode3d" class="px-2.5 py-1 rounded bg-cyan-600 text-white font-semibold flex items-center gap-1.5 transition shadow">
+                                <i class="fa-solid fa-globe"></i> 3D Holographic Earth
+                            </button>
+                            <button onclick="switchGlobeMode('cinematic')" id="btnGlobeModeCinematic" class="px-2.5 py-1 rounded text-slate-400 hover:text-white flex items-center gap-1.5 transition">
+                                <i class="fa-solid fa-map-location-dot"></i> 8K SOC Command Center
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Main Visualizer Area (8K World Map & 3D Interactive Globe) -->
+                <div class="relative w-full h-[400px] my-2 rounded-xl overflow-hidden bg-gradient-to-b from-[#03060c] via-[#060b17] to-[#020409] flex items-center justify-center border border-[#121f36]">
+                    
+                    <!-- 3D Globe.gl WebGL Container -->
+                    <div id="threeGlobeContainer" class="absolute inset-0 w-full h-full cursor-grab active:cursor-grabbing"></div>
+
+                    <!-- Cinematic 8K Map View (Toggled / Default Active) -->
+                    <div id="cinematicGlobeContainer" class="absolute inset-0 w-full h-full bg-[#030612] bg-contain bg-center bg-no-repeat hidden" style="background-image: url('/static/img/soc_world_map_8k.png');">
+                        <!-- Dynamic Canvas for Laser Threat Arcs, Ballistic Missiles, and Radar Beacons -->
+                        <canvas id="cinematicAttackOverlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none z-[5]"></canvas>
+                        <div class="absolute inset-0 bg-gradient-to-t from-[#060a13] via-transparent to-black/30 pointer-events-none"></div>
+                    </div>
+
+                    <!-- Reflective Glass Table Grid Horizon (Atmosphere) -->
+                    <div class="absolute bottom-0 inset-x-0 h-28 bg-gradient-to-t from-[#060a13] via-[#060a13]/50 to-transparent pointer-events-none">
+                        <div class="w-full h-full cyber-grid opacity-25"></div>
+                    </div>
+                </div>
+
+                <!-- Bottom: Top 5 Attacker Countries Pills with Flags -->
+                <div class="pt-2 border-t border-[#14223b] z-10 relative">
+                    <div class="text-[10px] text-slate-400 uppercase font-mono mb-1.5 flex items-center justify-between">
+                        <span>Negara Asal Serangan Terbanyak (Top Origin Countries):</span>
+                        <span class="text-cyan-400 text-[10px] font-mono flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span> Live Fiber-Optic Telemetry
+                        </span>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-2 text-xs font-mono" id="worldTopCountriesList">
+                        <div class="p-2 rounded-xl bg-[#0c1527] border border-[#162540] text-center text-slate-500 text-[10px]">Memuat data negara...</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Content: List View -->
+            <div id="infraViewList" class="my-4 min-h-[320px] rounded-2xl bg-[#070b14] border border-[#15233c] overflow-y-auto hidden max-h-[320px]">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-[#0b1220] border-b border-[#14223b] text-slate-400 uppercase font-mono text-[10px]">
+                        <tr>
+                            <th class="p-3">Hostname</th>
+                            <th class="p-3">IP Address</th>
+                            <th class="p-3">CrowdSec</th>
+                            <th class="p-3">Wazuh SIEM</th>
+                            <th class="p-3">Latency</th>
+                            <th class="p-3">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="infraListTableBody" class="divide-y divide-[#14223b] font-mono">
+                        <tr><td colspan="6" class="p-4 text-center text-slate-500">Memuat armada server...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Tab Content: Tiers View -->
+            <div id="infraViewRegions" class="my-4 min-h-[320px] rounded-2xl bg-[#070b14] border border-[#15233c] p-4 overflow-y-auto hidden max-h-[320px] space-y-4 font-mono text-xs">
+                <div>
+                    <h4 class="text-cyan-400 font-bold text-xs uppercase mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-graduation-cap"></i> Tier 1: Core Campus & Academic Portals (5 Nodes)
+                    </h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]" id="tierCoreNodes"></div>
+                </div>
+                <div>
+                    <h4 class="text-purple-400 font-bold text-xs uppercase mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-book-bookmark"></i> Tier 2: Research & Academic Journals (4 Nodes)
+                    </h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]" id="tierJournalNodes"></div>
+                </div>
+                <div>
+                    <h4 class="text-amber-400 font-bold text-xs uppercase mb-2 flex items-center gap-2">
+                        <i class="fa-solid fa-users"></i> Tier 3: Faculties & Learning Management (7 Nodes)
+                    </h4>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]" id="tierFacultyNodes"></div>
+                </div>
+            </div>
+
+            <!-- Bottom Action Row -->
+            <div class="flex items-center justify-between pt-2">
+                <span class="text-xs text-slate-400">Semua node terlindungi firewall CrowdSec dan WAF ModSecurity CRS</span>
+                <a href="/topology" class="text-xs text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1.5 transition">
+                    <span>Buka Peta Topologi Interaktif</span>
+                    <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                </a>
+            </div>
+        </div>
+
+        <!-- Right Column (4 cols): Infrastructure Health + Resource Usage -->
+        <div class="lg:col-span-4 space-y-6 flex flex-col justify-between">
+            
+            <!-- Card: Infrastructure Health (Circular Progress Gauge matching image) -->
+            <div class="aegis-card p-6 flex flex-col justify-between flex-1">
+                <div class="flex items-center justify-between pb-3 border-b border-[#14223b]">
+                    <h3 class="text-sm font-bold text-white tracking-tight">Infrastructure Health</h3>
+                    <span class="text-[10px] text-slate-400 font-mono">18 SERVERS</span>
+                </div>
+
+                <div class="py-5 flex items-center justify-around gap-4">
+                    <!-- SVG Circular Progress Ring -->
+                    <div class="relative w-32 h-32 flex items-center justify-center">
+                        <svg class="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
+                            <!-- Background Circle -->
+                            <circle cx="50" cy="50" r="40" stroke="#162540" stroke-width="9" fill="transparent"></circle>
+                            <!-- Foreground Glowing Progress Circle -->
+                            <circle id="healthRingCircle" cx="50" cy="50" r="40" stroke="#10b981" stroke-width="9" stroke-dasharray="251.2" stroke-dashoffset="0" stroke-linecap="round" fill="transparent" class="transition-all duration-1000"></circle>
+                        </svg>
+                        <div class="absolute flex flex-col items-center justify-center text-center">
+                            <span class="text-2xl font-black text-white font-mono" id="healthRingPercent">100%</span>
+                            <span class="text-[10px] font-mono text-emerald-400 uppercase tracking-wider">Online</span>
+                        </div>
+                    </div>
+
+                    <!-- Legend Breakdown -->
+                    <div class="space-y-2 text-xs font-mono">
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="flex items-center gap-1.5 text-slate-400">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Healthy
+                            </span>
+                            <span class="font-bold text-white" id="legendHealthyCount">18</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="flex items-center gap-1.5 text-slate-400">
+                                <span class="w-2 h-2 rounded-full bg-cyan-400"></span> Changing state
+                            </span>
+                            <span class="font-bold text-white" id="legendChangingCount">0</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="flex items-center gap-1.5 text-slate-400">
+                                <span class="w-2 h-2 rounded-full bg-rose-400"></span> Stopped
+                            </span>
+                            <span class="font-bold text-white" id="legendStoppedCount">0</span>
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="flex items-center gap-1.5 text-slate-400">
+                                <span class="w-2 h-2 rounded-full bg-purple-400"></span> Banned IPs
+                            </span>
+                            <span class="font-bold text-cyan-400" id="legendBansCount">0</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card: Resource & Telemetry Usage Sparkline -->
+            <div class="aegis-card p-6 flex flex-col justify-between flex-1">
+                <div class="flex items-center justify-between pb-3 border-b border-[#14223b]">
+                    <h3 class="text-sm font-bold text-white tracking-tight">Resource Usage</h3>
+                    <!-- Resource Metric Tabs -->
+                    <div class="flex items-center p-0.5 rounded-lg bg-[#070b14] border border-[#162540] text-[10px] font-mono">
+                        <button onclick="switchResourceMetric('cpu')" id="btnResCpu" class="px-2 py-0.5 rounded bg-blue-600 text-white font-semibold">CPU</button>
+                        <button onclick="switchResourceMetric('mem')" id="btnResMem" class="px-2 py-0.5 rounded text-slate-400 hover:text-white">Mem</button>
+                        <button onclick="switchResourceMetric('threat')" id="btnResThreat" class="px-2 py-0.5 rounded text-slate-400 hover:text-white">Threats</button>
+                    </div>
+                </div>
+
+                <div class="pt-4 flex items-baseline justify-between font-mono">
+                    <div>
+                        <span class="text-3xl font-extrabold text-white" id="statResourceAvg">24%</span>
+                        <span class="text-xs text-slate-400 ml-1" id="statResourceLabel">Average CPU Load</span>
+                    </div>
+                    <span class="text-[11px] text-cyan-400">Cluster Telemetry</span>
+                </div>
+
+                <!-- Sparkline Canvas -->
+                <div class="mt-3 h-24 w-full">
+                    <canvas id="resourceSparklineCanvas" class="w-full h-full"></canvas>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Bottom Row (Matching Reference Image: 3 Lower Cards) -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+        <!-- Panel 1: Recent Protected Servers -->
+        <div class="aegis-card p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between pb-3 border-b border-[#14223b]">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-server text-cyan-400 text-xs"></i>
+                    <h3 class="text-sm font-bold text-white">Recent Protected Servers</h3>
+                </div>
+                <a href="/hosts" class="text-xs text-cyan-400 hover:text-cyan-300 font-mono transition">View All</a>
+            </div>
+
+            <div class="divide-y divide-[#14223b] overflow-y-auto max-h-72 my-2" id="recentServersList">
+                <div class="p-4 text-center text-xs text-slate-500 font-mono">Memuat daftar server...</div>
+            </div>
+
+            <div class="pt-2 text-[11px] text-slate-400 flex items-center justify-between">
+                <span>Versi Engine: <strong class="text-cyan-400 font-mono">v1.8.2</strong></span>
+                <span class="text-emerald-400 font-mono">● 100% Upgraded</span>
+            </div>
+        </div>
+
+        <!-- Panel 2: Ongoing Operations & Agentic Tasks -->
+        <div class="aegis-card p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between pb-3 border-b border-[#14223b]">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-robot text-amber-400 text-xs"></i>
+                    <h3 class="text-sm font-bold text-white">Ongoing Operations & Agentic AI</h3>
+                </div>
+                <a href="/tasks" class="text-xs text-cyan-400 hover:text-cyan-300 font-mono transition">View All</a>
+            </div>
+
+            <div class="space-y-3 overflow-y-auto max-h-72 my-2 pr-1" id="ongoingOperationsList">
+                <!-- Operations Items Populated via JS -->
+                <div class="p-3.5 rounded-xl bg-[#070b14] border border-[#162540] flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-7 h-7 rounded-lg bg-cyan-950/80 border border-cyan-800 text-cyan-400 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-crosshairs animate-spin"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-semibold text-white">Falcon Threat Hunter</div>
+                            <div class="text-[10px] text-slate-400 font-mono">Periodic FIM & Webshell Scan</div>
+                        </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-800">RUNNING</span>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-[#070b14] border border-[#162540] flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-7 h-7 rounded-lg bg-emerald-950/80 border border-emerald-800 text-emerald-400 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-shield-virus"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-semibold text-white">CrowdSec LAPI Cluster Sync</div>
+                            <div class="text-[10px] text-slate-400 font-mono">Global Decision Broadcasting</div>
+                        </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-800">SYNCED</span>
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-[#070b14] border border-[#162540] flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div class="w-7 h-7 rounded-lg bg-purple-950/80 border border-purple-800 text-purple-400 flex items-center justify-center text-xs">
+                            <i class="fa-solid fa-broom"></i>
+                        </div>
+                        <div>
+                            <div class="text-xs font-semibold text-white">Anti-Persistence Sentinel</div>
+                            <div class="text-[10px] text-slate-400 font-mono">Cron & .bashrc Sanitizer</div>
+                        </div>
+                    </div>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono bg-purple-950 text-purple-300 border border-purple-800">ACTIVE</span>
+                </div>
+            </div>
+
+            <div class="pt-2 flex items-center justify-between">
+                <button onclick="triggerImmediateDefense()" class="w-full py-1.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-semibold font-mono transition flex items-center justify-center gap-1.5 shadow-sm interactive-tap">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>Jalankan Siklus Mitigasi Sekarang</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Panel 3: Recent Activity & Threat Audit Stream -->
+        <div class="aegis-card p-5 flex flex-col justify-between">
+            <div class="flex items-center justify-between pb-3 border-b border-[#14223b]">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-bolt text-rose-400 text-xs"></i>
+                    <h3 class="text-sm font-bold text-white">Recent Security Activity</h3>
+                </div>
+                <a href="/decisions" class="text-xs text-cyan-400 hover:text-cyan-300 font-mono transition">View All</a>
+            </div>
+
+            <div class="divide-y divide-[#14223b] overflow-y-auto max-h-72 my-2 font-mono text-xs pr-1" id="recentActivityList">
+                <div class="p-4 text-center text-slate-500">Memuat telemetri aktivitas terbaru...</div>
+            </div>
+
+            <div class="pt-2 text-[11px] text-slate-400 flex items-center justify-between">
+                <span>Threat Stream</span>
+                <span class="text-cyan-400 font-mono flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span> Live Listening
+                </span>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Threat Intelligence Deep-Dive Modal (Inspired by SelfThreatMap CTI & Falcon Threat Graph) -->
+<div id="threatIntelModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-all">
+    <div class="relative w-full max-w-lg bg-[#0b1329] border border-cyan-800/80 rounded-2xl p-6 shadow-2xl text-slate-200 font-sans space-y-4">
+        <!-- Close Button -->
+        <button onclick="closeThreatIntelModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <!-- Header -->
+        <div class="flex items-start gap-3.5 pr-8">
+            <div id="intelFlagBox" class="w-12 h-12 rounded-xl bg-slate-900 border border-cyan-700/60 flex items-center justify-center text-2xl shadow-inner">
+                🌐
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h3 id="intelIpTitle" class="text-lg font-bold font-mono text-cyan-400">0.0.0.0</h3>
+                    <span id="intelBadgeType" class="text-[10px] font-mono px-2 py-0.5 rounded font-bold bg-rose-950 text-rose-400 border border-rose-800">
+                        THREAT
+                    </span>
+                </div>
+                <p id="intelGeoSubtitle" class="text-xs text-slate-400 font-mono mt-0.5">Memuat geolokasi & ASN...</p>
+            </div>
+        </div>
+
+        <!-- Telemetry Details Grid -->
+        <div class="grid grid-cols-2 gap-2 text-xs font-mono bg-[#070b14] p-3.5 rounded-xl border border-slate-800/80">
+            <div>
+                <span class="text-slate-500 text-[10px] block">AS NUMBER & NETWORK:</span>
+                <span id="intelAsnText" class="text-slate-300 font-semibold truncate block">-</span>
+            </div>
+            <div>
+                <span class="text-slate-500 text-[10px] block">TARGET SERVER:</span>
+                <span id="intelTargetHost" class="text-cyan-300 font-semibold truncate block">-</span>
+            </div>
+            <div class="col-span-2 pt-1 border-t border-slate-800">
+                <span class="text-slate-500 text-[10px] block">DETECTION SCENARIO / TRIGGER:</span>
+                <span id="intelScenario" class="text-amber-300 font-semibold break-words block">-</span>
+            </div>
+        </div>
+
+        <!-- 1-Click External Threat Intelligence Portals (SelfThreatMap CTI Integration) -->
+        <div>
+            <div class="text-[11px] font-semibold text-slate-400 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-satellite-dish text-cyan-400 text-xs"></i>
+                <span>1-Click External Threat Intelligence:</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono">
+                <a id="linkCrowdSecCti" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-cyan-950/80 border border-slate-700/80 hover:border-cyan-500 text-cyan-300 transition text-[11px]">
+                    <i class="fa-solid fa-shield-halved text-cyan-400"></i>
+                    <span>CrowdSec CTI</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <a id="linkShodan" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-rose-950/80 border border-slate-700/80 hover:border-rose-500 text-rose-300 transition text-[11px]">
+                    <i class="fa-solid fa-magnifying-glass text-rose-400"></i>
+                    <span>Shodan Search</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <a id="linkCensys" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-purple-950/80 border border-slate-700/80 hover:border-purple-500 text-purple-300 transition text-[11px]">
+                    <i class="fa-solid fa-network-wired text-purple-400"></i>
+                    <span>Censys Host</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <a id="linkRipe" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-amber-950/80 border border-slate-700/80 hover:border-amber-500 text-amber-300 transition text-[11px]">
+                    <i class="fa-solid fa-globe text-amber-400"></i>
+                    <span>RIPEstat ASN</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <a id="linkCriminalIp" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-emerald-950/80 border border-slate-700/80 hover:border-emerald-500 text-emerald-300 transition text-[11px]">
+                    <i class="fa-solid fa-skull-crossbones text-emerald-400"></i>
+                    <span>Criminal IP</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <button onclick="copyThreatIntelIp()" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-slate-800 border border-slate-700/80 text-slate-300 transition text-[11px]">
+                    <i class="fa-solid fa-copy text-slate-400"></i>
+                    <span>Salin IP</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+            <button onclick="unbanThreatIntelIp()" id="btnModalUnban" class="px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 border border-rose-700/80 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-unlock"></i>
+                <span>Cabut Blokir (Unban IP)</span>
+            </button>
+            <button onclick="closeThreatIntelModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Interactive Attack Surface & Telemetry Scripts -->
+<script>
+    let globalHostsData = [];
+    let globalAttackMapData = null;
+    let currentInfraTab = 'map';
+    let currentResourceMetric = 'cpu';
+    let resourceChart = null;
+    let animFrameId = null;
+    let topoRadarAngle = 0;
+    let masterAnimTimestamp = 0;
+    window._lastBans = [];
+
+    async function loadAegisOverview() {
+        try {
+            // 1. Fetch Overview, Hosts & Attack Map with robust fault-tolerance
+            const [overviewRes, hostsRes, agenticStatusRes, attackMapRes] = await Promise.allSettled([
+                safeFetchJson('/api/v1/overview'),
+                safeFetchJson('/api/v1/hosts'),
+                safeFetchJson('/api/v1/agentic/status'),
+                safeFetchJson('/api/v1/attack-map')
+            ]);
+
+            const overview = (overviewRes.status === 'fulfilled' && overviewRes.value) ? overviewRes.value : {};
+            const hostsResVal = (hostsRes.status === 'fulfilled' && hostsRes.value) ? hostsRes.value : [];
+            const agenticStatus = (agenticStatusRes.status === 'fulfilled' && agenticStatusRes.value) ? agenticStatusRes.value : {};
+
+            if (attackMapRes.status === 'fulfilled' && attackMapRes.value) {
+                globalAttackMapData = attackMapRes.value;
+                updateWorldAttackPills(globalAttackMapData);
+                
+                // Update Topology view header with combined WAF + CrowdSec + Wazuh metrics
+                const totalBans = globalAttackMapData.total_active_bans || 0;
+                const totalWaf = globalAttackMapData.total_waf_forbidden || 0;
+                const totalAttacks = globalAttackMapData.total_attacks_intercepted || (totalBans + totalWaf);
+                const topoEl = document.getElementById('topoActiveInterceptsCount');
+                if (topoEl) {
+                    topoEl.innerHTML = `<strong>${totalAttacks.toLocaleString()}</strong> Vektor Terintercept <span class="text-[9px] text-slate-300 font-normal">(${totalBans} Ban • ${totalWaf.toLocaleString()} WAF / Wazuh)</span>`;
+                }
+            }
+
+            globalHostsData = (Array.isArray(hostsResVal) && hostsResVal.length > 0)
+                ? hostsResVal 
+                : (Array.isArray(overview.hosts) ? overview.hosts : []);
+
+            // Populate Top 4 KPI Cards
+            const totalH = overview.stats?.total_hosts || globalHostsData.length || 18;
+            const onlineH = overview.stats?.online_hosts ?? (globalHostsData.length ? globalHostsData.filter(h => h.status !== 'offline').length : 18);
+            const offlineH = overview.stats?.offline_hosts ?? (globalHostsData.length ? globalHostsData.filter(h => h.status === 'offline').length : 0);
+            const bans = overview.stats?.active_bans || 0;
+
+            const cTotal = document.getElementById('cardTotalServers');
+            if (cTotal) cTotal.textContent = totalH;
+            const cOnline = document.getElementById('cardOnlineServers');
+            if (cOnline) cOnline.textContent = `${onlineH} Online`;
+            const cOffline = document.getElementById('cardOfflineServers');
+            if (cOffline) cOffline.textContent = `${offlineH} Stopped`;
+            const cBans = document.getElementById('cardActiveBansCount');
+            if (cBans) cBans.textContent = `${bans} Active Bans`;
+
+            // Active alerts count
+            const critCount = agenticStatus.stats?.critical_threats || 0;
+            const cAlerts = document.getElementById('cardAlertsCount');
+            if (cAlerts) cAlerts.textContent = bans > 0 ? bans : '0';
+            const cCrit = document.getElementById('cardCriticalAlerts');
+            if (cCrit) cCrit.textContent = `${critCount} critical`;
+            const cWarn = document.getElementById('cardWarningAlerts');
+            if (cWarn) cWarn.textContent = `${bans} mitigated`;
+
+            // Infrastructure Health Circular Ring
+            const healthPercent = totalH > 0 ? Math.round((onlineH / totalH) * 100) : 100;
+            const hrp = document.getElementById('healthRingPercent');
+            if (hrp) hrp.textContent = `${healthPercent}%`;
+            const lhc = document.getElementById('legendHealthyCount');
+            if (lhc) lhc.textContent = onlineH;
+            const lsc = document.getElementById('legendStoppedCount');
+            if (lsc) lsc.textContent = offlineH;
+            const lbc = document.getElementById('legendBansCount');
+            if (lbc) lbc.textContent = bans;
+
+            // Health SVG Circle offset (total circumference = 2 * PI * 40 ~= 251.2)
+            const circle = document.getElementById('healthRingCircle');
+            if (circle) {
+                const offset = 251.2 - (251.2 * healthPercent) / 100;
+                circle.style.strokeDashoffset = offset;
+                if (healthPercent < 90) {
+                    circle.setAttribute('stroke', '#f43f5e');
+                } else if (healthPercent < 100) {
+                    circle.setAttribute('stroke', '#38bdf8');
+                } else {
+                    circle.setAttribute('stroke', '#10b981');
+                }
+            }
+
+            // Populate Recent Servers List
+            renderRecentServers(globalHostsData);
+
+            // Populate Attack Surface Map & Tiers
+            window._lastBans = overview.recent_bans || [];
+            renderTierNodes(globalHostsData);
+
+            // Start master animation loop for live radar & global ballistic attacks
+            startMasterAnimationLoop();
+
+            // Populate Recent Activity Ticker
+            renderActivityTicker(window._lastBans, overview.recent_malware || []);
+
+            // Render Resource Sparkline
+            renderResourceTelemetryChart();
+
+            // Check Circuit Breaker Status (NVIDIA Sentry principle)
+            try {
+                const cbRes = await fetch('/api/v1/agentic/circuit-breaker/status');
+                const cbData = await cbRes.json();
+                const banner = document.getElementById('circuitBreakerBanner');
+                if (banner && cbData.data) {
+                    if (cbData.data.tripped) {
+                        banner.classList.remove('hidden');
+                    } else {
+                        banner.classList.add('hidden');
+                    }
+                }
+            } catch(e) {}
+
+            // Populate Ongoing Operations & Agentic Tasks with 1-Click Rollback
+            try {
+                const incRes = await fetch('/api/v1/agentic/incidents?limit=6');
+                const incidents = await incRes.json();
+                renderOngoingOperations(incidents);
+            } catch(e) {}
+
+        } catch (e) {
+            console.error("Error loading Aegis overview:", e);
+        }
+    }
+
+    function renderOngoingOperations(incidents) {
+        const list = document.getElementById('ongoingOperationsList');
+        if (!list) return;
+
+        if (!incidents || incidents.length === 0) {
+            list.innerHTML = `<div class="p-4 text-center text-slate-500 font-mono text-xs">Semua operasi aman. Tidak ada antrean mitigasi aktif.</div>`;
+            return;
+        }
+
+        list.innerHTML = incidents.map(inc => {
+            const isAuto = inc.auto_remediated && inc.status === 'auto_mitigated';
+            const isRolledBack = inc.status === 'rolled_back';
+            const isCrit = inc.severity === 'critical';
+
+            return `
+                <div class="p-3.5 rounded-xl bg-[#070b14] border border-[#162540] flex items-center justify-between gap-3 hover:border-cyan-800/40 transition">
+                    <div class="flex items-center space-x-3 min-w-0">
+                        <div class="w-8 h-8 rounded-lg ${isCrit ? 'bg-rose-950/80 border border-rose-800 text-rose-400' : 'bg-cyan-950/80 border border-cyan-800 text-cyan-400'} flex items-center justify-center text-xs flex-shrink-0">
+                            <i class="fa-solid ${inc.incident_type === 'malware_quarantine' ? 'fa-file-shield' : 'fa-shield-halved'}"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-white truncate max-w-[190px]" title="${inc.title}">${inc.title}</div>
+                            <div class="text-[10px] text-slate-400 font-mono flex items-center gap-1.5 mt-0.5">
+                                <span class="text-cyan-400">${inc.mitre_ttp || 'TTP'}</span>
+                                <span>•</span>
+                                <span class="truncate">${inc.attacker_ip || 'Cluster'}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2 flex-shrink-0">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-mono ${isRolledBack ? 'bg-slate-800 text-slate-400 border border-slate-700' : isAuto ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-cyan-950 text-cyan-300 border border-cyan-800'}">
+                            ${isRolledBack ? 'ROLLED BACK' : isAuto ? 'AUTO SECURED' : 'DETECTED'}
+                        </span>
+                        ${isAuto ? `
+                            <button onclick="rollbackIncident(${inc.id})" class="px-2 py-0.5 rounded text-[10px] font-mono bg-rose-950/70 hover:bg-rose-900 border border-rose-800 text-rose-300 transition flex items-center gap-1 shadow" title="Batalkan Mitigasi (Undo Ban & Quarantine)">
+                                <i class="fa-solid fa-rotate-left text-[9px]"></i> Undo
+                            </button>
+                        ` : ''}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    async function rollbackIncident(incidentId) {
+        if (!confirm(`Batalkan mitigasi otonom untuk insiden #${incidentId}?\n\nTindakan ini akan:\n• Membuka blokir IP dari seluruh cluster host dan MikroTik.\n• Mengembalikan izin berkas (chmod 0644).`)) return;
+        try {
+            const res = await fetch(`/api/v1/agentic/incidents/${incidentId}/rollback`, { method: 'POST' });
+            const data = await res.json();
+            if (data.status === 'success') {
+                showToast(data.message, 'success');
+                loadAegisOverview();
+            } else {
+                showToast(data.message || 'Gagal membatalkan mitigasi', 'error');
+            }
+        } catch (e) {
+            showToast('Error: ' + e.message, 'error');
+        }
+    }
+
+    async function resetCircuitBreaker() {
+        try {
+            const res = await fetch('/api/v1/agentic/circuit-breaker/reset', { method: 'POST' });
+            const data = await res.json();
+            if (data.status === 'success') {
+                showToast(data.message, 'success');
+                loadAegisOverview();
+            } else {
+                showToast(data.message || 'Gagal mereset circuit breaker', 'error');
+            }
+        } catch (e) {
+            showToast('Error: ' + e.message, 'error');
+        }
+    }
+
+    function initLiveEventWebSocket() {
+        try {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws/live-events`;
+            const ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                console.log("Aegis Live WebSocket connected.");
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const msg = JSON.parse(event.data);
+                    if (msg.type === 'autonomous_remediation') {
+                        showToast(`Mitigasi Keamanan: ${msg.data.auto_remediated_count} ancaman dinetralisir`, 'info');
+                        if (msg.data && Array.isArray(msg.data.remediated_items)) {
+                            msg.data.remediated_items.forEach(item => {
+                                if (typeof triggerLiveThreatEvent === 'function') {
+                                    triggerLiveThreatEvent({
+                                        source_ip: item.ip,
+                                        target_host: item.hostname,
+                                        attack_type: 'ban',
+                                        badge: '⛔ REMEDIATED'
+                                    });
+                                }
+                            });
+                        }
+                        loadAegisOverview();
+                    } else if (msg.type === 'threat_event' && msg.data) {
+                        if (typeof triggerLiveThreatEvent === 'function') {
+                            triggerLiveThreatEvent(msg.data);
+                        }
+                    } else if (msg.type === 'host_status') {
+                        loadAegisOverview();
+                    }
+                } catch(e) {}
+            };
+
+            ws.onclose = () => {
+                setTimeout(initLiveEventWebSocket, 6000);
+            };
+        } catch(e) {
+            console.warn("WebSocket init error:", e);
+        }
+    }
+
+    function renderRecentServers(hosts) {
+        const list = document.getElementById('recentServersList');
+        const tableBody = document.getElementById('infraListTableBody');
+        if (!list) return;
+
+        if (!hosts || hosts.length === 0) {
+            list.innerHTML = `<div class="p-4 text-center text-slate-500 font-mono text-xs">Tidak ada data server.</div>`;
+            return;
+        }
+
+        // Display up to 5 servers
+        list.innerHTML = hosts.slice(0, 5).map(h => {
+            const isOnline = h.status !== 'offline';
+            return `
+                <div class="py-2.5 flex items-center justify-between">
+                    <div class="flex items-center space-x-3 min-w-0">
+                        <div class="w-8 h-8 rounded-lg ${isOnline ? 'bg-cyan-950/70 border border-cyan-800/60 text-cyan-400' : 'bg-rose-950/70 border border-rose-800/60 text-rose-400'} flex items-center justify-center text-xs flex-shrink-0">
+                            <i class="fa-solid fa-server"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-white truncate max-w-[140px]">${h.hostname}</div>
+                            <div class="text-[10px] text-slate-400 font-mono">${h.ip_address}</div>
+                        </div>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-mono ${isOnline ? 'bg-emerald-950/80 text-emerald-400 border border-emerald-800/60' : 'bg-rose-950/80 text-rose-400 border border-rose-800/60'}">
+                            ${isOnline ? '● Online' : 'Stopped'}
+                        </span>
+                        <a href="/hosts" class="text-slate-500 hover:text-white p-1" title="Lihat Detail">
+                            <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+                        </a>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        // Also populate infra table body
+        if (tableBody) {
+            tableBody.innerHTML = hosts.map(h => {
+                const isOnline = h.status !== 'offline';
+                return `
+                    <tr class="hover:bg-[#0c1527] transition">
+                        <td class="p-3 font-semibold text-white">${h.hostname}</td>
+                        <td class="p-3 text-cyan-400">${h.ip_address}</td>
+                        <td class="p-3"><span class="px-1.5 py-0.5 rounded bg-cyan-950 text-cyan-300 text-[10px]">v1.8.2</span></td>
+                        <td class="p-3"><span class="px-1.5 py-0.5 rounded ${h.wazuh_installed ? 'bg-purple-950 text-purple-300' : 'bg-slate-800 text-slate-400'} text-[10px]">${h.wazuh_installed ? 'Active SIEM' : 'Not installed'}</span></td>
+                        <td class="p-3 text-emerald-400 font-mono">&lt; 1ms</td>
+                        <td class="p-3">
+                            <span class="px-2 py-0.5 rounded text-[10px] ${isOnline ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-rose-950 text-rose-400 border border-rose-800'}">
+                                ${isOnline ? 'ONLINE' : 'OFFLINE'}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    }
+
+    function renderTierNodes(hosts) {
+        const coreEl = document.getElementById('tierCoreNodes');
+        const jrnEl = document.getElementById('tierJournalNodes');
+        const facEl = document.getElementById('tierFacultyNodes');
+        if (!coreEl || !jrnEl || !facEl) return;
+
+        const safeHosts = Array.isArray(hosts) ? hosts : [];
+        const core = safeHosts.filter(h => ['upgripnk.ac.id', 'server-siakad', 'spmb', 'simkeu', 'sidalang', 'database'].includes(h.hostname));
+        const journal = safeHosts.filter(h => ['OJS', 'jurnal', 'lemlit', 'tracer', 'digilib-numpang-lama'].includes(h.hostname));
+        const faculty = safeHosts.filter(h => !core.includes(h) && !journal.includes(h));
+
+        const nodePill = (h) => `
+            <div class="p-2 rounded-xl bg-[#0c1527] border border-[#162540] flex items-center justify-between">
+                <span class="text-white font-medium truncate">${h.hostname}</span>
+                <span class="text-cyan-400 font-mono">${h.ip_address}</span>
+            </div>
+        `;
+
+        coreEl.innerHTML = core.map(nodePill).join('') || '<div class="text-slate-500">None</div>';
+        jrnEl.innerHTML = journal.map(nodePill).join('') || '<div class="text-slate-500">None</div>';
+        facEl.innerHTML = faculty.map(nodePill).join('') || '<div class="text-slate-500">None</div>';
+    }
+
+    function renderActivityTicker(bans, malware) {
+        const container = document.getElementById('recentActivityList');
+        if (!container) return;
+
+        const items = [];
+        (bans || []).slice(0, 4).forEach(b => {
+            items.push({
+                type: 'ban',
+                icon: 'fa-shield-virus text-rose-400',
+                bg: 'bg-rose-950/60 border-rose-800/60',
+                title: `<span onclick="openThreatIntelModal('${b.ip}')" class="cursor-pointer text-cyan-400 hover:text-cyan-300 hover:underline flex items-center gap-1.5"><i class="fa-solid fa-satellite-dish text-[10px]"></i> threat.blocked (${b.ip})</span>`,
+                desc: `${b.scenario || 'web_attack'} on ${b.hostname}`,
+                time: b.updated_at || b.created_at || 'just now'
+            });
+        });
+
+        (malware || []).slice(0, 3).forEach(m => {
+            items.push({
+                type: 'malware',
+                icon: 'fa-bug-slash text-amber-400',
+                bg: 'bg-amber-950/60 border-amber-800/60',
+                title: `malware.quarantine (${m.signature_name || 'Webshell'})`,
+                desc: `${m.file_path ? m.file_path.split('/').pop() : 'payload'} on ${m.hostname || 'node'}`,
+                time: m.detected_at || 'recently'
+            });
+        });
+
+        if (items.length === 0) {
+            container.innerHTML = `<div class="p-4 text-center text-slate-500 font-mono text-xs">Belum ada serangan aktif yang terdeteksi.</div>`;
+            return;
+        }
+
+        container.innerHTML = items.map(item => `
+            <div class="py-2.5 flex items-start space-x-3">
+                <div class="w-7 h-7 rounded-lg ${item.bg} border flex items-center justify-center text-xs flex-shrink-0 mt-0.5">
+                    <i class="fa-solid ${item.icon}"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                    <div class="text-xs font-semibold text-slate-200 truncate">${item.title}</div>
+                    <div class="text-[10px] text-slate-400 truncate">${item.desc}</div>
+                </div>
+                <span class="text-[9px] text-slate-500 flex-shrink-0 font-mono">${(item.time && typeof item.time === 'string' && item.time.length >= 19) ? item.time.substring(11, 19) : item.time}</span>
+            </div>
+        `).join('');
+    }
+
+    // --- 3D Holographic Earth Globe Engine (Globe.gl & Cinematic SOC Command Center) ---
+    let globeInstance = null;
+    let isGlobeInitialized = false;
+    let cachedGeoJsonCountries = null;
+    let currentGlobeMode = '3d';
+
+    function switchGlobeMode(mode) {
+        currentGlobeMode = mode;
+        const btn3d = document.getElementById('btnGlobeMode3d');
+        const btnCinematic = document.getElementById('btnGlobeModeCinematic');
+        const c3d = document.getElementById('threeGlobeContainer');
+        const cCinematic = document.getElementById('cinematicGlobeContainer');
+
+        if (btn3d) btn3d.className = mode === '3d' ? 'px-2.5 py-1 rounded bg-cyan-600 text-white font-semibold flex items-center gap-1.5 transition shadow' : 'px-2.5 py-1 rounded text-slate-400 hover:text-white flex items-center gap-1.5 transition';
+        if (btnCinematic) btnCinematic.className = mode === 'cinematic' ? 'px-2.5 py-1 rounded bg-indigo-600 text-white font-semibold flex items-center gap-1.5 transition shadow' : 'px-2.5 py-1 rounded text-slate-400 hover:text-white flex items-center gap-1.5 transition';
+
+        if (c3d) c3d.classList.toggle('hidden', mode !== '3d');
+        if (cCinematic) cCinematic.classList.toggle('hidden', mode !== 'cinematic');
+
+        if (mode === '3d') {
+            if (!isGlobeInitialized) {
+                initThreeGlobe();
+            }
+            setTimeout(onGlobeContainerResize, 60);
+        }
+    }
+
+    // --- Dynamic 8K SOC Command Center Attack Overlay Renderer ---
+    function renderCinematicAttackMap(timestamp) {
+        const container = document.getElementById('cinematicGlobeContainer');
+        const canvas = document.getElementById('cinematicAttackOverlayCanvas');
+        if (!container || !canvas || container.classList.contains('hidden')) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        const rect = container.getBoundingClientRect();
+        const width = Math.floor(rect.width);
+        const height = Math.floor(rect.height);
+
+        if (width <= 0 || height <= 0) return;
+
+        if (canvas.width !== width * dpr || canvas.height !== height * dpr) {
+            canvas.width = width * dpr;
+            canvas.height = height * dpr;
+            canvas.style.width = width + 'px';
+            canvas.style.height = height + 'px';
+        }
+
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+
+        // Aspect ratio of the user's map image: 1024 / 585 = 1.7504
+        const imgAspect = 1024 / 585;
+        const containerAspect = width / height;
+        let imgW, imgH, offX, offY;
+
+        if (containerAspect > imgAspect) {
+            imgH = height;
+            imgW = imgH * imgAspect;
+            offX = (width - imgW) / 2;
+            offY = 0;
+        } else {
+            imgW = width;
+            imgH = imgW / imgAspect;
+            offX = 0;
+            offY = (height - imgH) / 2;
+        }
+
+        // Coordinate projection for this 8K illuminated world map
+        function project(lat, lon) {
+            const x = offX + ((lon + 180) / 360) * imgW;
+            const clampedLat = Math.max(-60, Math.min(85, lat));
+            const y = offY + ((85 - clampedLat) / 145) * imgH;
+            return { x, y };
+        }
+
+        // Pontianak Target (Indonesia)
+        const targetPt = project(-0.0263, 109.3425);
+
+        // 1. Draw Target Sonar Waves at Pontianak Data Center
+        const pulse = (timestamp % 2200) / 2200;
+        for (let i = 0; i < 3; i++) {
+            const p = (pulse + i / 3) % 1;
+            const r = 8 + p * 30;
+            const alpha = (1 - p) * 0.75;
+            ctx.beginPath();
+            ctx.arc(targetPt.x, targetPt.y, r, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(0, 229, 255, ${alpha})`;
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+        }
+
+        // Target Center Dot & Crosshairs
+        ctx.beginPath();
+        ctx.arc(targetPt.x, targetPt.y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#00e5ff';
+        ctx.shadowColor = '#00e5ff';
+        ctx.shadowBlur = 10;
+        ctx.fill();
+
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.85)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(targetPt.x - 12, targetPt.y);
+        ctx.lineTo(targetPt.x + 12, targetPt.y);
+        ctx.moveTo(targetPt.x, targetPt.y - 12);
+        ctx.lineTo(targetPt.x, targetPt.y + 12);
+        ctx.stroke();
+
+        // Target Label
+        ctx.font = 'bold 9px monospace';
+        ctx.fillStyle = '#00e5ff';
+        ctx.fillText('TARGET: UPGRIPNK (Pontianak, ID)', targetPt.x + 14, targetPt.y + 3);
+
+        // 2. Draw Attacker Arcs, Missiles & WAF Forbidden Interceptions
+        const vectors = globalAttackMapData?.attack_vectors || [];
+        const countries = globalAttackMapData?.countries || [];
+
+        // Combine top countries for laser arcs
+        countries.slice(0, 12).forEach((c, idx) => {
+            if (c.country_code === 'ID') return;
+            const originPt = project(c.lat, c.lon);
+            const dist = Math.hypot(targetPt.x - originPt.x, targetPt.y - originPt.y);
+            if (dist < 15) return;
+
+            // Arc Control Point arching upwards
+            const midX = (originPt.x + targetPt.x) / 2;
+            const midY = (originPt.y + targetPt.y) / 2;
+            const archHeight = Math.min(130, dist * 0.35 + 25);
+            const cpX = midX;
+            const cpY = midY - archHeight;
+
+            const isWafHeavy = (c.waf_count || 0) > (c.ban_count || 0);
+            const arcColor = isWafHeavy ? 'rgba(251, 146, 60, 0.22)' : 'rgba(244, 63, 94, 0.25)';
+            const headColor = isWafHeavy ? '#fed7aa' : '#ffe4e6';
+            const glowColor = isWafHeavy ? '#f97316' : '#f43f5e';
+
+            // Laser Arc Path
+            ctx.beginPath();
+            ctx.moveTo(originPt.x, originPt.y);
+            ctx.quadraticCurveTo(cpX, cpY, targetPt.x, targetPt.y);
+            ctx.strokeStyle = arcColor;
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+
+            // Attacker Node Pin & Pulse
+            const originPulse = (timestamp / 1000 + idx * 0.25) % 1;
+            ctx.beginPath();
+            ctx.arc(originPt.x, originPt.y, 3 + originPulse * 7, 0, Math.PI * 2);
+            ctx.strokeStyle = isWafHeavy ? `rgba(249, 115, 22, ${(1 - originPulse) * 0.6})` : `rgba(244, 63, 94, ${(1 - originPulse) * 0.6})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(originPt.x, originPt.y, 2.5, 0, Math.PI * 2);
+            ctx.fillStyle = isWafHeavy ? '#f97316' : '#f43f5e';
+            ctx.fill();
+
+            // Label
+            ctx.font = '8px monospace';
+            ctx.fillStyle = isWafHeavy ? 'rgba(253, 186, 116, 0.95)' : 'rgba(253, 164, 175, 0.95)';
+            const atkCount = (c.total_attacks || c.ban_count || 0).toLocaleString();
+            ctx.fillText(`${c.flag || ''} ${c.country_code} (${atkCount})`, originPt.x + 6, originPt.y - 4);
+
+            // Ballistic Missile along the curve
+            const cycleDuration = 2200;
+            const t = ((timestamp + idx * 340) % cycleDuration) / cycleDuration;
+            
+            const mt = 1 - t;
+            const px = mt * mt * originPt.x + 2 * mt * t * cpX + t * t * targetPt.x;
+            const py = mt * mt * originPt.y + 2 * mt * t * cpY + t * t * targetPt.y;
+
+            // Glowing missile head
+            ctx.beginPath();
+            ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+            ctx.fillStyle = headColor;
+            ctx.shadowColor = glowColor;
+            ctx.shadowBlur = 8;
+            ctx.fill();
+
+            // Comet tail
+            const tTail = Math.max(0, t - 0.07);
+            const mtTail = 1 - tTail;
+            const tx = mtTail * mtTail * originPt.x + 2 * mtTail * tTail * cpX + tTail * tTail * targetPt.x;
+            const ty = mtTail * mtTail * originPt.y + 2 * mtTail * tTail * cpY + tTail * tTail * targetPt.y;
+
+            const grad = ctx.createLinearGradient(tx, ty, px, py);
+            grad.addColorStop(0, 'rgba(244, 63, 94, 0)');
+            grad.addColorStop(1, isWafHeavy ? 'rgba(249, 115, 22, 0.95)' : 'rgba(244, 63, 94, 0.95)');
+            ctx.beginPath();
+            ctx.moveTo(tx, ty);
+            ctx.lineTo(px, py);
+            ctx.strokeStyle = grad;
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+        });
+
+        ctx.restore();
+    }
+
+    function latLonTo3D(lat, lon, radius) {
+        const phi = (90 - lat) * (Math.PI / 180);
+        const theta = (lon + 180) * (Math.PI / 180);
+        return new THREE.Vector3(
+            -(radius * Math.sin(phi) * Math.cos(theta)),
+            radius * Math.cos(phi),
+            radius * Math.sin(phi) * Math.sin(theta)
+        );
+    }
+
+    function initThreeGlobe() {
+        const container = document.getElementById('threeGlobeContainer');
+        if (!container || isGlobeInitialized) return;
+        if (typeof Globe === 'undefined') {
+            console.warn('Globe.gl script not loaded yet, retrying...');
+            setTimeout(initThreeGlobe, 120);
+            return;
+        }
+
+        try {
+            const width = container.clientWidth || container.parentElement?.clientWidth || 800;
+            const height = container.clientHeight || 400;
+
+            globeInstance = Globe({ waitForGlobeReady: false })(container)
+                .globeImageUrl('/static/img/earth/earth-night.jpg')
+                .backgroundColor('#040916')
+                .showAtmosphere(true)
+                .atmosphereColor('#00e5ff')
+                .atmosphereAltitude(0.22)
+                .width(width)
+                .height(height);
+
+            // Pulsing Sonar Waves at Pontianak Data Center
+            globeInstance
+                .ringsData([{ lat: -0.0263, lng: 109.3425 }])
+                .ringLat(d => d.lat)
+                .ringLng(d => d.lng)
+                .ringColor(() => (t => `rgba(0, 229, 255, ${Math.max(0, 1 - t)})`))
+                .ringMaxRadius(5)
+                .ringPropagationSpeed(2.2)
+                .ringRepeatPeriod(900);
+
+            // Target Point & Label
+            globeInstance
+                .labelsData([
+                    { lat: -0.0263, lng: 109.3425, text: 'TARGET: UPGRIPNK (Pontianak)', color: '#00e5ff', size: 1.15 }
+                ])
+                .labelLat(d => d.lat)
+                .labelLng(d => d.lng)
+                .labelText(d => d.text)
+                .labelColor(d => d.color)
+                .labelSize(d => d.size)
+                .labelDotRadius(0.8)
+                .labelAltitude(0.02);
+
+            // Load 3D Extruded Country Polygons with Glowing Neon Amber/Gold Borders
+            const applyPolygons = (countries) => {
+                if (!globeInstance || !countries || !countries.features) return;
+                globeInstance
+                    .polygonsData(countries.features)
+                    .polygonCapColor(d => {
+                        const isID = d.properties && (d.properties.ISO_A2 === 'ID' || d.properties.NAME === 'Indonesia');
+                        return isID ? 'rgba(0, 229, 255, 0.45)' : 'rgba(20, 52, 98, 0.55)';
+                    })
+                    .polygonSideColor(() => 'rgba(10, 26, 56, 0.35)')
+                    .polygonStrokeColor(d => {
+                        const isID = d.properties && (d.properties.ISO_A2 === 'ID' || d.properties.NAME === 'Indonesia');
+                        return isID ? '#ffd700' : '#ff9123';
+                    })
+                    .polygonAltitude(d => {
+                        const isID = d.properties && (d.properties.ISO_A2 === 'ID' || d.properties.NAME === 'Indonesia');
+                        return isID ? 0.028 : 0.01;
+                    });
+            };
+
+            if (cachedGeoJsonCountries) {
+                applyPolygons(cachedGeoJsonCountries);
+            } else {
+                fetch('/static/ne_countries.geojson')
+                    .then(res => res.json())
+                    .then(data => {
+                        cachedGeoJsonCountries = data;
+                        applyPolygons(data);
+                    })
+                    .catch(err => console.warn('GeoJSON load notice:', err));
+            }
+
+            // Camera orientation facing Indonesia & Asia-Pacific
+            globeInstance.pointOfView({ lat: 0, lng: 109.3, altitude: 2.2 }, 0);
+
+            // Orbit controls with smooth auto-rotation
+            const controls = globeInstance.controls();
+            if (controls) {
+                controls.autoRotate = true;
+                controls.autoRotateSpeed = 0.55;
+                controls.enableDamping = true;
+                controls.dampingFactor = 0.05;
+                controls.enableZoom = true;
+            }
+
+            isGlobeInitialized = true;
+            rebuildThreeGlobeAttackArcs();
+            setTimeout(onGlobeContainerResize, 100);
+        } catch (err) {
+            console.error('Globe.gl initialization error:', err);
+        }
+    }
+
+    function rebuildThreeGlobeAttackArcs() {
+        if (!isGlobeInitialized || !globeInstance) return;
+
+        const targetLat = -0.0263;
+        const targetLng = 109.3425;
+
+        const countries = (globalAttackMapData && globalAttackMapData.countries) ? globalAttackMapData.countries : [];
+        const topOrigins = countries.slice(0, 18);
+
+        const arcs = [];
+        const points = [
+            { lat: targetLat, lng: targetLng, color: '#00e5ff', size: 0.7 }
+        ];
+
+        topOrigins.forEach((c, idx) => {
+            if (c.country_code === 'ID') return;
+            const isWaf = (c.waf_count || 0) > (c.ban_count || 0);
+            const count = (c.total_attacks || c.ban_count || 1);
+
+            points.push({
+                lat: c.lat,
+                lng: c.lon,
+                color: isWaf ? '#f97316' : '#f43f5e',
+                size: Math.min(1.2, 0.35 + count / 400),
+                name: `${c.flag || ''} ${c.country} (${count} serangan)`
+            });
+
+            arcs.push({
+                startLat: c.lat,
+                startLng: c.lon,
+                endLat: targetLat,
+                endLng: targetLng,
+                color: isWaf ? ['#f97316', '#fed7aa'] : ['#f43f5e', '#ffe4e6'],
+                order: idx
+            });
+        });
+
+        globeInstance
+            .pointsData(points)
+            .pointLat(d => d.lat)
+            .pointLng(d => d.lng)
+            .pointColor(d => d.color)
+            .pointRadius(d => d.size)
+            .pointAltitude(0.015)
+            .arcsData(arcs)
+            .arcStartLat(d => d.startLat)
+            .arcStartLng(d => d.startLng)
+            .arcEndLat(d => d.endLat)
+            .arcEndLng(d => d.endLng)
+            .arcColor(d => d.color)
+            .arcAltitude(0.28)
+            .arcStroke(1.2)
+            .arcDashLength(0.4)
+            .arcDashGap(0.2)
+            .arcDashInitialGap(d => (d.order % 5) * 0.15)
+            .arcDashAnimateTime(2000);
+    }
+
+    function onGlobeContainerResize() {
+        const container = document.getElementById('threeGlobeContainer');
+        if (!container || !globeInstance) return;
+        const width = container.clientWidth || container.parentElement?.clientWidth || 700;
+        const height = container.clientHeight || 400;
+        if (width <= 0 || height <= 0) return;
+        globeInstance.width(width).height(height);
+    }
+
+    function renderThreeGlobe(timestamp = 0) {
+        // Globe.gl manages its internal 60 FPS Three.js animation loop,
+        // so no manual canvas render call is required.
+    }
+
+    function updateWorldAttackPills(data) {
+        if (!data) return;
+        const totalBans = data.total_active_bans || 0;
+        const totalWaf = data.total_waf_forbidden || 0;
+        const totalAttacks = data.total_attacks_intercepted || (totalBans + totalWaf);
+        const totalCountries = data.total_countries_count || 0;
+
+        const countEl = document.getElementById('worldActiveAttacksCount');
+        if (countEl) {
+            countEl.innerHTML = `<span><strong>${totalAttacks.toLocaleString()}</strong> Vektor Serangan Terintercept</span> <span class="text-[9px] text-slate-300 font-normal">(${totalBans} Ban • ${totalWaf.toLocaleString()} WAF Forbidden / Access Denied)</span>`;
+        }
+
+        const totalCEl = document.getElementById('worldTotalCountries');
+        if (totalCEl) totalCEl.textContent = totalCountries;
+
+        const badgeEl = document.getElementById('badgeWorldCountries');
+        if (badgeEl) badgeEl.textContent = totalCountries;
+
+        const hudCountriesEl = document.getElementById('hudTotalCountries');
+        if (hudCountriesEl) hudCountriesEl.textContent = totalCountries;
+
+        const container = document.getElementById('worldTopCountriesList');
+        if (!container || !data.countries) return;
+
+        const topCountries = data.countries.slice(0, 5);
+        if (topCountries.length === 0) {
+            container.innerHTML = `<div class="col-span-full p-2 text-center text-slate-500 text-xs">Belum ada data serangan geografis.</div>`;
+            return;
+        }
+
+        container.innerHTML = topCountries.map(c => `
+            <div class="p-2 rounded-xl bg-[#0c1527] border border-[#162540] hover:border-rose-500/40 transition shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-base">${c.flag || '🌐'}</span>
+                    <span class="text-[11px] font-bold text-rose-400 font-mono">${(c.total_attacks || c.ban_count).toLocaleString()} serangan</span>
+                </div>
+                <div class="text-[11px] font-semibold text-white truncate mt-1">${c.country}</div>
+                <div class="text-[9px] text-slate-400 font-mono truncate flex items-center justify-between mt-0.5">
+                    <span>${c.ban_count} ban • ${c.waf_count || 0} WAF</span>
+                    <span class="text-cyan-400 font-semibold">${c.percentage}%</span>
+                </div>
+            </div>
+        `).join('');
+
+        if (isGlobeInitialized) {
+            rebuildThreeGlobeAttackArcs();
+        }
+    }
+
+    // --- Multi-Style Ballistic Trajectory Engine (Adapted from SelfThreatMap) ---
+    let currentFlightPathStyle = localStorage.getItem('aegisFlightPathStyle') || 'auto';
+
+    function changeFlightPathStyle(style) {
+        currentFlightPathStyle = style;
+        localStorage.setItem('aegisFlightPathStyle', style);
+    }
+
+    function rsQp(r, u) {
+        u = u < 0 ? 0 : (u > 1 ? 1 : u);
+        const inv = 1 - u;
+        return {
+            x: inv * inv * r.sx + 2 * inv * u * r.cpx + u * u * r.ex,
+            y: inv * inv * r.sy + 2 * inv * u * r.cpy + u * u * r.ey
+        };
+    }
+
+    function rsAng(r, u) {
+        u = u < 0 ? 0 : (u > 1 ? 1 : u);
+        const dx = 2 * (1 - u) * (r.cpx - r.sx) + 2 * u * (r.ex - r.cpx);
+        const dy = 2 * (1 - u) * (r.cpy - r.sy) + 2 * u * (r.ey - r.cpy);
+        return Math.atan2(dy, dx);
+    }
+
+    function rsSeg(ctx, r, a, b, steps, col, w, alpha, dash) {
+        if (a < 0) a = 0;
+        if (b > 1) b = 1;
+        if (a >= b) return;
+        ctx.beginPath();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = w;
+        ctx.globalAlpha = (ctx.globalAlpha || 1) * alpha;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        if (dash) ctx.setLineDash(dash);
+        else ctx.setLineDash([]);
+        for (let k = 0; k <= steps; k++) {
+            const p = rsQp(r, a + (b - a) * (k / steps));
+            if (k === 0) ctx.moveTo(p.x, p.y);
+            else ctx.lineTo(p.x, p.y);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+    }
+
+    const ROCKET_DRAWERS = {
+        // 1 - Honeypot-64 Arc (Signature style with ease-out, drawing arc, and impact ring)
+        hp64(ctx, r, t, col) {
+            const ease = Math.sin(t * Math.PI / 2);
+            const draw = Math.min(1, ease / 0.6);
+            const alpha = ease < 0.6 ? 1 : Math.max(0, 1 - (ease - 0.6) / 0.4);
+            rsSeg(ctx, r, 0, draw, 22, col, 2.0, alpha);
+            const curP = rsQp(r, draw);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(curP.x, curP.y, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+        },
+
+        // 2 - Ballistic Rocket (with engine exhaust flame and aerodynamic head)
+        rakete(ctx, r, t, col) {
+            rsSeg(ctx, r, t - 0.16, t, 6, col, 2.2, 0.85);
+            const p = rsQp(r, t);
+            const a = rsAng(r, t);
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(a);
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.moveTo(-3, -3);
+            ctx.lineTo(-8, 0);
+            ctx.lineTo(-3, 3);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.moveTo(7, 0);
+            ctx.lineTo(-3, -3);
+            ctx.lineTo(-1, 0);
+            ctx.lineTo(-3, 3);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        },
+
+        // 3 - Laser Pulse (faint guide track with high-energy pulsing beam)
+        laserpuls(ctx, r, t, col) {
+            rsSeg(ctx, r, 0, 1, 16, col, 1.0, 0.15);
+            rsSeg(ctx, r, t - 0.18, t, 6, col, 2.8, 0.95);
+            const p = rsQp(r, t);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 2.6, 0, Math.PI * 2);
+            ctx.fill();
+        },
+
+        // 4 - Plasma Energy Orb (oscillating ion sphere with glow)
+        plasma(ctx, r, t, col) {
+            rsSeg(ctx, r, t - 0.15, t, 5, col, 1.5, 0.35);
+            const p = rsQp(r, t);
+            const rad = 3.5 + Math.sin(performance.now() * 0.008) * 1.5;
+            ctx.fillStyle = col;
+            ctx.globalAlpha *= 0.3;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, rad + 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha /= 0.3;
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, rad, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 1.6, 0, Math.PI * 2);
+            ctx.fill();
+        },
+
+        // 5 - Electric Blitz / Lightning (jagged crackling energy discharge)
+        blitz(ctx, r, t, col) {
+            ctx.beginPath();
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 1.6;
+            ctx.lineJoin = 'round';
+            const steps = 14;
+            for (let k = 0; k <= steps; k++) {
+                const p = rsQp(r, t * (k / steps));
+                const jx = (Math.random() - 0.5) * 4.5;
+                const jy = (Math.random() - 0.5) * 4.5;
+                if (k === 0) ctx.moveTo(p.x, p.y);
+                else ctx.lineTo(p.x + jx, p.y + jy);
+            }
+            ctx.stroke();
+        },
+
+        // 6 - Glowing Comet (fading gradient dust trail)
+        komet(ctx, r, t, col) {
+            rsSeg(ctx, r, t - 0.28, t, 8, col, 2.4, 0.88);
+            const p = rsQp(r, t);
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+        },
+
+        // 7 - High-Speed Tracer MG (successive bullet beads)
+        tracer(ctx, r, t, col) {
+            for (let i = 0; i < 4; i++) {
+                const tt = t - i * 0.06;
+                if (tt < 0) continue;
+                const p = rsQp(r, tt);
+                ctx.fillStyle = col;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, 2.4 - i * 0.4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        },
+
+        // 8 - Encrypted Data Packet (cyber box traveling along dashed line)
+        paket(ctx, r, t, col) {
+            rsSeg(ctx, r, 0, t, 14, col, 1, 0.35, [2, 3]);
+            const p = rsQp(r, t);
+            const a = rsAng(r, t);
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(a);
+            ctx.fillStyle = col;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.rect(-3.5, -3.5, 7, 7);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+        },
+
+        // 9 - Sine Wave (perpendicular electric wave)
+        sinus(ctx, r, t, col) {
+            ctx.beginPath();
+            ctx.strokeStyle = col;
+            ctx.lineWidth = 1.8;
+            const steps = 16;
+            const now = performance.now() * 0.008;
+            for (let k = 0; k <= steps; k++) {
+                const u = t * (k / steps);
+                const p = rsQp(r, u);
+                const a = rsAng(r, u) + Math.PI / 2;
+                const w = Math.sin(k * 0.9 - now) * 3;
+                const x = p.x + Math.cos(a) * w;
+                const y = p.y + Math.sin(a) * w;
+                if (k === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            }
+            ctx.stroke();
+        },
+
+        // 10 - Hologram Beam (flickering scanline beam)
+        hologramm(ctx, r, t, col) {
+            const fl = (Math.floor(performance.now() / 90) % 6 < 4) ? 0.9 : 0.35;
+            rsSeg(ctx, r, 0, t, 16, col, 1.8, fl, [3, 2]);
+            const p = rsQp(r, t);
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 2.2, 0, Math.PI * 2);
+            ctx.fill();
+        }
+    };
+
+    // --- Threat Intelligence Modal (1-Click CTI Lookup) ---
+    let currentSelectedModalIp = null;
+
+    function openThreatIntelModal(ip, meta = null) {
+        if (!ip) return;
+        currentSelectedModalIp = ip;
+
+        const modal = document.getElementById('threatIntelModal');
+        if (!modal) return;
+
+        document.getElementById('intelIpTitle').textContent = ip;
+
+        let foundVec = meta;
+        if (!foundVec && globalAttackMapData?.attack_vectors) {
+            foundVec = globalAttackMapData.attack_vectors.find(v => v.source_ip === ip);
+        }
+
+        const country = foundVec?.country || 'Unknown';
+        const city = foundVec?.city ? `${foundVec.city}, ` : '';
+        const flag = foundVec?.flag || '🌐';
+        const asn = (foundVec?.as_number ? `AS${foundVec.as_number} ` : '') + (foundVec?.as_name || 'Autonomous System');
+        const scenario = foundVec?.scenario || 'Aggressive Probe / Rule Violation';
+        const targetHost = foundVec?.target_host || 'UPGRIPNK Core';
+        const badge = foundVec?.badge || '⛔ BANNED';
+
+        document.getElementById('intelFlagBox').textContent = flag;
+        document.getElementById('intelGeoSubtitle').textContent = `${city}${country}`;
+        document.getElementById('intelAsnText').textContent = asn;
+        document.getElementById('intelTargetHost').textContent = targetHost;
+        document.getElementById('intelScenario').textContent = scenario;
+        document.getElementById('intelBadgeType').textContent = badge;
+
+        // Direct External Links (CrowdSec CTI, Shodan, Censys, RIPEstat, Criminal IP)
+        document.getElementById('linkCrowdSecCti').href = `https://app.crowdsec.net/cti/${ip}`;
+        document.getElementById('linkShodan').href = `https://www.shodan.io/host/${ip}`;
+        document.getElementById('linkCensys').href = `https://search.censys.io/hosts/${ip}`;
+        document.getElementById('linkRipe').href = `https://stat.ripe.net/app/launchpad/${ip}`;
+        document.getElementById('linkCriminalIp').href = `https://www.criminalip.io/asset/report/${ip}`;
+
+        modal.classList.remove('hidden');
+    }
+
+    function closeThreatIntelModal() {
+        const modal = document.getElementById('threatIntelModal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    function copyThreatIntelIp() {
+        if (currentSelectedModalIp) {
+            navigator.clipboard.writeText(currentSelectedModalIp).then(() => {
+                showToast(`IP ${currentSelectedModalIp} disalin ke clipboard!`, 'info');
+            });
+        }
+    }
+
+    async function unbanThreatIntelIp() {
+        if (!currentSelectedModalIp) return;
+        try {
+            showToast(`Memproses unban untuk IP ${currentSelectedModalIp}...`, 'info');
+            const res = await safeFetchJson('/api/v1/decisions/unban', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ip: currentSelectedModalIp })
+            });
+            showToast(`Berhasil: IP ${currentSelectedModalIp} dicabut dari blokir.`, 'success');
+            closeThreatIntelModal();
+            liveThreatEvents = liveThreatEvents.filter(e => e.source_ip !== currentSelectedModalIp);
+            loadAegisOverview();
+        } catch (e) {
+            showToast('Gagal unban IP: ' + e.message, 'error');
+        }
+    }
+
+    function initAttackSurfaceCanvasClick() {
+        const canvas = document.getElementById('attackSurfaceCanvas');
+        if (!canvas || canvas._clickBound) return;
+        canvas._clickBound = true;
+
+        canvas.addEventListener('click', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left;
+            const clickY = e.clientY - rect.top;
+
+            const marginY = 40;
+            const slotStep = (canvas.clientHeight - marginY * 2) / 4;
+
+            for (const evt of liveThreatEvents) {
+                const isLeft = (evt.side === 'left');
+                const slotIdx = Math.max(0, Math.min(4, evt.slot));
+                const originY = marginY + slotIdx * slotStep;
+
+                if (Math.abs(clickY - originY) < 18) {
+                    if (isLeft && clickX < 200) {
+                        openThreatIntelModal(evt.source_ip, evt);
+                        return;
+                    } else if (!isLeft && clickX > canvas.clientWidth - 200) {
+                        openThreatIntelModal(evt.source_ip, evt);
+                        return;
+                    }
+                }
+            }
+        });
+    }
+
+    // --- Dynamic Live Threat Events Queue (Max 10: 5 Left, 5 Right) ---
+    let liveThreatEvents = [];
+    let lastThreatSpawnTime = 0;
+    let lastSpawnSide = 'left';
+
+    function triggerLiveThreatEvent(candidate, timestamp = null) {
+        if (!candidate || !candidate.source_ip) return;
+        const now = (timestamp !== null) ? timestamp : (performance.now ? performance.now() : Date.now());
+
+        // Strict Deduplication: Do not add if IP is already actively shown
+        if (liveThreatEvents.some(e => e.source_ip === candidate.source_ip)) return;
+
+        // Prune expired events first
+        liveThreatEvents = liveThreatEvents.filter(e => now < e.expireAt);
+
+        const occupiedLeft = new Set(liveThreatEvents.filter(e => e.side === 'left').map(e => e.slot));
+        const occupiedRight = new Set(liveThreatEvents.filter(e => e.side === 'right').map(e => e.slot));
+
+        const freeLeft = [0, 1, 2, 3, 4].filter(s => !occupiedLeft.has(s));
+        const freeRight = [0, 1, 2, 3, 4].filter(s => !occupiedRight.has(s));
+
+        if (freeLeft.length === 0 && freeRight.length === 0) return; // Full capacity (10)
+
+        let side = 'left';
+        if (freeLeft.length > 0 && freeRight.length > 0) {
+            const leftCount = 5 - freeLeft.length;
+            const rightCount = 5 - freeRight.length;
+            if (leftCount < rightCount) side = 'left';
+            else if (rightCount < leftCount) side = 'right';
+            else side = (lastSpawnSide === 'left') ? 'right' : 'left';
+        } else if (freeLeft.length > 0) {
+            side = 'left';
+        } else {
+            side = 'right';
+        }
+
+        const availableSlots = (side === 'left') ? freeLeft : freeRight;
+        const chosenSlot = availableSlots[Math.floor(Math.random() * availableSlots.length)];
+        const duration = 13000 + Math.random() * 4000; // 13s - 17s lifespan
+
+        liveThreatEvents.push({
+            id: 'evt_' + Math.random().toString(36).substr(2, 9),
+            source_ip: candidate.source_ip,
+            target_host: candidate.target_host,
+            attack_type: candidate.attack_type,
+            badge: candidate.badge,
+            scenario: candidate.scenario,
+            side: side,
+            slot: chosenSlot,
+            createdAt: now,
+            expireAt: now + duration,
+            duration: duration
+        });
+
+        lastThreatSpawnTime = now;
+        lastSpawnSide = side;
+    }
+
+    function manageLiveThreatLifecycle(timestamp) {
+        // 1. Prune expired
+        liveThreatEvents = liveThreatEvents.filter(e => timestamp < e.expireAt);
+
+        // 2. Determine free slots (max 5 left, max 5 right = 10 total)
+        const occupiedLeft = new Set(liveThreatEvents.filter(e => e.side === 'left').map(e => e.slot));
+        const occupiedRight = new Set(liveThreatEvents.filter(e => e.side === 'right').map(e => e.slot));
+        const freeLeft = [0, 1, 2, 3, 4].filter(s => !occupiedLeft.has(s));
+        const freeRight = [0, 1, 2, 3, 4].filter(s => !occupiedRight.has(s));
+
+        if (freeLeft.length === 0 && freeRight.length === 0) return;
+
+        // 3. Pool of genuine detected attack vectors
+        const vectors = (globalAttackMapData?.attack_vectors && globalAttackMapData.attack_vectors.length > 0)
+            ? globalAttackMapData.attack_vectors
+            : (Array.isArray(window._lastBans) ? window._lastBans.map(b => ({ source_ip: b.ip, target_host: b.hostname, attack_type: 'ban', badge: '⛔ BANNED' })) : []);
+
+        if (!vectors || vectors.length === 0) return;
+
+        // 4. Strict Deduplication: Exclude IPs already active
+        const activeIps = new Set(liveThreatEvents.map(e => e.source_ip));
+        const candidates = vectors.filter(v => v.source_ip && !activeIps.has(v.source_ip));
+        if (candidates.length === 0) return;
+
+        // 5. Dynamic pacing:
+        // When active events < 2, spawn quickly (1.5s) to establish baseline
+        // When active events are 2-6, spawn at natural intervals (3.2s - 5.5s)
+        // Never exceed max 10 (5 left, 5 right)
+        const spawnInterval = liveThreatEvents.length < 2 ? 1500 : (3200 + Math.random() * 2200);
+        if (timestamp - lastThreatSpawnTime < spawnInterval) return;
+
+        // Pick side to balance left and right
+        let side = 'left';
+        if (freeLeft.length > 0 && freeRight.length > 0) {
+            const leftCount = 5 - freeLeft.length;
+            const rightCount = 5 - freeRight.length;
+            if (leftCount < rightCount) side = 'left';
+            else if (rightCount < leftCount) side = 'right';
+            else side = (lastSpawnSide === 'left') ? 'right' : 'left';
+        } else if (freeLeft.length > 0) {
+            side = 'left';
+        } else {
+            side = 'right';
+        }
+
+        const availableSlots = (side === 'left') ? freeLeft : freeRight;
+        const chosenSlot = availableSlots[Math.floor(Math.random() * availableSlots.length)];
+        const chosenCandidate = candidates[Math.floor(Math.random() * candidates.length)];
+        const duration = 13000 + Math.random() * 4000;
+
+        liveThreatEvents.push({
+            id: 'evt_' + Math.random().toString(36).substr(2, 9),
+            source_ip: chosenCandidate.source_ip,
+            target_host: chosenCandidate.target_host,
+            attack_type: chosenCandidate.attack_type,
+            badge: chosenCandidate.badge,
+            scenario: chosenCandidate.scenario,
+            side: side,
+            slot: chosenSlot,
+            createdAt: timestamp,
+            expireAt: timestamp + duration,
+            duration: duration
+        });
+
+        lastThreatSpawnTime = timestamp;
+        lastSpawnSide = side;
+    }
+
+    // --- Animated Topology Canvas (Radar Sweep, True Circle Perimeter & Dynamic Threat Beams) ---
+    function renderAttackSurfaceMap(hosts, bans, timestamp = 0) {
+        const canvas = document.getElementById('attackSurfaceCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const width = canvas.clientWidth || rect.width || canvas.parentElement?.clientWidth || 700;
+        const height = canvas.clientHeight || rect.height || 360;
+        if (width <= 0 || height <= 0) return;
+
+        if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+        }
+        ctx.resetTransform ? ctx.resetTransform() : ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+
+        // Center position: perfectly balanced
+        const centerX = width * 0.5;
+        const centerY = height * 0.5;
+
+        // Radius of the host nodes ring: A TRUE FULL CIRCLE matching radar length (NO OVAL)
+        // Scaled to leave clean margins for labels and attacker lists on left and right
+        const hostRingRadius = Math.max(75, Math.min(width * 0.22, height * 0.36, 126));
+        const maxRadarRadius = hostRingRadius * 1.06;
+
+        // 1. Radar Scanning Sweep (Smooth Rotating Cone in Perfect Circle)
+        topoRadarAngle += 0.022;
+        if (topoRadarAngle > Math.PI * 2) topoRadarAngle -= Math.PI * 2;
+
+        // Subtle ambient background glow inside radar circular boundary
+        const grad = ctx.createRadialGradient(centerX, centerY, 8, centerX, centerY, maxRadarRadius);
+        grad.addColorStop(0, 'rgba(14, 165, 233, 0.16)');
+        grad.addColorStop(0.5, 'rgba(14, 165, 233, 0.03)');
+        grad.addColorStop(1, 'transparent');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, maxRadarRadius, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Rotating radar sweep sector (True Circle Arc)
+        const sweepSlices = 18;
+        const sweepArc = Math.PI * 0.32;
+        for (let i = 0; i < sweepSlices; i++) {
+            const startA = topoRadarAngle - sweepArc * (1 - i / sweepSlices);
+            const endA = topoRadarAngle - sweepArc * (1 - (i + 1) / sweepSlices);
+            const alpha = (i / sweepSlices) * 0.16;
+            ctx.fillStyle = `rgba(0, 229, 255, ${alpha})`;
+            ctx.beginPath();
+            ctx.moveTo(centerX, centerY);
+            ctx.arc(centerX, centerY, maxRadarRadius, startA, endA);
+            ctx.closePath();
+            ctx.fill();
+        }
+
+        // Radar beam leading edge line
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.75)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(centerX, centerY);
+        ctx.lineTo(centerX + Math.cos(topoRadarAngle) * maxRadarRadius, centerY + Math.sin(topoRadarAngle) * maxRadarRadius);
+        ctx.stroke();
+
+        // 2. Concentric Orbit Rings (True Perfect Circles)
+        ctx.strokeStyle = 'rgba(30, 58, 95, 0.45)';
+        ctx.lineWidth = 1;
+        [0.35, 0.70, 1.0].forEach(ratio => {
+            ctx.beginPath();
+            ctx.arc(centerX, centerY, hostRingRadius * ratio, 0, Math.PI * 2);
+            ctx.stroke();
+        });
+
+        // Subtle radar crosshair
+        ctx.strokeStyle = 'rgba(14, 165, 233, 0.14)';
+        ctx.setLineDash([2, 4]);
+        ctx.beginPath();
+        ctx.moveTo(centerX - hostRingRadius * 1.12, centerY);
+        ctx.lineTo(centerX + hostRingRadius * 1.12, centerY);
+        ctx.moveTo(centerX, centerY - hostRingRadius * 1.12);
+        ctx.lineTo(centerX, centerY + hostRingRadius * 1.12);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Expanding Gateway Core Pulse Waves
+        const pulse1 = (timestamp * 0.035) % 40;
+        const pulseAlpha1 = Math.max(0, 1 - pulse1 / 40) * 0.45;
+        ctx.strokeStyle = `rgba(0, 229, 255, ${pulseAlpha1})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, 8 + pulse1, 0, Math.PI * 2);
+        ctx.stroke();
+
+        const safeHosts = Array.isArray(hosts) ? hosts : [];
+        const totalNodes = Math.min(safeHosts.length, 18);
+
+        if (totalNodes > 0) {
+            // Draw Connections, Nodes, and Labels along the True Circle
+            safeHosts.slice(0, totalNodes).forEach((h, idx) => {
+                const angle = (idx / totalNodes) * Math.PI * 2 - Math.PI / 2;
+                const nodeX = centerX + Math.cos(angle) * hostRingRadius;
+                const nodeY = centerY + Math.sin(angle) * hostRingRadius;
+
+                // Connection Link from Center Core to Host
+                const isOffline = h.status === 'offline';
+                ctx.strokeStyle = isOffline ? 'rgba(244, 63, 94, 0.22)' : 'rgba(56, 189, 248, 0.18)';
+                ctx.lineWidth = 1;
+                ctx.setLineDash([3, 3]);
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.lineTo(nodeX, nodeY);
+                ctx.stroke();
+                ctx.setLineDash([]);
+
+                // Animated Data Packet Particle traveling along the link
+                if (!isOffline) {
+                    const packetProgress = (timestamp * 0.0006 + idx * 0.16) % 1.0;
+                    const pX = centerX + (nodeX - centerX) * packetProgress;
+                    const pY = centerY + (nodeY - centerY) * packetProgress;
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.beginPath();
+                    ctx.arc(pX, pY, 1.8, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // Breathing Glow on Server Nodes
+                const pulse = Math.sin(timestamp * 0.004 + idx * 0.6) * 1.2;
+                const nodeRadius = 4.5 + pulse * 0.3;
+                ctx.fillStyle = isOffline ? '#f43f5e' : '#0ea5e9';
+                ctx.beginPath();
+                ctx.arc(nodeX, nodeY, nodeRadius, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Node outer glow ring
+                const ringAlpha = 0.35 + Math.sin(timestamp * 0.004 + idx * 0.6) * 0.25;
+                ctx.strokeStyle = isOffline ? `rgba(244, 63, 94, ${ringAlpha})` : `rgba(14, 165, 233, ${ringAlpha})`;
+                ctx.lineWidth = 1.4;
+                ctx.beginPath();
+                ctx.arc(nodeX, nodeY, 8 + pulse, 0, Math.PI * 2);
+                ctx.stroke();
+
+                // Radially Aligned Hostname Label
+                ctx.font = '9px "JetBrains Mono", monospace';
+                const rawName = (h.hostname || 'node').replace('server-', '');
+                const label = rawName.length > 10 ? rawName.substring(0, 9) + '…' : rawName;
+                const cosA = Math.cos(angle);
+                const sinA = Math.sin(angle);
+                const labelDist = hostRingRadius + 15;
+                const labelX = centerX + cosA * labelDist;
+                const labelY = centerY + sinA * labelDist;
+
+                ctx.save();
+                if (cosA > 0.35) {
+                    ctx.textAlign = 'left';
+                } else if (cosA < -0.35) {
+                    ctx.textAlign = 'right';
+                } else {
+                    ctx.textAlign = 'center';
+                }
+
+                if (sinA > 0.45) {
+                    ctx.textBaseline = 'top';
+                } else if (sinA < -0.45) {
+                    ctx.textBaseline = 'bottom';
+                } else {
+                    ctx.textBaseline = 'middle';
+                }
+
+                ctx.fillStyle = isOffline ? '#fda4af' : '#94a3b8';
+                ctx.fillText(label, labelX, labelY);
+                ctx.restore();
+            });
+
+            // 3. Dynamic Threat Events (Strict Max 10: Max 5 Left, Max 5 Right)
+            manageLiveThreatLifecycle(timestamp);
+
+            const marginY = 40;
+            const slotStep = (height - marginY * 2) / 4;
+
+            liveThreatEvents.forEach((evt) => {
+                const isLeft = (evt.side === 'left');
+                const slotIdx = Math.max(0, Math.min(4, evt.slot));
+                const originY = marginY + slotIdx * slotStep;
+
+                const age = timestamp - evt.createdAt;
+                const remaining = evt.expireAt - timestamp;
+                let fadeAlpha = 1.0;
+                if (age < 800) fadeAlpha = age / 800;
+                else if (remaining < 1200) fadeAlpha = Math.max(0, remaining / 1200);
+
+                const isWaf = evt.attack_type === 'waf_forbidden' || (evt.badge && evt.badge.includes('WAF'));
+                const isWazuh = evt.attack_type === 'wazuh_alert' || (evt.badge && evt.badge.includes('Wazuh'));
+
+                let beamColor = 'rgba(244, 63, 94, 0.65)';
+                let headColor = '#ffe4e6';
+                let pulseColor = '#f43f5e';
+                let textColor = '#fda4af';
+
+                if (isWaf) {
+                    beamColor = 'rgba(249, 115, 22, 0.65)';
+                    headColor = '#fed7aa';
+                    pulseColor = '#f97316';
+                    textColor = '#fdba74';
+                } else if (isWazuh) {
+                    beamColor = 'rgba(168, 85, 247, 0.65)';
+                    headColor = '#e9d5ff';
+                    pulseColor = '#a855f7';
+                    textColor = '#d8b4fe';
+                }
+
+                const ipStr = evt.source_ip || 'threat';
+                let badgePrefix = isWaf ? 'WAF' : (isWazuh ? 'WAZUH' : 'BAN');
+                const badgeLabel = (width < 560) ? ipStr : `${badgePrefix}: ${ipStr}`;
+
+                ctx.save();
+                ctx.globalAlpha = fadeAlpha;
+                ctx.font = '8.5px "JetBrains Mono", monospace';
+                const textWidth = ctx.measureText(badgeLabel).width;
+
+                let dotX, startLaserX;
+                if (isLeft) {
+                    dotX = 16;
+                    ctx.textAlign = 'left';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = textColor;
+                    ctx.fillText(badgeLabel, dotX + 10, originY);
+                    startLaserX = dotX + 10 + textWidth + 8;
+                } else {
+                    dotX = width - 16;
+                    ctx.textAlign = 'right';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillStyle = textColor;
+                    ctx.fillText(badgeLabel, dotX - 10, originY);
+                    startLaserX = dotX - 10 - textWidth - 8;
+                }
+
+                // Attacker Pulsing Node Dot & Ring
+                const pulseRing = (timestamp / 800 + slotIdx * 0.2) % 1.0;
+                ctx.strokeStyle = pulseColor;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.arc(dotX, originY, 3.5 + pulseRing * 5, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = pulseColor;
+                ctx.beginPath();
+                ctx.arc(dotX, originY, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Target Node calculation
+                let targetNodeIdx = -1;
+                if (evt.target_host) {
+                    const fIdx = safeHosts.findIndex(h => h.hostname && h.hostname.toLowerCase() === evt.target_host.toLowerCase());
+                    if (fIdx !== -1 && fIdx < totalNodes) targetNodeIdx = fIdx;
+                }
+                if (targetNodeIdx === -1) {
+                    // Match naturally to the side of the circle so lasers don't intersect the center core
+                    if (isLeft) {
+                        const leftIndices = safeHosts.slice(0, totalNodes).map((_, i) => i).filter(i => Math.cos((i / totalNodes) * Math.PI * 2 - Math.PI / 2) <= 0.15);
+                        targetNodeIdx = leftIndices.length > 0 ? leftIndices[slotIdx % leftIndices.length] : 0;
+                    } else {
+                        const rightIndices = safeHosts.slice(0, totalNodes).map((_, i) => i).filter(i => Math.cos((i / totalNodes) * Math.PI * 2 - Math.PI / 2) >= -0.15);
+                        targetNodeIdx = rightIndices.length > 0 ? rightIndices[slotIdx % rightIndices.length] : 0;
+                    }
+                }
+
+                const targetAngle = (targetNodeIdx / totalNodes) * Math.PI * 2 - Math.PI / 2;
+                const targetX = centerX + Math.cos(targetAngle) * hostRingRadius;
+                const targetY = centerY + Math.sin(targetAngle) * hostRingRadius;
+
+                // Trajectory Drawer Engine (Multi-Style Ballistics adapted from SelfThreatMap)
+                let styleName = currentFlightPathStyle;
+                if (styleName === 'auto') {
+                    if (isWaf) styleName = 'plasma';
+                    else if (isWazuh) styleName = 'blitz';
+                    else styleName = 'rakete';
+                }
+                const drawer = ROCKET_DRAWERS[styleName] || ROCKET_DRAWERS.rakete;
+
+                const midX = (startLaserX + targetX) / 2;
+                const midY = (originY + targetY) / 2;
+                const bend = isLeft ? -0.09 : 0.09;
+                const cpx = midX + (targetY - originY) * bend;
+                const cpy = midY - (targetX - startLaserX) * bend;
+
+                const rFlight = {
+                    sx: startLaserX,
+                    sy: originY,
+                    ex: targetX,
+                    ey: targetY,
+                    cpx: cpx,
+                    cpy: cpy,
+                    born: evt.createdAt
+                };
+
+                const cycle = 1400;
+                const progress = (age % cycle) / cycle;
+
+                drawer(ctx, rFlight, progress, pulseColor);
+
+                // Shield impact ripple on targeted server node
+                if (progress > 0.86) {
+                    const impactScale = (progress - 0.86) / 0.14;
+                    ctx.strokeStyle = isWaf ? `rgba(249, 115, 22, ${(0.8 - impactScale * 0.8) * fadeAlpha})` : `rgba(244, 63, 94, ${(0.8 - impactScale * 0.8) * fadeAlpha})`;
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.arc(targetX, targetY, 6 + impactScale * 14, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+
+                ctx.restore();
+            });
+        } else {
+            ctx.fillStyle = '#64748b';
+            ctx.font = '11px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText("Memuat Armada Server...", centerX, centerY - 25);
+            ctx.textAlign = 'left';
+        }
+
+        // 4. Central Gateway Core
+        const coreGrad = ctx.createRadialGradient(centerX, centerY, 2, centerX, centerY, 10);
+        coreGrad.addColorStop(0, '#ffffff');
+        coreGrad.addColorStop(0.5, '#00e5ff');
+        coreGrad.addColorStop(1, '#0284c7');
+        ctx.fillStyle = coreGrad;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.7)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(centerX, centerY, 13, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 9.5px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText("NOC GATEWAY (172.1.5.253)", centerX, centerY + 24);
+        ctx.textAlign = 'left';
+    }
+
+    // --- Interactive World Attack Map (Peta Serangan Negara Asal & Ballistic Laser Arcs) ---
+    function renderWorldAttackMap(mapData, timestamp = 0) {
+        const canvas = document.getElementById('worldAttackCanvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+
+        const dpr = window.devicePixelRatio || 1;
+        const rect = canvas.getBoundingClientRect();
+        const width = canvas.clientWidth || rect.width || canvas.parentElement?.clientWidth || 700;
+        const height = canvas.clientHeight || rect.height || 230;
+        if (width <= 0 || height <= 0) return;
+
+        if (canvas.width !== Math.floor(width * dpr) || canvas.height !== Math.floor(height * dpr)) {
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+        }
+        ctx.resetTransform ? ctx.resetTransform() : ctx.setTransform(1, 0, 0, 1, 0, 0);
+        ctx.scale(dpr, dpr);
+        ctx.clearRect(0, 0, width, height);
+
+        // 1. Cyber Coordinates Grid (Equator, Prime Meridian, Longitude/Latitude lines)
+        ctx.strokeStyle = 'rgba(15, 35, 60, 0.5)';
+        ctx.lineWidth = 0.8;
+        for (let lon = -150; lon <= 150; lon += 30) {
+            const gx = ((lon + 180) / 360) * width;
+            ctx.beginPath();
+            ctx.moveTo(gx, 0);
+            ctx.lineTo(gx, height);
+            ctx.stroke();
+        }
+        for (let lat = -60; lat <= 60; lat += 30) {
+            const gy = ((82 - lat) / 164) * height;
+            ctx.beginPath();
+            ctx.moveTo(0, gy);
+            ctx.lineTo(width, gy);
+            ctx.stroke();
+        }
+
+        // Highlight Equator Line
+        const eqY = ((82 - 0) / 164) * height;
+        ctx.strokeStyle = 'rgba(14, 165, 233, 0.25)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(0, eqY);
+        ctx.lineTo(width, eqY);
+        ctx.stroke();
+
+        // 2. Draw World Continents Silhouettes
+        ctx.fillStyle = 'rgba(11, 23, 44, 0.85)';
+        ctx.strokeStyle = 'rgba(30, 65, 110, 0.65)';
+        ctx.lineWidth = 1.2;
+
+        WORLD_CONTINENTS.forEach(poly => {
+            if (poly.length < 3) return;
+            ctx.beginPath();
+            const p0 = geoToCanvas(poly[0][1], poly[0][0], width, height);
+            ctx.moveTo(p0.x, p0.y);
+            for (let i = 1; i < poly.length; i++) {
+                const pt = geoToCanvas(poly[i][1], poly[i][0], width, height);
+                ctx.lineTo(pt.x, pt.y);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+        });
+
+        // 3. Target: UPGRIPNK Central Data Center (Pontianak, ID: lat -0.0263, lon 109.3425)
+        const targetGeo = (mapData && mapData.target) ? mapData.target : { lat: -0.0263, lon: 109.3425 };
+        const targetPt = geoToCanvas(targetGeo.lat, targetGeo.lon, width, height);
+
+        // Target Expanding Pulsing Sonar Rings
+        const targetPulse = (timestamp * 0.03) % 24;
+        const targetAlpha = Math.max(0, 1 - targetPulse / 24) * 0.7;
+        ctx.strokeStyle = `rgba(0, 229, 255, ${targetAlpha})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.arc(targetPt.x, targetPt.y, 4 + targetPulse, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Target Core Pin
+        ctx.fillStyle = '#00e5ff';
+        ctx.beginPath();
+        ctx.arc(targetPt.x, targetPt.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Target Reticle Crosshair
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(targetPt.x - 7, targetPt.y);
+        ctx.lineTo(targetPt.x + 7, targetPt.y);
+        ctx.moveTo(targetPt.x, targetPt.y - 7);
+        ctx.lineTo(targetPt.x, targetPt.y + 7);
+        ctx.stroke();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = 'bold 9px "JetBrains Mono", monospace';
+        ctx.fillText("UPGRIPNK (Pontianak, ID)", targetPt.x - 55, targetPt.y + 16);
+
+        // 4. Origin Country Markers & Animated Ballistic Attack Arcs
+        const vectors = (mapData && mapData.attack_vectors) ? mapData.attack_vectors : [];
+        const countries = (mapData && mapData.countries) ? mapData.countries : [];
+
+        // Draw Origin Country Nodes
+        countries.slice(0, 12).forEach((c, cIdx) => {
+            const orgPt = geoToCanvas(c.lat, c.lon, width, height);
+
+            // Pulsing country beacon
+            const cPulse = Math.sin(timestamp * 0.005 + cIdx) * 1.5;
+            ctx.fillStyle = '#f43f5e';
+            ctx.beginPath();
+            ctx.arc(orgPt.x, orgPt.y, 3.5 + cPulse * 0.3, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(244, 63, 94, 0.5)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.arc(orgPt.x, orgPt.y, 6 + cPulse, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // Country Flag / Code Label
+            ctx.fillStyle = '#fda4af';
+            ctx.font = '9px "JetBrains Mono", monospace';
+            ctx.fillText(`${c.flag || '🌐'} ${c.country_code}`, orgPt.x + 6, orgPt.y - 4);
+        });
+
+        // Draw Ballistic Arcs & Guided Missiles toward Pontianak
+        vectors.slice(0, 16).forEach((v, vIdx) => {
+            const srcPt = geoToCanvas(v.lat, v.lon, width, height);
+            const dx = targetPt.x - srcPt.x;
+            const dy = targetPt.y - srcPt.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            if (dist < 10) return;
+
+            // Ballistic Arc Control Point (curves upward into the sky)
+            const midX = (srcPt.x + targetPt.x) / 2;
+            const arcHeight = Math.min(75, dist * 0.35);
+            const ctrlY = Math.min(srcPt.y, targetPt.y) - arcHeight;
+
+            // Curved Ballistic Trajectory
+            ctx.strokeStyle = 'rgba(244, 63, 94, 0.28)';
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([2, 4]);
+            ctx.beginPath();
+            ctx.moveTo(srcPt.x, srcPt.y);
+            ctx.quadraticCurveTo(midX, ctrlY, targetPt.x, targetPt.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            // Animated Guided Missile Pulse traveling along the curve
+            const t = (timestamp * 0.00032 + vIdx * 0.13) % 1.0;
+            // Point along quadratic Bezier: B(t) = (1-t)^2 P0 + 2(1-t)t Pctrl + t^2 P1
+            const invT = 1 - t;
+            const mX = invT * invT * srcPt.x + 2 * invT * t * midX + t * t * targetPt.x;
+            const mY = invT * invT * srcPt.y + 2 * invT * t * ctrlY + t * t * targetPt.y;
+
+            // Glowing Missile Head
+            ctx.fillStyle = '#ff2b56';
+            ctx.beginPath();
+            ctx.arc(mX, mY, 2.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Missile Comet Tail (previous point along curve)
+            const tailT = Math.max(0, t - 0.035);
+            const tailInv = 1 - tailT;
+            const tailX = tailInv * tailInv * srcPt.x + 2 * tailInv * tailT * midX + tailT * tailT * targetPt.x;
+            const tailY = tailInv * tailInv * srcPt.y + 2 * tailInv * tailT * ctrlY + tailT * tailT * targetPt.y;
+            ctx.strokeStyle = 'rgba(255, 100, 130, 0.6)';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(tailX, tailY);
+            ctx.lineTo(mX, mY);
+            ctx.stroke();
+
+            // Target Impact Wave when missile approaches campus
+            if (t > 0.94) {
+                const impactAlpha = (t - 0.94) / 0.06;
+                ctx.strokeStyle = `rgba(0, 229, 255, ${0.8 - impactAlpha * 0.8})`;
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                ctx.arc(targetPt.x, targetPt.y, 6 + (t - 0.94) * 80, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+        });
+    }
+
+    // --- Master 60 FPS Animation Engine ---
+    function masterAnimationTick(timestamp) {
+        masterAnimTimestamp = timestamp;
+
+        if (!document.hidden) {
+            if (currentInfraTab === 'map') {
+                renderAttackSurfaceMap(globalHostsData, window._lastBans || [], timestamp);
+            } else if (currentInfraTab === 'world') {
+                if (currentGlobeMode === '3d') {
+                    if (!isGlobeInitialized) {
+                        initThreeGlobe();
+                    }
+                    renderThreeGlobe(timestamp);
+                } else if (currentGlobeMode === 'cinematic') {
+                    renderCinematicAttackMap(timestamp);
+                }
+            }
+        }
+
+        animFrameId = requestAnimationFrame(masterAnimationTick);
+    }
+
+    function startMasterAnimationLoop() {
+        if (!animFrameId) {
+            animFrameId = requestAnimationFrame(masterAnimationTick);
+        }
+    }
+
+    // --- Resource Usage Telemetry Sparkline ---
+    function renderResourceTelemetryChart() {
+        const canvas = document.getElementById('resourceSparklineCanvas');
+        if (!canvas) return;
+
+        if (resourceChart) {
+            resourceChart.destroy();
+        }
+
+        const labels = ['11:00', '11:15', '11:30', '11:45', '12:00', '12:15', '12:30', '12:45', '13:00'];
+        let data = [18, 22, 20, 25, 24, 28, 26, 23, 24];
+        let color = '#38bdf8';
+        let bgGradient = 'rgba(56, 189, 248, 0.15)';
+
+        if (currentResourceMetric === 'mem') {
+            data = [42, 43, 42, 44, 45, 43, 44, 45, 44];
+            color = '#a855f7';
+            bgGradient = 'rgba(168, 85, 247, 0.15)';
+            document.getElementById('statResourceAvg').textContent = '44%';
+            document.getElementById('statResourceLabel').textContent = 'Average Memory Load';
+        } else if (currentResourceMetric === 'threat') {
+            data = [2, 5, 3, 1, 6, 8, 4, 2, 5];
+            color = '#f43f5e';
+            bgGradient = 'rgba(244, 63, 94, 0.15)';
+            document.getElementById('statResourceAvg').textContent = '5/min';
+            document.getElementById('statResourceLabel').textContent = 'Blocked Threat Velocity';
+        } else {
+            document.getElementById('statResourceAvg').textContent = '24%';
+            document.getElementById('statResourceLabel').textContent = 'Average CPU Load';
+        }
+
+        const ctx = canvas.getContext('2d');
+        resourceChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: labels,
+                datasets: [{
+                    data: data,
+                    borderColor: color,
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true,
+                    backgroundColor: bgGradient,
+                    pointRadius: 0,
+                    pointHoverRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false }, tooltip: { enabled: true } },
+                scales: {
+                    x: { display: true, grid: { display: false }, ticks: { color: '#64748b', font: { size: 9, family: 'JetBrains Mono' } } },
+                    y: { display: false }
+                }
+            }
+        });
+    }
+
+    function switchResourceMetric(metric) {
+        currentResourceMetric = metric;
+        document.getElementById('btnResCpu').className = metric === 'cpu' ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-semibold' : 'px-2 py-0.5 rounded text-slate-400 hover:text-white';
+        document.getElementById('btnResMem').className = metric === 'mem' ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-semibold' : 'px-2 py-0.5 rounded text-slate-400 hover:text-white';
+        document.getElementById('btnResThreat').className = metric === 'threat' ? 'px-2 py-0.5 rounded bg-blue-600 text-white font-semibold' : 'px-2 py-0.5 rounded text-slate-400 hover:text-white';
+        renderResourceTelemetryChart();
+    }
+
+    function switchInfraTab(tab) {
+        currentInfraTab = tab;
+
+        const btnMap = document.getElementById('tabBtnMap');
+        const btnWorld = document.getElementById('tabBtnWorld');
+        const btnList = document.getElementById('tabBtnList');
+        const btnRegions = document.getElementById('tabBtnRegions');
+
+        if (btnMap) btnMap.className = tab === 'map' ? 'px-3 py-1 rounded-lg bg-blue-600 text-white font-semibold transition flex items-center gap-1.5' : 'px-3 py-1 rounded-lg text-slate-400 hover:text-white transition flex items-center gap-1.5';
+        if (btnWorld) btnWorld.className = tab === 'world' ? 'px-3 py-1 rounded-lg bg-rose-600 text-white font-semibold transition flex items-center gap-1.5' : 'px-3 py-1 rounded-lg text-slate-400 hover:text-white transition flex items-center gap-1.5';
+        if (btnList) btnList.className = tab === 'list' ? 'px-3 py-1 rounded-lg bg-blue-600 text-white font-semibold transition' : 'px-3 py-1 rounded-lg text-slate-400 hover:text-white transition';
+        if (btnRegions) btnRegions.className = tab === 'regions' ? 'px-3 py-1 rounded-lg bg-blue-600 text-white font-semibold transition' : 'px-3 py-1 rounded-lg text-slate-400 hover:text-white transition';
+
+        const viewMap = document.getElementById('infraViewMap');
+        const viewWorld = document.getElementById('infraViewWorld');
+        const viewList = document.getElementById('infraViewList');
+        const viewRegions = document.getElementById('infraViewRegions');
+
+        if (viewMap) viewMap.classList.toggle('hidden', tab !== 'map');
+        if (viewWorld) viewWorld.classList.toggle('hidden', tab !== 'world');
+        if (viewList) viewList.classList.toggle('hidden', tab !== 'list');
+        if (viewRegions) viewRegions.classList.toggle('hidden', tab !== 'regions');
+
+        if (tab === 'map') {
+            requestAnimationFrame((t) => renderAttackSurfaceMap(globalHostsData, window._lastBans || [], t));
+        } else if (tab === 'world') {
+            if (currentGlobeMode === '3d') {
+                if (!isGlobeInitialized) {
+                    initThreeGlobe();
+                }
+                setTimeout(onGlobeContainerResize, 60);
+            }
+        }
+    }
+
+    async function triggerImmediateDefense() {
+        try {
+            showToast("Menjalankan siklus Agentic Autonomous Defense...", "info");
+            const res = await safeFetchJson('/api/v1/agentic/run-defense-cycle', { method: 'POST' });
+            showToast(`Siklus selesai: ${res.detected_count} ancaman dianalisis, ${res.auto_remediated_count} auto-mitigated.`, "success");
+            loadAegisOverview();
+        } catch (e) {
+            showToast("Gagal menjalankan siklus: " + e.message, "error");
+        }
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        loadAegisOverview();
+        initLiveEventWebSocket();
+        initAttackSurfaceCanvasClick();
+        const styleSel = document.getElementById('flightPathStyleSelect');
+        if (styleSel) styleSel.value = currentFlightPathStyle;
+        startMasterAnimationLoop();
+        // Refresh overview every 20 seconds
+        setInterval(loadAegisOverview, 20000);
+        window.addEventListener('resize', () => {
+            if (currentInfraTab === 'map' && globalHostsData.length > 0) {
+                renderAttackSurfaceMap(globalHostsData, window._lastBans || [], masterAnimTimestamp);
+            } else if (currentInfraTab === 'world') {
+                onGlobeContainerResize();
+            }
+        });
+    });
+</script>
+{% endblock %}

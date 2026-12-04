@@ -1,0 +1,584 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+                <span>Active Decisions (Bans)</span>
+                <span id="decisionsBadgeCount" class="text-xs px-2.5 py-0.5 rounded-full bg-rose-950 text-rose-400 border border-rose-800 font-mono font-medium">0</span>
+            </h1>
+            <p class="text-sm text-slate-400">Pencarian, pemantauan dan navigasi keputusan pemblokiran IP di seluruh host terdaftar.</p>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button onclick="syncAllHosts()" id="btnSyncAll" class="flex items-center space-x-1.5 px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-semibold shadow-md transition">
+                <i class="fa-solid fa-cloud-arrow-down"></i>
+                <span id="btnSyncAllText">Sync Semua Host</span>
+            </button>
+            <button onclick="loadDecisionsTable(1)" class="flex items-center space-x-1.5 px-3 py-1.5 bg-cardbg hover:bg-slate-800 border border-borderbg rounded-lg text-xs text-slate-300 transition">
+                <i class="fa-solid fa-arrows-rotate text-cyan-400"></i>
+                <span>Refresh</span>
+            </button>
+            <button onclick="openManualBanModal()" class="flex items-center space-x-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-md transition">
+                <i class="fa-solid fa-ban"></i>
+                <span>Manual Ban IP</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Filter & Search Controls -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-4 shadow-sm grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Cari IP Address</label>
+            <div class="relative">
+                <input type="text" id="filterIp" oninput="debounceSearch()" placeholder="Ketik IP (misal: 194.26...)" class="w-full bg-darkbg border border-borderbg rounded-xl pl-9 pr-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-500 text-xs"></i>
+            </div>
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Filter Host Server</label>
+            <select id="filterHost" onchange="changeFilter()" class="w-full bg-darkbg border border-borderbg rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                <option value="">Semua Host Server</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Filter Skenario Serangan</label>
+            <input type="text" id="filterScenario" oninput="debounceSearch()" placeholder="Contoh: modsecurity, brute-force" class="w-full bg-darkbg border border-borderbg rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Status Keputusan</label>
+            <select id="filterActiveOnly" onchange="changeFilter()" class="w-full bg-darkbg border border-borderbg rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                <option value="true" selected>Hanya Ban Aktif</option>
+                <option value="false">Semua Riwayat (Aktif & Kedaluwarsa)</option>
+            </select>
+        </div>
+        <div>
+            <label class="block text-xs font-medium text-slate-400 mb-1">Tampilkan Per Halaman</label>
+            <select id="filterPerPage" onchange="changePerPage()" class="w-full bg-darkbg border border-borderbg rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                <option value="10">10 data / hal</option>
+                <option value="25" selected>25 data / hal</option>
+                <option value="50">50 data / hal</option>
+                <option value="100">100 data / hal</option>
+            </select>
+        </div>
+    </div>
+
+    <!-- Decisions Table -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl shadow-sm overflow-hidden flex flex-col motion-reveal">
+        <div class="table-wrapper">
+            <table class="w-full text-left text-xs noc-table">
+                <thead class="text-slate-400 uppercase bg-slate-900/50 border-b border-borderbg">
+                    <tr>
+                        <th class="py-3 px-4">Attacker IP</th>
+                        <th class="py-3 px-4">Host Target</th>
+                        <th class="py-3 px-4">Skenario Serangan</th>
+                        <th class="py-3 px-4">Tipe Aksi</th>
+                        <th class="py-3 px-4">Durasi</th>
+                        <th class="py-3 px-4">Status</th>
+                        <th class="py-3 px-4">Waktu Terakhir</th>
+                        <th class="py-3 px-4 text-right">Tindakan</th>
+                    </tr>
+                </thead>
+                <tbody id="decisionsTableBody" class="divide-y divide-slate-800">
+                    <tr>
+                        <td colspan="8" class="py-8 text-center text-slate-500">Memuat data keputusan...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination Footer -->
+        <div class="p-4 border-t border-borderbg bg-slate-900/40 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+            <div class="text-slate-400">
+                Menampilkan <span id="decPageStart" class="text-white font-bold">0</span> - <span id="decPageEnd" class="text-white font-bold">0</span> dari <span id="decTotalCount" class="text-rose-400 font-bold">0</span> total keputusan pemblokiran
+            </div>
+            <div id="decPaginationControls" class="flex items-center space-x-1">
+                <!-- Navigasi pagination diisi dinamis oleh renderDecisionsPagination -->
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    let searchTimeout = null;
+    let decState = {
+        page: 1,
+        perPage: 25,
+        hostId: "",
+        ip: "",
+        scenario: "",
+        activeOnly: true,
+        total: 0,
+        totalPages: 1
+    };
+
+    document.addEventListener("DOMContentLoaded", () => {
+        populateHostFilter();
+        loadDecisionsTable(1);
+    });
+
+    async function populateHostFilter() {
+        try {
+            const res = await fetch("/api/v1/hosts");
+            const hosts = await res.json();
+            const select = document.getElementById("filterHost");
+            if (!select || !Array.isArray(hosts)) return;
+            
+            let html = `<option value="">Semua Host (${hosts.length} Server)</option>`;
+            hosts.forEach(h => {
+                html += `<option value="${h.id}">${h.hostname} (${h.ip_address || '-'})</option>`;
+            });
+            select.innerHTML = html;
+        } catch (e) {
+            console.error("Gagal memuat daftar host:", e);
+        }
+    }
+
+    function debounceSearch() {
+        clearTimeout(searchTimeout);
+        searchTimeout = setTimeout(() => {
+            loadDecisionsTable(1);
+        }, 300);
+    }
+
+    function changeFilter() {
+        loadDecisionsTable(1);
+    }
+
+    function changePerPage() {
+        const val = parseInt(document.getElementById("filterPerPage").value) || 25;
+        decState.perPage = val;
+        loadDecisionsTable(1);
+    }
+
+    async function loadDecisionsTable(targetPage = 1) {
+        decState.page = targetPage;
+        const ip = document.getElementById("filterIp").value.trim();
+        const sc = document.getElementById("filterScenario").value.trim();
+        const hostId = document.getElementById("filterHost") ? document.getElementById("filterHost").value : "";
+        const activeOnly = document.getElementById("filterActiveOnly").value === "true";
+        decState.perPage = parseInt(document.getElementById("filterPerPage").value) || 25;
+
+        decState.ip = ip;
+        decState.scenario = sc;
+        decState.hostId = hostId;
+        decState.activeOnly = activeOnly;
+
+        let url = `/api/v1/decisions?page=${decState.page}&per_page=${decState.perPage}&active_only=${activeOnly}`;
+        if (ip) url += `&ip=${encodeURIComponent(ip)}`;
+        if (sc) url += `&scenario=${encodeURIComponent(sc)}`;
+        if (hostId) url += `&host_id=${encodeURIComponent(hostId)}`;
+
+        const tbody = document.getElementById("decisionsTableBody");
+        tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-500"><i class="fa-solid fa-circle-notch fa-spin text-rose-500 mr-2"></i>Memuat data keputusan...</td></tr>`;
+
+        try {
+            const res = await fetch(url);
+            const data = await res.json();
+
+            let items = [];
+            if (data && typeof data === "object" && !Array.isArray(data)) {
+                decState.total = data.total || 0;
+                decState.page = data.page || targetPage;
+                decState.totalPages = data.total_pages || 1;
+                items = data.items || [];
+            } else if (Array.isArray(data)) {
+                items = data;
+                decState.total = data.length;
+                decState.totalPages = Math.max(1, Math.ceil(data.length / decState.perPage));
+            }
+
+            // Update badge total
+            const badgeCount = document.getElementById("decisionsBadgeCount");
+            if (badgeCount) badgeCount.textContent = decState.total;
+
+            renderDecisionsPagination();
+
+            if (!items || items.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-500">Tidak ada keputusan pemblokiran yang cocok dengan kriteria pencarian.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = items.map(d => {
+                const atk = d.attack_info || {};
+                let badgeClass = "bg-rose-950/80 text-rose-400 border-rose-800";
+                if (atk.severity === "HIGH") badgeClass = "bg-amber-950/80 text-amber-400 border-amber-800";
+                if (atk.severity === "MEDIUM") badgeClass = "bg-cyan-950/80 text-cyan-400 border-cyan-800";
+                if (atk.severity === "LOW") badgeClass = "bg-blue-950/80 text-blue-400 border-blue-800";
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition">
+                        <td class="py-3 px-4 font-mono font-medium whitespace-nowrap">
+                            <div class="flex items-center space-x-2">
+                                <span class="text-base select-none" title="${d.city ? d.city + ', ' : ''}${d.country || 'Unknown'}">${d.flag || '🌐'}</span>
+                                <button onclick="openThreatIntelModal('${d.ip}', ${JSON.stringify(d).replace(/"/g, '&quot;')})" class="text-rose-400 hover:text-cyan-300 hover:underline font-bold transition flex items-center gap-1" title="Buka Threat Intelligence Deep-Dive">
+                                    <i class="fa-solid fa-ban text-[10px] opacity-70"></i>
+                                    <span>${d.ip}</span>
+                                </button>
+                            </div>
+                            ${d.as_name ? `<div class="text-[10px] text-slate-500 font-mono truncate max-w-[180px]" title="AS${d.as_number || ''} ${d.as_name}">AS${d.as_number || ''} ${d.as_name}</div>` : ''}
+                        </td>
+                        <td class="py-3 px-4 text-slate-300">
+                            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[11px]">${d.hostname}</span>
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="flex items-center space-x-1.5">
+                                <i class="fa-solid ${atk.icon || 'fa-shield-halved'} text-xs text-cyan-400"></i>
+                                <span class="font-bold text-white text-xs">${atk.name || d.scenario}</span>
+                                <span class="px-1.5 py-0.2 rounded text-[9px] uppercase font-bold border ${badgeClass}">${atk.severity || 'INFO'}</span>
+                            </div>
+                            <div class="text-[10px] font-mono text-slate-500 truncate max-w-[220px]" title="${d.scenario}">${d.scenario}</div>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="px-2 py-0.5 rounded-full bg-rose-950/80 text-rose-400 border border-rose-800 text-[10px] uppercase font-bold">${d.action}</span>
+                        </td>
+                        <td class="py-3 px-4 text-slate-400 font-mono text-[11px]">${d.duration}</td>
+                        <td class="py-3 px-4">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${d.is_active ? 'bg-emerald-950/60 text-emerald-400 border border-emerald-800' : 'bg-slate-800 text-slate-400'}">
+                                ${d.is_active ? 'AKTIF' : 'EXPIRED'}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-slate-400 text-[11px]">${d.updated_at || d.created_at}</td>
+                        <td class="py-3 px-4 text-right whitespace-nowrap">
+                            <div class="inline-flex items-center space-x-1.5 justify-end">
+                                <button onclick="openThreatIntelModal('${d.ip}', ${JSON.stringify(d).replace(/"/g, '&quot;')})" class="px-2.5 py-1 bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-800/80 rounded text-xs transition" title="Threat Intelligence Deep-Dive">
+                                    <i class="fa-solid fa-satellite-dish text-[10px] mr-1"></i> Intel
+                                </button>
+                                ${d.is_active ? `
+                                    <button onclick="unbanSingleIp('${d.ip}', ${d.host_id})" class="px-2.5 py-1 bg-slate-800 hover:bg-emerald-900/60 hover:text-emerald-300 border border-slate-700 hover:border-emerald-600 rounded text-slate-300 text-xs transition" title="Cabut Blokir">
+                                        <i class="fa-solid fa-lock-open text-[10px] mr-1"></i> Unban
+                                    </button>
+                                ` : `<span class="text-slate-600 text-xs px-2">-</span>`}
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        } catch (e) {
+            console.error("Error loading decisions:", e);
+            tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-rose-400">Gagal memuat data keputusan. Silakan coba kembali.</td></tr>`;
+        }
+    }
+
+    function renderDecisionsPagination() {
+        const startElem = document.getElementById("decPageStart");
+        const endElem = document.getElementById("decPageEnd");
+        const totalElem = document.getElementById("decTotalCount");
+        const controls = document.getElementById("decPaginationControls");
+
+        if (!controls) return;
+
+        const total = decState.total;
+        const page = decState.page;
+        const perPage = decState.perPage;
+        const totalPages = decState.totalPages;
+
+        const startIdx = total === 0 ? 0 : (page - 1) * perPage + 1;
+        const endIdx = Math.min(page * perPage, total);
+
+        if (startElem) startElem.textContent = startIdx;
+        if (endElem) endElem.textContent = endIdx;
+        if (totalElem) totalElem.textContent = total;
+
+        if (totalPages <= 1) {
+            controls.innerHTML = "";
+            return;
+        }
+
+        let html = "";
+        const isFirst = page <= 1;
+        const isLast = page >= totalPages;
+
+        // First & Prev
+        html += `<button onclick="loadDecisionsTable(1)" ${isFirst ? 'disabled class="px-2.5 py-1 bg-slate-900 text-slate-600 rounded cursor-not-allowed text-xs"' : 'class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs transition"'} title="Halaman Pertama"><i class="fa-solid fa-angles-left text-[10px]"></i></button>`;
+        html += `<button onclick="loadDecisionsTable(${page - 1})" ${isFirst ? 'disabled class="px-2.5 py-1 bg-slate-900 text-slate-600 rounded cursor-not-allowed text-xs"' : 'class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs transition"'} title="Halaman Sebelumnya"><i class="fa-solid fa-angle-left text-[10px]"></i></button>`;
+
+        // Page number window (up to 5 pages)
+        let startPage = Math.max(1, page - 2);
+        let endPage = Math.min(totalPages, page + 2);
+        if (endPage - startPage < 4) {
+            if (startPage === 1) endPage = Math.min(totalPages, startPage + 4);
+            else if (endPage === totalPages) startPage = Math.max(1, endPage - 4);
+        }
+
+        for (let p = startPage; p <= endPage; p++) {
+            if (p === page) {
+                html += `<button class="px-3 py-1 bg-rose-600 text-white font-bold rounded text-xs shadow-sm shadow-rose-900/40">${p}</button>`;
+            } else {
+                html += `<button onclick="loadDecisionsTable(${p})" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs transition">${p}</button>`;
+            }
+        }
+
+        // Next & Last
+        html += `<button onclick="loadDecisionsTable(${page + 1})" ${isLast ? 'disabled class="px-2.5 py-1 bg-slate-900 text-slate-600 rounded cursor-not-allowed text-xs"' : 'class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs transition"'} title="Halaman Berikutnya"><i class="fa-solid fa-angle-right text-[10px]"></i></button>`;
+        html += `<button onclick="loadDecisionsTable(${totalPages})" ${isLast ? 'disabled class="px-2.5 py-1 bg-slate-900 text-slate-600 rounded cursor-not-allowed text-xs"' : 'class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded text-xs transition"'} title="Halaman Terakhir"><i class="fa-solid fa-angles-right text-[10px]"></i></button>`;
+
+        controls.innerHTML = html;
+    }
+
+    async function syncAllHosts() {
+        const btn = document.getElementById("btnSyncAll");
+        const origHtml = btn ? btn.innerHTML : "";
+
+        if (!confirm("Jalankan sinkronisasi status keputusan dan integrasi keamanan ke seluruh host aktif?")) return;
+
+        try {
+            if (btn) {
+                btn.disabled = true;
+                btn.classList.add("opacity-70", "cursor-wait");
+                btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i> <span>Menyinkronkan...</span>`;
+            }
+
+            const res = await fetch("/api/v1/hosts/sync-all", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" }
+            });
+            const data = await res.json();
+
+            if (res.ok && data.status === "ok") {
+                if (typeof showToast === "function") {
+                    showToast(data.message, "success");
+                } else {
+                    alert(data.message);
+                }
+            } else {
+                throw new Error(data.message || data.detail || "Gagal melakukan sync");
+            }
+
+            // Reload decisions table
+            await loadDecisionsTable(decState.page);
+        } catch (e) {
+            console.error("Sync error:", e);
+            if (typeof showToast === "function") {
+                showToast("Gagal menyinkronkan host: " + e.message, "error");
+            } else {
+                alert("Gagal menyinkronkan host: " + e.message);
+            }
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.classList.remove("opacity-70", "cursor-wait");
+                btn.innerHTML = origHtml;
+            }
+        }
+    }
+
+    async function unbanSingleIp(ip, hostId) {
+        if (!confirm(`Batalkan blokir (UNBAN) untuk IP ${ip}?`)) return;
+        try {
+            const res = await fetch("/api/v1/decisions/unban", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({ ip: ip, host_id: hostId })
+            });
+            const data = await res.json();
+            if (typeof showToast === "function") {
+                showToast(data.message || `IP ${ip} berhasil dicabut dari blokir.`, "success");
+            }
+            setTimeout(() => loadDecisionsTable(decState.page), 600);
+        } catch (e) {
+            if (typeof showToast === "function") {
+                showToast("Gagal unban IP: " + e.message, "error");
+            }
+        }
+    }
+
+    // Threat Intelligence Deep-Dive Modal Logic
+    let currentSelectedModalIp = null;
+
+    function openThreatIntelModal(ip, meta = null) {
+        if (!ip) return;
+        const cleanIp = ip.split('/')[0].trim();
+        currentSelectedModalIp = cleanIp;
+
+        const modal = document.getElementById('threatIntelModal');
+        if (!modal) return;
+
+        document.getElementById('intelIpTitle').textContent = cleanIp;
+
+        const country = meta?.country || 'Memuat...';
+        const city = meta?.city ? `${meta.city}, ` : '';
+        const flag = meta?.flag || '🌐';
+        const asn = (meta?.as_number ? `AS${meta.as_number} ` : '') + (meta?.as_name || 'Autonomous System');
+        const scenario = meta?.scenario || 'Aggressive Probe / Rule Violation';
+        const targetHost = meta?.hostname || meta?.target_host || 'UPGRIPNK Core';
+        const badge = meta?.is_active ? '⛔ BANNED' : 'EXPIRED';
+
+        document.getElementById('intelFlagBox').textContent = flag;
+        document.getElementById('intelGeoSubtitle').textContent = `${city}${country}`;
+        document.getElementById('intelAsnText').textContent = asn;
+        document.getElementById('intelTargetHost').textContent = targetHost;
+        document.getElementById('intelScenario').textContent = scenario;
+        document.getElementById('intelBadgeType').textContent = badge;
+
+        // 1-Click External Threat Intelligence Portals
+        document.getElementById('linkCrowdSecCti').href = `https://app.crowdsec.net/cti/${cleanIp}`;
+        document.getElementById('linkShodan').href = `https://www.shodan.io/host/${cleanIp}`;
+        document.getElementById('linkCensys').href = `https://search.censys.io/hosts/${cleanIp}`;
+        document.getElementById('linkRipe').href = `https://stat.ripe.net/app/launchpad/${cleanIp}`;
+        document.getElementById('linkCriminalIp').href = `https://www.criminalip.io/asset/report/${cleanIp}`;
+
+        modal.classList.remove('hidden');
+
+        // Dynamically fetch offline GeoIP / ASN if not populated
+        if (!meta?.as_name || meta.country === 'Unknown') {
+            fetch(`/api/v1/geoip/${encodeURIComponent(cleanIp)}`)
+                .then(r => r.json())
+                .then(data => {
+                    if (data && currentSelectedModalIp === cleanIp) {
+                        const newFlag = data.flag || '🌐';
+                        const newCountry = data.country || 'Unknown';
+                        const newCity = data.city ? `${data.city}, ` : '';
+                        const newAsn = (data.as_number ? `AS${data.as_number} ` : '') + (data.as_name || 'Autonomous System');
+                        document.getElementById('intelFlagBox').textContent = newFlag;
+                        document.getElementById('intelGeoSubtitle').textContent = `${newCity}${newCountry}`;
+                        document.getElementById('intelAsnText').textContent = newAsn;
+                    }
+                })
+                .catch(err => console.error("GeoIP lookup error:", err));
+        }
+    }
+
+    function closeThreatIntelModal() {
+        const modal = document.getElementById('threatIntelModal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    function copyThreatIntelIp() {
+        if (!currentSelectedModalIp) return;
+        navigator.clipboard.writeText(currentSelectedModalIp).then(() => {
+            if (typeof showToast === "function") {
+                showToast(`IP ${currentSelectedModalIp} disalin ke clipboard!`, "info");
+            } else {
+                alert(`IP ${currentSelectedModalIp} disalin ke clipboard!`);
+            }
+        });
+    }
+
+    async function unbanThreatIntelIp() {
+        if (!currentSelectedModalIp) return;
+        if (!confirm(`Batalkan blokir (UNBAN) untuk IP ${currentSelectedModalIp}?`)) return;
+        try {
+            const btn = document.getElementById('btnModalUnban');
+            if (btn) btn.disabled = true;
+            if (typeof showToast === "function") {
+                showToast(`Memproses unban untuk IP ${currentSelectedModalIp}...`, "info");
+            }
+            const res = await fetch('/api/v1/decisions/unban', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ip: currentSelectedModalIp })
+            });
+            const data = await res.json();
+            if (typeof showToast === "function") {
+                showToast(data.message || `IP ${currentSelectedModalIp} berhasil dicabut dari blokir.`, "success");
+            }
+            closeThreatIntelModal();
+            setTimeout(() => loadDecisionsTable(decState.page), 600);
+        } catch (e) {
+            if (typeof showToast === "function") {
+                showToast('Gagal unban IP: ' + e.message, 'error');
+            } else {
+                alert('Gagal unban IP: ' + e.message);
+            }
+        } finally {
+            const btn = document.getElementById('btnModalUnban');
+            if (btn) btn.disabled = false;
+        }
+    }
+</script>
+
+<!-- Threat Intelligence Deep-Dive Modal (SelfThreatMap CTI & Falcon Threat Graph) -->
+<div id="threatIntelModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-all">
+    <div class="relative w-full max-w-lg bg-[#0b1329] border border-cyan-800/80 rounded-2xl p-6 shadow-2xl text-slate-200 font-sans space-y-4">
+        <!-- Close Button -->
+        <button onclick="closeThreatIntelModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <!-- Header -->
+        <div class="flex items-start gap-3.5 pr-8">
+            <div id="intelFlagBox" class="w-12 h-12 rounded-xl bg-slate-900 border border-cyan-700/60 flex items-center justify-center text-2xl shadow-inner">
+                🌐
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h3 id="intelIpTitle" class="text-lg font-bold font-mono text-cyan-400">0.0.0.0</h3>
+                    <span id="intelBadgeType" class="text-[10px] font-mono px-2 py-0.5 rounded font-bold bg-rose-950 text-rose-400 border border-rose-800">
+                        THREAT
+                    </span>
+                </div>
+                <p id="intelGeoSubtitle" class="text-xs text-slate-400 font-mono mt-0.5">Memuat geolokasi & ASN...</p>
+            </div>
+        </div>
+
+        <!-- Telemetry Details Grid -->
+        <div class="grid grid-cols-2 gap-2 text-xs font-mono bg-[#070b14] p-3.5 rounded-xl border border-slate-800/80">
+            <div>
+                <span class="text-slate-500 text-[10px] block">AS NUMBER & NETWORK:</span>
+                <span id="intelAsnText" class="text-slate-300 font-semibold truncate block">-</span>
+            </div>
+            <div>
+                <span class="text-slate-500 text-[10px] block">TARGET SERVER:</span>
+                <span id="intelTargetHost" class="text-cyan-300 font-semibold truncate block">-</span>
+            </div>
+            <div class="col-span-2 pt-1 border-t border-slate-800">
+                <span class="text-slate-500 text-[10px] block">DETECTION SCENARIO / TRIGGER:</span>
+                <span id="intelScenario" class="text-amber-300 font-semibold break-words block">-</span>
+            </div>
+        </div>
+
+        <!-- 1-Click External Threat Intelligence Portals (SelfThreatMap CTI Integration) -->
+        <div>
+            <div class="text-[11px] font-semibold text-slate-400 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-satellite-dish text-cyan-400 text-xs"></i>
+                <span>1-Click External Threat Intelligence:</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono">
+                <a id="linkCrowdSecCti" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-cyan-950/80 border border-slate-700/80 hover:border-cyan-500 text-cyan-300 transition text-[11px]">
+                    <i class="fa-solid fa-shield-halved text-cyan-400"></i>
+                    <span>CrowdSec CTI</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <a id="linkShodan" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-rose-950/80 border border-slate-700/80 hover:border-rose-500 text-rose-300 transition text-[11px]">
+                    <i class="fa-solid fa-magnifying-glass text-rose-400"></i>
+                    <span>Shodan Search</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <a id="linkCensys" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-purple-950/80 border border-slate-700/80 hover:border-purple-500 text-purple-300 transition text-[11px]">
+                    <i class="fa-solid fa-network-wired text-purple-400"></i>
+                    <span>Censys Host</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <a id="linkRipe" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-amber-950/80 border border-slate-700/80 hover:border-amber-500 text-amber-300 transition text-[11px]">
+                    <i class="fa-solid fa-globe text-amber-400"></i>
+                    <span>RIPEstat ASN</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <a id="linkCriminalIp" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-emerald-950/80 border border-slate-700/80 hover:border-emerald-500 text-emerald-300 transition text-[11px]">
+                    <i class="fa-solid fa-skull-crossbones text-emerald-400"></i>
+                    <span>Criminal IP</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <button onclick="copyThreatIntelIp()" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-slate-800 border border-slate-700/80 text-slate-300 transition text-[11px]">
+                    <i class="fa-solid fa-copy text-slate-400"></i>
+                    <span>Salin IP</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+            <button onclick="unbanThreatIntelIp()" id="btnModalUnban" class="px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 border border-rose-700/80 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-unlock"></i>
+                <span>Cabut Blokir (Unban IP)</span>
+            </button>
+            <button onclick="closeThreatIntelModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,458 @@
+{% extends "base.html" %}
+
+{% block title %}UniFi AP & Network Monitor — NOC UPGRIPNK{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <!-- Page Header -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#0b1324] border border-slate-800/80 rounded-2xl p-5 shadow-lg">
+        <div>
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+                    <i class="fa-solid fa-wifi text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-white tracking-tight">UniFi AP & Network Monitoring</h1>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Controller: <span class="text-cyan-400 font-mono">172.1.5.44:8443</span> ·
+                        Site: <span class="text-slate-300 font-mono">default</span> ·
+                        MCP Status: <span id="unifiMcpBadge" class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">CHECKING...</span>
+                    </p>
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center space-x-3">
+            <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer bg-slate-900/80 px-3 py-2 rounded-xl border border-slate-700/60">
+                <input type="checkbox" id="unifiAutoRefresh" checked class="rounded border-slate-600 text-cyan-500 focus:ring-cyan-500 bg-slate-800">
+                <span>Auto-Refresh (30s)</span>
+            </label>
+            <button onclick="loadUniFiData(true)" class="px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold transition flex items-center space-x-2 shadow-lg shadow-cyan-900/30">
+                <i class="fa-solid fa-rotate" id="unifiRefreshIcon"></i>
+                <span>Refresh Live</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-[#0b1324] border border-slate-800/80 rounded-2xl p-4 shadow">
+            <div class="flex items-center justify-between text-xs text-slate-400 font-medium">
+                <span>ACCESS POINTS (UAP)</span>
+                <i class="fa-solid fa-broadcast-tower text-cyan-400"></i>
+            </div>
+            <div class="mt-2 flex items-baseline space-x-2">
+                <span id="kpiOnlineAps" class="text-2xl font-bold text-white font-mono">-</span>
+                <span class="text-xs text-slate-400">/ <span id="kpiTotalAps">-</span> Online</span>
+            </div>
+            <div id="kpiOfflineBadge" class="mt-1 text-[11px] text-emerald-400 font-mono">Memuat data...</div>
+        </div>
+
+        <div class="bg-[#0b1324] border border-slate-800/80 rounded-2xl p-4 shadow">
+            <div class="flex items-center justify-between text-xs text-slate-400 font-medium">
+                <span>UNIFI SWITCHES (USW)</span>
+                <i class="fa-solid fa-network-wired text-teal-400"></i>
+            </div>
+            <div class="mt-2 flex items-baseline space-x-2">
+                <span id="kpiOnlineSwitches" class="text-2xl font-bold text-white font-mono">-</span>
+                <span class="text-xs text-slate-400">/ <span id="kpiTotalSwitches">-</span> Online</span>
+            </div>
+            <div class="mt-1 text-[11px] text-teal-400 font-mono">Total PoE Draw: <span id="kpiPoeWatts">-</span> W</div>
+        </div>
+
+        <div class="bg-[#0b1324] border border-slate-800/80 rounded-2xl p-4 shadow">
+            <div class="flex items-center justify-between text-xs text-slate-400 font-medium">
+                <span>CONNECTED CLIENTS</span>
+                <i class="fa-solid fa-users text-indigo-400"></i>
+            </div>
+            <div class="mt-2 flex items-baseline space-x-2">
+                <span id="kpiTotalClients" class="text-2xl font-bold text-white font-mono">-</span>
+                <span class="text-xs text-slate-400">Active Devices</span>
+            </div>
+            <div class="mt-1 text-[11px] text-indigo-300 font-mono">
+                WiFi: <span id="kpiWifiClients">-</span> · Wired: <span id="kpiWiredClients">-</span>
+            </div>
+        </div>
+
+        <div class="bg-[#0b1324] border border-slate-800/80 rounded-2xl p-4 shadow">
+            <div class="flex items-center justify-between text-xs text-slate-400 font-medium">
+                <span>LAST TELEMETRY SYNC</span>
+                <i class="fa-solid fa-clock text-amber-400"></i>
+            </div>
+            <div class="mt-2 text-lg font-bold text-white font-mono" id="kpiLastSync">-</div>
+            <div class="mt-1 text-[11px] text-slate-400">Via CrowdSec MCP Gateway</div>
+        </div>
+    </div>
+
+    <!-- Tabs & Filters -->
+    <div class="bg-[#0b1324] border border-slate-800/80 rounded-2xl shadow-lg overflow-hidden">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 px-5 py-3.5 border-b border-slate-800/80 bg-[#080f1e]">
+            <div class="flex space-x-2">
+                <button onclick="switchUniFiTab('aps')" id="tabBtnAps" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-cyan-600 text-white transition">
+                    <i class="fa-solid fa-wifi mr-1.5"></i> Access Points (<span id="tabCountAps">0</span>)
+                </button>
+                <button onclick="switchUniFiTab('switches')" id="tabBtnSwitches" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 hover:text-white transition">
+                    <i class="fa-solid fa-server mr-1.5"></i> UniFi Switches (<span id="tabCountSwitches">0</span>)
+                </button>
+                <button onclick="switchUniFiTab('clients')" id="tabBtnClients" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 hover:text-white transition">
+                    <i class="fa-solid fa-laptop mr-1.5"></i> Active Clients (<span id="tabCountClients">0</span>)
+                </button>
+            </div>
+            <div class="flex items-center space-x-2">
+                <select id="unifiSwitchFilter" onchange="renderActiveTab()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                    <option value="all">Semua Switch Uplink</option>
+                </select>
+                <select id="unifiStatusFilter" onchange="renderActiveTab()" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                    <option value="all">Semua Status</option>
+                    <option value="online">Online</option>
+                    <option value="offline">Offline</option>
+                </select>
+                <div class="relative">
+                    <i class="fa-solid fa-search absolute left-3 top-2 text-slate-500 text-xs"></i>
+                    <input type="text" id="unifiSearchInput" oninput="renderActiveTab()" placeholder="Cari nama / IP / MAC..." class="bg-slate-900 border border-slate-700 rounded-xl pl-8 pr-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 w-48">
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 1: Access Points -->
+        <div id="tabPanelAps" class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-slate-800/80 text-[11px] font-mono uppercase text-slate-400 bg-[#091020]">
+                        <th class="py-3 px-4">Nama AP</th>
+                        <th class="py-3 px-4">IP / MAC</th>
+                        <th class="py-3 px-4">Model</th>
+                        <th class="py-3 px-4">Uplink Switch & Port</th>
+                        <th class="py-3 px-4 text-center">Clients</th>
+                        <th class="py-3 px-4 text-center">Load / RAM</th>
+                        <th class="py-3 px-4">Uptime</th>
+                        <th class="py-3 px-4 text-center">Status</th>
+                        {% if not current_user or current_user.role != 'viewer' %}
+                        <th class="py-3 px-4 text-center">Aksi</th>
+                        {% endif %}
+                    </tr>
+                </thead>
+                <tbody id="unifiApsBody" class="divide-y divide-slate-800/50 text-xs text-slate-300">
+                    <tr><td colspan="9" class="py-8 text-center text-slate-500">Memuat data Access Point...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Tab 2: Switches -->
+        <div id="tabPanelSwitches" class="overflow-x-auto hidden">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-slate-800/80 text-[11px] font-mono uppercase text-slate-400 bg-[#091020]">
+                        <th class="py-3 px-4">Nama Switch</th>
+                        <th class="py-3 px-4">IP / MAC</th>
+                        <th class="py-3 px-4">Model & Firmware</th>
+                        <th class="py-3 px-4">Uplink</th>
+                        <th class="py-3 px-4 text-center">Ports Up / PoE</th>
+                        <th class="py-3 px-4 text-center">PoE Draw</th>
+                        <th class="py-3 px-4 text-center">Load / RAM</th>
+                        <th class="py-3 px-4">Uptime</th>
+                        <th class="py-3 px-4 text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="unifiSwitchesBody" class="divide-y divide-slate-800/50 text-xs text-slate-300"></tbody>
+            </table>
+        </div>
+
+        <!-- Tab 3: Clients -->
+        <div id="tabPanelClients" class="overflow-x-auto hidden">
+            <table class="w-full text-left border-collapse">
+                <thead>
+                    <tr class="border-b border-slate-800/80 text-[11px] font-mono uppercase text-slate-400 bg-[#091020]">
+                        <th class="py-3 px-4">Hostname / Device</th>
+                        <th class="py-3 px-4">IP Address</th>
+                        <th class="py-3 px-4">MAC Address</th>
+                        <th class="py-3 px-4">Tipe Koneksi</th>
+                        <th class="py-3 px-4">AP / Switch</th>
+                        <th class="py-3 px-4">SSID / Network</th>
+                        <th class="py-3 px-4 text-center">Status</th>
+                    </tr>
+                </thead>
+                <tbody id="unifiClientsBody" class="divide-y divide-slate-800/50 text-xs text-slate-300">
+                    <tr><td colspan="7" class="py-8 text-center text-slate-500">Klik tab ini untuk memuat client aktif...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+let unifiData = { aps: [], switches: [], clients: [] };
+let activeTab = 'aps';
+let refreshInterval = null;
+const isViewer = {{ 'true' if current_user and current_user.role == 'viewer' else 'false' }};
+
+function switchUniFiTab(tab) {
+    activeTab = tab;
+    ['aps', 'switches', 'clients'].forEach(t => {
+        const panel = document.getElementById('tabPanel' + t.charAt(0).toUpperCase() + t.slice(1));
+        const btn = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
+        if (t === tab) {
+            panel.classList.remove('hidden');
+            btn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-cyan-600 text-white transition';
+        } else {
+            panel.classList.add('hidden');
+            btn.className = 'px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-800/80 text-slate-300 hover:text-white transition';
+        }
+    });
+    if (tab === 'clients' && unifiData.clients.length === 0) {
+        loadUniFiClients();
+    } else {
+        renderActiveTab();
+    }
+}
+
+async function loadUniFiData(force = false) {
+    const icon = document.getElementById('unifiRefreshIcon');
+    if (icon) icon.classList.add('fa-spin');
+    try {
+        const resp = await fetch(`/api/v1/unifi/overview?force=${force ? 'true' : 'false'}`);
+        const data = await resp.json();
+
+        const badge = document.getElementById('unifiMcpBadge');
+        if (data.mcp_online) {
+            badge.textContent = 'ONLINE';
+            badge.className = 'px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 border border-emerald-500/30 font-mono text-[10px]';
+        } else {
+            badge.textContent = 'OFFLINE';
+            badge.className = 'px-1.5 py-0.5 rounded bg-rose-950/80 text-rose-400 border border-rose-500/30 font-mono text-[10px]';
+        }
+
+        const s = data.summary || {};
+        document.getElementById('kpiOnlineAps').textContent = s.online_aps ?? 0;
+        document.getElementById('kpiTotalAps').textContent = s.total_aps ?? 0;
+        document.getElementById('kpiOnlineSwitches').textContent = s.online_switches ?? 0;
+        document.getElementById('kpiTotalSwitches').textContent = s.total_switches ?? 0;
+        document.getElementById('kpiPoeWatts').textContent = s.total_poe_watts ?? 0;
+        document.getElementById('kpiTotalClients').textContent = s.total_clients ?? 0;
+        document.getElementById('kpiWifiClients').textContent = s.wireless_clients ?? 0;
+        document.getElementById('kpiWiredClients').textContent = s.wired_clients ?? 0;
+        document.getElementById('kpiLastSync').textContent = new Date().toLocaleTimeString('id-ID');
+
+        const offBadge = document.getElementById('kpiOfflineBadge');
+        if ((s.offline_aps || 0) > 0) {
+            offBadge.textContent = `${s.offline_aps} AP Offline / Perlu Pengecekan`;
+            offBadge.className = 'mt-1 text-[11px] text-rose-400 font-mono';
+        } else {
+            offBadge.textContent = 'Semua AP dalam kondisi sehat';
+            offBadge.className = 'mt-1 text-[11px] text-emerald-400 font-mono';
+        }
+
+        unifiData.aps = (data.aps || []).sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+        unifiData.switches = data.switches || [];
+
+        document.getElementById('tabCountAps').textContent = unifiData.aps.length;
+        document.getElementById('tabCountSwitches').textContent = unifiData.switches.length;
+        document.getElementById('tabCountClients').textContent = s.total_clients ?? 0;
+
+        populateSwitchFilter();
+        renderActiveTab();
+    } catch (e) {
+        console.error('Failed loading UniFi overview:', e);
+    } finally {
+        if (icon) icon.classList.remove('fa-spin');
+    }
+}
+
+async function loadUniFiClients() {
+    const tbody = document.getElementById('unifiClientsBody');
+    tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Memuat daftar client aktif...</td></tr>';
+    try {
+        const resp = await fetch('/api/v1/unifi/clients?limit=300');
+        const data = await resp.json();
+        unifiData.clients = data.clients || [];
+        document.getElementById('tabCountClients').textContent = data.total_count || unifiData.clients.length;
+        renderClients();
+    } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-rose-400">Gagal memuat data client.</td></tr>';
+    }
+}
+
+function populateSwitchFilter() {
+    const sel = document.getElementById('unifiSwitchFilter');
+    const prev = sel.value;
+    const uplinks = new Set();
+    unifiData.aps.forEach(ap => {
+        const u = (ap.uplink && ap.uplink.uplink_device) ? ap.uplink.uplink_device : 'Unknown';
+        uplinks.add(u);
+    });
+    sel.innerHTML = '<option value="all">Semua Switch Uplink</option>';
+    Array.from(uplinks).sort().forEach(u => {
+        const opt = document.createElement('option');
+        opt.value = u;
+        opt.textContent = u;
+        sel.appendChild(opt);
+    });
+    if (Array.from(uplinks).includes(prev)) sel.value = prev;
+}
+
+function renderActiveTab() {
+    if (activeTab === 'aps') renderAps();
+    else if (activeTab === 'switches') renderSwitches();
+    else if (activeTab === 'clients') renderClients();
+}
+
+function renderAps() {
+    const q = (document.getElementById('unifiSearchInput').value || '').toLowerCase().trim();
+    const swFilter = document.getElementById('unifiSwitchFilter').value;
+    const stFilter = document.getElementById('unifiStatusFilter').value;
+    const tbody = document.getElementById('unifiApsBody');
+
+    const filtered = unifiData.aps.filter(ap => {
+        const name = (ap.name || '').toLowerCase();
+        const ip = (ap.ip || '').toLowerCase();
+        const mac = (ap.mac || '').toLowerCase();
+        const upDev = (ap.uplink && ap.uplink.uplink_device) ? ap.uplink.uplink_device : 'Unknown';
+        const status = ap.status || 'offline';
+        if (q && !name.includes(q) && !ip.includes(q) && !mac.includes(q)) return false;
+        if (swFilter !== 'all' && upDev !== swFilter) return false;
+        if (stFilter !== 'all' && status !== stFilter) return false;
+        return true;
+    });
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-slate-500">Tidak ada Access Point yang cocok dengan filter.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = filtered.map(ap => {
+        const up = ap.uplink || {};
+        const upDev = up.uplink_device || '-';
+        const upPort = up.uplink_port ? `Port ${up.uplink_port}` : '-';
+        const clients = ap.clients ?? ap.num_clients ?? 0;
+        const isOnline = ap.status === 'online';
+        const statusBadge = isOnline
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-950/80 text-emerald-400 border border-emerald-500/30">ONLINE</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-rose-950/80 text-rose-400 border border-rose-500/30">OFFLINE</span>';
+
+        const actionTd = !isViewer ? `
+            <td class="py-3 px-4 text-center">
+                <button onclick="restartDevice('${ap.mac}', '${(ap.name || '').replace(/'/g, '')}')" class="px-2.5 py-1 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-medium transition" title="Restart AP">
+                    <i class="fa-solid fa-power-off mr-1"></i>Restart
+                </button>
+            </td>` : '';
+
+        return `
+        <tr class="hover:bg-slate-800/30 transition">
+            <td class="py-3 px-4">
+                <div class="font-semibold text-white">${ap.name || 'Unnamed AP'}</div>
+                <div class="text-[10px] text-slate-500 font-mono">FW: ${ap.firmware || '-'}</div>
+            </td>
+            <td class="py-3 px-4 font-mono">
+                <div class="text-cyan-300">${ap.ip || '-'}</div>
+                <div class="text-[10px] text-slate-500">${ap.mac || '-'}</div>
+            </td>
+            <td class="py-3 px-4 text-slate-300 font-mono">${ap.model || '-'}</td>
+            <td class="py-3 px-4">
+                <div class="text-slate-200">${upDev}</div>
+                <div class="text-[10px] text-teal-400 font-mono">${upPort} (${up.speed || 1000} Mbps)</div>
+            </td>
+            <td class="py-3 px-4 text-center font-mono">
+                <span class="px-2 py-0.5 rounded bg-indigo-950/70 text-indigo-300 border border-indigo-500/30">${clients}</span>
+            </td>
+            <td class="py-3 px-4 text-center font-mono text-[11px]">
+                Load: ${ap.load_avg_1 || '-'} · RAM: ${ap.mem_pct ?? '-'}%
+            </td>
+            <td class="py-3 px-4 font-mono text-[11px] text-slate-400">${ap.uptime || '-'}</td>
+            <td class="py-3 px-4 text-center">${statusBadge}</td>
+            ${actionTd}
+        </tr>`;
+    }).join('');
+}
+
+function renderSwitches() {
+    const tbody = document.getElementById('unifiSwitchesBody');
+    if (unifiData.switches.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-slate-500">Tidak ada UniFi Switch ditemukan.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = unifiData.switches.map(sw => {
+        const up = sw.uplink || {};
+        const upStr = up.uplink_device ? `${up.uplink_device} (Port ${up.uplink_port || '-'})` : 'Core Uplink';
+        const isOnline = sw.status === 'online';
+        const statusBadge = isOnline
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-950/80 text-emerald-400 border border-emerald-500/30">ONLINE</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-rose-950/80 text-rose-400 border border-rose-500/30">OFFLINE</span>';
+        return `
+        <tr class="hover:bg-slate-800/30 transition">
+            <td class="py-3 px-4 font-semibold text-white">${sw.name || 'UniFi Switch'}</td>
+            <td class="py-3 px-4 font-mono">
+                <div class="text-cyan-300">${sw.ip || '-'}</div>
+                <div class="text-[10px] text-slate-500">${sw.mac || '-'}</div>
+            </td>
+            <td class="py-3 px-4 font-mono">
+                <div>${sw.model_display || sw.model || '-'}</div>
+                <div class="text-[10px] text-slate-500">FW: ${sw.firmware || '-'}</div>
+            </td>
+            <td class="py-3 px-4 text-slate-300">${upStr}</td>
+            <td class="py-3 px-4 text-center font-mono">${sw.ports_up ?? '-'} / ${sw.total_ports ?? '-'} Up (${sw.ports_poe_enabled ?? 0} PoE)</td>
+            <td class="py-3 px-4 text-center font-mono text-amber-300">${sw.poe_power ?? '-'} W</td>
+            <td class="py-3 px-4 text-center font-mono text-[11px]">Load: ${sw.load_avg_1 || '-'} · RAM: ${sw.mem_pct ?? '-'}%</td>
+            <td class="py-3 px-4 font-mono text-[11px] text-slate-400">${sw.uptime || '-'}</td>
+            <td class="py-3 px-4 text-center">${statusBadge}</td>
+        </tr>`;
+    }).join('');
+}
+
+function renderClients() {
+    const q = (document.getElementById('unifiSearchInput').value || '').toLowerCase().trim();
+    const tbody = document.getElementById('unifiClientsBody');
+    const filtered = unifiData.clients.filter(c => {
+        const hn = (c.hostname || c.name || '').toLowerCase();
+        const ip = (c.ip || '').toLowerCase();
+        const mac = (c.mac || '').toLowerCase();
+        return !q || hn.includes(q) || ip.includes(q) || mac.includes(q);
+    });
+    if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-500">Tidak ada client aktif ditemukan.</td></tr>';
+        return;
+    }
+    tbody.innerHTML = filtered.slice(0, 150).map(c => {
+        const connBadge = c.is_wired
+            ? '<span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[10px]">WIRED</span>'
+            : '<span class="px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 font-mono text-[10px]">WIRELESS</span>';
+        return `
+        <tr class="hover:bg-slate-800/30 transition">
+            <td class="py-2.5 px-4 font-medium text-white">${c.hostname || c.name || 'Unknown Device'}</td>
+            <td class="py-2.5 px-4 font-mono text-cyan-300">${c.ip || '-'}</td>
+            <td class="py-2.5 px-4 font-mono text-slate-400">${c.mac || '-'}</td>
+            <td class="py-2.5 px-4">${connBadge}</td>
+            <td class="py-2.5 px-4 text-slate-300">${c.ap_name || c.last_uplink_name || c.sw_port || '-'}</td>
+            <td class="py-2.5 px-4 text-slate-300">${c.essid || c.network || '-'}</td>
+            <td class="py-2.5 px-4 text-center"><span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-950/80 text-emerald-400">ONLINE</span></td>
+        </tr>`;
+    }).join('');
+}
+
+async function restartDevice(mac, name) {
+    if (!confirm(`Yakin ingin me-restart perangkat ${name || mac} (${mac})?`)) return;
+    try {
+        const resp = await fetch('/api/v1/unifi/device/restart', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ mac, name })
+        });
+        const data = await resp.json();
+        if (resp.ok) {
+            alert(data.message || 'Perintah restart berhasil dikirim.');
+            loadUniFiData(true);
+        } else {
+            alert('Gagal: ' + (data.detail || 'Error tidak diketahui'));
+        }
+    } catch (e) {
+        alert('Error menghubungi server: ' + e);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadUniFiData(false);
+    const autoCheck = document.getElementById('unifiAutoRefresh');
+    refreshInterval = setInterval(() => {
+        if (autoCheck && autoCheck.checked) loadUniFiData(false);
+    }, 30000);
+});
+</script>
+{% endblock %}

@@ -1,0 +1,6 @@
+{
+  "server_url": "http://127.0.0.1:8888",
+  "agent_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJzcnYtb2pzLTAxIiwiaXAiOiIxNzIuMS41LjI1MyIsImNyZWF0ZWRfYXQiOiIyMDI2LTEwLTEzVDA2OjI0OjQzLjUxNDU1NyJ9.XZuEKlysJT2F39WIHsbDuy41MPT5RXDf00JNyZ2jpYs",
+  "hostname": "srv-ojs-01",
+  "mock": true
+}

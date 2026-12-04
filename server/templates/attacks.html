@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <h1 class="text-2xl font-bold text-white tracking-tight">Katalog & Klasifikasi Jenis Serangan</h1>
+            <p class="text-sm text-slate-400">Taksonomi ancaman keamanan siber yang dipantau dan diblokir oleh CrowdSec & ModSecurity di server Anda.</p>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button onclick="loadAttackTypes()" class="flex items-center space-x-1.5 px-3 py-1.5 bg-cardbg hover:bg-slate-800 border border-borderbg rounded-lg text-xs text-slate-300 transition">
+                <i class="fa-solid fa-arrows-rotate text-cyan-400"></i>
+                <span>Refresh</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Quick Stats Banner -->
+    <div class="bg-gradient-to-r from-slate-900 via-cardbg to-slate-900 border border-borderbg rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        <div class="flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-cyan-950 text-cyan-400 border border-cyan-800 flex items-center justify-center flex-shrink-0">
+                <i class="fa-solid fa-shield-virus text-2xl"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-white">Proteksi Berlapis Otomatis</h3>
+                <p class="text-xs text-slate-400">Setiap serangan yang terdeteksi di salah satu host (misal Apache ModSecurity di OJS) dapat secara otomatis diblokir di tingkat firewall atau dibagikan ke server lain.</p>
+            </div>
+        </div>
+        <div class="flex items-center space-x-3 text-xs">
+            <div class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-center">
+                <span class="block text-slate-500 font-medium">Tingkat Ancaman</span>
+                <span class="text-rose-400 font-bold">Critical & High</span>
+            </div>
+            <div class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-center">
+                <span class="block text-slate-500 font-medium">Bouncer Aktif</span>
+                <span class="text-emerald-400 font-bold">WAF & Firewall</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Attack Types Grid -->
+    <div id="attackTypesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <p class="text-xs text-slate-500 py-8 text-center col-span-3">Memuat katalog jenis serangan...</p>
+    </div>
+
+</div>
+
+<script>
+    document.addEventListener("DOMContentLoaded", () => {
+        loadAttackTypes();
+    });
+
+    async function loadAttackTypes() {
+        try {
+            const res = await fetch("/api/v1/attack-types");
+            const items = await res.json();
+            const grid = document.getElementById("attackTypesGrid");
+
+            if (!items || items.length === 0) {
+                grid.innerHTML = `<p class="text-xs text-slate-500 py-8 text-center col-span-3">Tidak ada data jenis serangan.</p>`;
+                return;
+            }
+
+            grid.innerHTML = items.map(atk => {
+                let badgeClass = "bg-rose-950/80 text-rose-400 border-rose-800";
+                if (atk.severity === "HIGH") badgeClass = "bg-amber-950/80 text-amber-400 border-amber-800";
+                if (atk.severity === "MEDIUM") badgeClass = "bg-cyan-950/80 text-cyan-400 border-cyan-800";
+                if (atk.severity === "LOW") badgeClass = "bg-blue-950/80 text-blue-400 border-blue-800";
+
+                return `
+                    <div class="bg-cardbg border border-borderbg hover:border-slate-700 rounded-2xl p-5 shadow-sm space-y-4 transition flex flex-col justify-between">
+                        <div class="space-y-3">
+                            <!-- Top Header -->
+                            <div class="flex items-start justify-between">
+                                <div class="flex items-center space-x-3">
+                                    <div class="w-10 h-10 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-cyan-400">
+                                        <i class="fa-solid ${atk.icon} text-lg"></i>
+                                    </div>
+                                    <div>
+                                        <h3 class="font-bold text-white text-base">${atk.name}</h3>
+                                        <p class="text-xs text-slate-400">${atk.label}</p>
+                                    </div>
+                                </div>
+                                <span class="px-2.5 py-0.5 rounded-full text-[10px] uppercase font-bold border ${badgeClass}">
+                                    ${atk.severity}
+                                </span>
+                            </div>
+
+                            <!-- Description -->
+                            <p class="text-xs text-slate-300 leading-relaxed bg-slate-900/40 p-3 rounded-xl border border-slate-800/80">
+                                ${atk.description}
+                            </p>
+
+                            <!-- Remediation -->
+                            <div class="text-xs space-y-1">
+                                <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider flex items-center space-x-1">
+                                    <i class="fa-solid fa-wrench text-cyan-400 text-[10px]"></i>
+                                    <span>Rekomendasi Mitigasi:</span>
+                                </span>
+                                <p class="text-slate-400 text-[11px] leading-normal pl-3 border-l-2 border-cyan-500/40">
+                                    ${atk.remediation}
+                                </p>
+                            </div>
+                        </div>
+
+                        <!-- Footer Info & Action -->
+                        <div class="pt-3 border-t border-slate-800 flex items-center justify-between">
+                            <span class="text-xs font-semibold ${atk.active_bans_count > 0 ? 'text-rose-400 font-mono' : 'text-slate-500'}">
+                                ${atk.active_bans_count > 0 ? `🚨 ${atk.active_bans_count} IP Ter-Ban` : `0 Ban Aktif`}
+                            </span>
+                            <a href="/decisions" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium border border-slate-700 transition flex items-center space-x-1">
+                                <span>Lihat Keputusan</span>
+                                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                            </a>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        } catch (e) {
+            console.error("Error loading attack types:", e);
+        }
+    }
+</script>
+{% endblock %}

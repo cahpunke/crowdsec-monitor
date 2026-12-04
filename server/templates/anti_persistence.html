@@ -1,0 +1,485 @@
+{% extends "base.html" %}
+
+{% block title %}Anti-Persistence Sentinel & System Integrity - CrowdSec Central NOC{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header & Action Bar -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-cardbg via-cardbg to-amber-950/40 border border-borderbg p-6 rounded-2xl shadow-xl">
+        <div>
+            <div class="flex items-center space-x-3 mb-1">
+                <div class="w-10 h-10 rounded-xl bg-amber-950 text-amber-400 border border-amber-800 flex items-center justify-center shadow-lg shadow-amber-900/30">
+                    <i class="fa-solid fa-broom text-lg"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-white tracking-tight">Anti-Persistence Sentinel & System Integrity</h1>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-900/40 text-amber-300 border border-amber-700/60 font-mono">AUTOMATED E-RADICATION</span>
+            </div>
+            <p class="text-sm text-slate-400">
+                Pusat pengawasan dan pembasmian persistensi malware: backdoor <code>.bashrc</code> & <code>.profile</code>, cron jobs siluman, systemd services liar, pembajakan perintah Linux, dan pemblokiran C2 IP/domain dinamis di seluruh host kampus.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-3">
+            <!-- Scan All Button -->
+            <button onclick="triggerScanAll()" id="btnScanAll" class="flex items-center space-x-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg shadow-cyan-900/30 transition active:scale-95">
+                <i class="fa-solid fa-radar text-xs" id="iconScanAll"></i>
+                <span>Audit Seluruh Server</span>
+            </button>
+
+            <!-- Remediate All Button -->
+            <button onclick="triggerRemediateAll()" id="btnRemediateAll" class="flex items-center space-x-2 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg shadow-rose-900/30 transition active:scale-95">
+                <i class="fa-solid fa-wand-magic-sparkles text-xs" id="iconRemediateAll"></i>
+                <span>Basmi Semua Persistensi</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Management Card: Manual Suspected C2 Threat Indicators -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl relative overflow-hidden">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-borderbg">
+            <div>
+                <h3 class="text-base font-bold text-white flex items-center space-x-2">
+                    <i class="fa-solid fa-crosshairs text-rose-400"></i>
+                    <span>Daftar Indikator C2 Dicurigai (IP & Domain Watchlist)</span>
+                </h3>
+                <p class="text-xs text-slate-400 mt-1">
+                    Setiap IP atau Domain yang didaftarkan di sini akan <strong>otomatis diburu di seluruh server</strong>, dimatikan proses soketnya, dibersihkan dari dotfiles, dan diblokir melalui firewall IPTables & sinkhole DNS.
+                </p>
+            </div>
+
+            <!-- Form Tambah Indikator Manual -->
+            <form id="formAddIndicator" onsubmit="handleAddIndicator(event)" class="flex flex-wrap items-center gap-2">
+                <select id="indicatorType" class="bg-slate-900 border border-borderbg text-xs text-white rounded-xl px-3 py-2 focus:outline-none focus:border-cyan-500 transition">
+                    <option value="ip">Alamat IP C2</option>
+                    <option value="domain">Domain C2</option>
+                </select>
+                <input type="text" id="indicatorValue" required placeholder="Contoh: 199.192.21.217 atau c2.domain.com" class="bg-slate-900 border border-borderbg text-xs text-white rounded-xl px-3.5 py-2 w-64 focus:outline-none focus:border-cyan-500 transition font-mono">
+                <button type="submit" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold px-4 py-2 rounded-xl transition flex items-center space-x-1.5 shadow-md shadow-rose-900/30">
+                    <i class="fa-solid fa-plus text-[10px]"></i>
+                    <span>Tambah Indikator</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Badges of Active Indicators -->
+        <div class="mt-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div class="space-y-2">
+                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider font-mono">IP C2 Dicurigai Aktif:</div>
+                <div id="c2IpsContainer" class="flex flex-wrap gap-2">
+                    <span class="text-xs text-slate-500 font-sans">Memuat IP C2...</span>
+                </div>
+            </div>
+
+            <div class="space-y-2">
+                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider font-mono">Domain C2 Dicurigai Aktif:</div>
+                <div id="c2DomainsContainer" class="flex flex-wrap gap-2">
+                    <span class="text-xs text-slate-500 font-sans">Memuat Domain C2...</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 4 Key Telemetry Metrics Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Card 1: Total Hosts -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-lg relative overflow-hidden">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Server Monitored</p>
+                    <h3 class="text-3xl font-extrabold text-white mt-2" id="metricTotal">--</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-slate-800/80 border border-slate-700/80 flex items-center justify-center text-slate-300">
+                    <i class="fa-solid fa-server text-lg"></i>
+                </div>
+            </div>
+            <p class="text-xs text-slate-400 mt-3 flex items-center space-x-1.5">
+                <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                <span>Terdaftar di CrowdSec DB</span>
+            </p>
+        </div>
+
+        <!-- Card 2: 100% Clean -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-lg relative overflow-hidden">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Server 100% Bersih</p>
+                    <h3 class="text-3xl font-extrabold text-emerald-400 mt-2" id="metricClean">--</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-emerald-950/60 border border-emerald-800/60 flex items-center justify-center text-emerald-400">
+                    <i class="fa-solid fa-shield-check text-lg"></i>
+                </div>
+            </div>
+            <p class="text-xs text-emerald-400 mt-3 flex items-center space-x-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                <span>Bebas dari segala persistensi</span>
+            </p>
+        </div>
+
+        <!-- Card 3: Infected / At Risk -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-lg relative overflow-hidden">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Server Terinfeksi / Bahaya</p>
+                    <h3 class="text-3xl font-extrabold text-rose-400 mt-2" id="metricInfected">--</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-rose-950/60 border border-rose-800/60 flex items-center justify-center text-rose-400">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                </div>
+            </div>
+            <p class="text-xs text-rose-400 mt-3 flex items-center space-x-1.5">
+                <span class="w-2 h-2 rounded-full bg-rose-400"></span>
+                <span>Perlu tindakan perbaikan segera</span>
+            </p>
+        </div>
+
+        <!-- Card 4: Protection Status -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-lg relative overflow-hidden">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Engine Sentinel</p>
+                    <h3 class="text-xl font-bold text-cyan-400 mt-2">ACTIVE GUARD</h3>
+                </div>
+                <div class="w-12 h-12 rounded-xl bg-cyan-950/60 border border-cyan-800/60 flex items-center justify-center text-cyan-400">
+                    <i class="fa-solid fa-bolt-lightning text-lg"></i>
+                </div>
+            </div>
+            <p class="text-xs text-slate-400 mt-3 flex items-center space-x-1.5">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span>Auto Sinkhole & IPTables Drop</span>
+            </p>
+        </div>
+    </div>
+
+    <!-- Live Hosts Status Table -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl shadow-xl overflow-hidden">
+        <div class="p-5 border-b border-borderbg flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+                <h2 class="text-lg font-bold text-white flex items-center space-x-2">
+                    <i class="fa-solid fa-list-check text-cyan-400"></i>
+                    <span>Status Integritas Seluruh Host</span>
+                </h2>
+                <p class="text-xs text-slate-400 mt-0.5">Pemantauan baris dotfiles, crontab, systemd unit, dan biner yang dibajak.</p>
+            </div>
+            <div class="flex items-center space-x-2">
+                <input type="text" id="hostFilterInput" onkeyup="filterHostTable()" placeholder="Cari hostname atau IP..." class="bg-slate-900 border border-borderbg rounded-xl text-xs text-white px-3.5 py-2 w-56 focus:outline-none focus:border-cyan-500 transition">
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-slate-900/60 text-slate-400 uppercase text-[10px] tracking-wider font-semibold border-b border-borderbg">
+                    <tr>
+                        <th class="py-3 px-4">Hostname & IP</th>
+                        <th class="py-3 px-4">Dotfiles (.bashrc/.profile)</th>
+                        <th class="py-3 px-4">Cron Jobs</th>
+                        <th class="py-3 px-4">Systemd & Processes</th>
+                        <th class="py-3 px-4 text-center">Status Integritas</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="hostTableBody" class="divide-y divide-slate-800/50 font-mono">
+                    <tr>
+                        <td colspan="6" class="text-center py-10 text-slate-500">
+                            <i class="fa-solid fa-circle-notch fa-spin text-cyan-400 text-lg mb-2"></i>
+                            <p class="font-sans text-xs">Sedang memuat data integritas host...</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Modal Log / Hasil Eksekusi -->
+<div id="resultModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl w-full max-w-2xl shadow-2xl overflow-hidden flex flex-col max-h-[85vh]">
+        <div class="p-5 border-b border-borderbg flex items-center justify-between">
+            <h3 class="text-base font-bold text-white flex items-center space-x-2" id="modalTitle">
+                <i class="fa-solid fa-terminal text-cyan-400"></i>
+                <span>Log Eksekusi Sentinel</span>
+            </h3>
+            <button onclick="closeResultModal()" class="text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+        <div class="p-5 overflow-y-auto font-mono text-xs text-slate-300 space-y-2 bg-slate-950/80" id="modalContent">
+            <!-- Dynamic Content -->
+        </div>
+        <div class="p-4 border-t border-borderbg flex justify-end">
+            <button onclick="closeResultModal()" class="bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+let hostsData = [];
+let threatIndicators = { c2_ips: [], c2_domains: [] };
+
+async function loadSentinelStatus() {
+    try {
+        const res = await fetch("/api/v1/anti-persistence/status");
+        const data = await res.json();
+        if (data.status === "success") {
+            hostsData = data.hosts;
+            threatIndicators = data.indicators || { c2_ips: [], c2_domains: [] };
+            
+            document.getElementById("metricTotal").innerText = data.summary.total;
+            document.getElementById("metricClean").innerText = data.summary.clean;
+            document.getElementById("metricInfected").innerText = data.summary.infected;
+            
+            renderIndicators();
+            renderHostTable(hostsData);
+        }
+    } catch (e) {
+        console.error("Gagal memuat status:", e);
+        document.getElementById("hostTableBody").innerHTML = `
+            <tr>
+                <td colspan="6" class="text-center py-8 text-rose-400 font-sans">
+                    <i class="fa-solid fa-triangle-exclamation text-lg mb-1"></i>
+                    <p>Gagal memuat status integritas server: ${e.message}</p>
+                </td>
+            </tr>
+        `;
+    }
+}
+
+function renderIndicators() {
+    const ipsBox = document.getElementById("c2IpsContainer");
+    const domsBox = document.getElementById("c2DomainsContainer");
+
+    if (threatIndicators.c2_ips.length === 0) {
+        ipsBox.innerHTML = `<span class="text-xs text-slate-500 font-sans">Tidak ada IP terdaftar</span>`;
+    } else {
+        ipsBox.innerHTML = threatIndicators.c2_ips.map(ip => `
+            <span class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-rose-950/70 border border-rose-800/80 text-rose-300 font-mono text-[11px]">
+                <span>${ip}</span>
+                <button onclick="deleteIndicator('ip', '${ip}')" class="text-rose-400 hover:text-white ml-1" title="Hapus IP">
+                    <i class="fa-solid fa-xmark text-[10px]"></i>
+                </button>
+            </span>
+        `).join("");
+    }
+
+    if (threatIndicators.c2_domains.length === 0) {
+        domsBox.innerHTML = `<span class="text-xs text-slate-500 font-sans">Tidak ada domain terdaftar</span>`;
+    } else {
+        domsBox.innerHTML = threatIndicators.c2_domains.map(dom => `
+            <span class="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-amber-950/70 border border-amber-800/80 text-amber-300 font-mono text-[11px]">
+                <span>${dom}</span>
+                <button onclick="deleteIndicator('domain', '${dom}')" class="text-amber-400 hover:text-white ml-1" title="Hapus Domain">
+                    <i class="fa-solid fa-xmark text-[10px]"></i>
+                </button>
+            </span>
+        `).join("");
+    }
+}
+
+async function handleAddIndicator(e) {
+    e.preventDefault();
+    const type = document.getElementById("indicatorType").value;
+    const value = document.getElementById("indicatorValue").value.trim();
+    if (!value) return;
+
+    try {
+        const res = await fetch("/api/v1/anti-persistence/indicators", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ type: type, value: value })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            document.getElementById("indicatorValue").value = "";
+            threatIndicators = data.indicators;
+            renderIndicators();
+            showModal("Indikator Berhasil Ditambahkan", `<p class='text-emerald-400 font-bold'>${data.message}</p><p class='text-slate-400 mt-2 text-xs'>Indikator ini sekarang otomatis menjadi target blokir dan eliminasi pada seluruh server.</p>`);
+        } else {
+            alert(data.detail || "Gagal menambahkan indikator.");
+        }
+    } catch (err) {
+        alert("Gagal koneksi: " + err.message);
+    }
+}
+
+async function deleteIndicator(type, value) {
+    if (!confirm(`Hapus ${type.toUpperCase()} '${value}' dari daftar indikator C2?`)) return;
+
+    try {
+        const res = await fetch("/api/v1/anti-persistence/indicators", {
+            method: "DELETE",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ type: type, value: value })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            threatIndicators = data.indicators;
+            renderIndicators();
+        } else {
+            alert(data.detail || "Gagal menghapus indikator.");
+        }
+    } catch (err) {
+        alert("Gagal koneksi: " + err.message);
+    }
+}
+
+function renderHostTable(list) {
+    const tbody = document.getElementById("hostTableBody");
+    if (!list || list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-8 text-slate-500 font-sans">Tidak ada data host.</td></tr>`;
+        return;
+    }
+
+    let html = "";
+    list.forEach(h => {
+        const isClean = h.status === "CLEAN";
+        const badgeClass = isClean ? "bg-emerald-950/80 text-emerald-400 border border-emerald-700/80" : "bg-rose-950/80 text-rose-400 border border-rose-700/80 animate-pulse";
+        const badgeText = isClean ? "100% CLEAN" : "INFECTED";
+
+        const dotDetails = h.details?.dotfiles ? `<span class="text-rose-400">${h.details.dotfiles.length} Terinjeksi</span>` : `<span class="text-emerald-400"><i class="fa-solid fa-check text-[10px]"></i> Bersih</span>`;
+        const cronDetails = h.details?.crontab ? `<span class="text-rose-400">${h.details.crontab.length} Siluman</span>` : `<span class="text-emerald-400"><i class="fa-solid fa-check text-[10px]"></i> Bersih</span>`;
+        const svcDetails = (h.details?.services || h.details?.c2_sockets || h.details?.files) ? `<span class="text-rose-400 font-bold">Mencurigakan</span>` : `<span class="text-emerald-400"><i class="fa-solid fa-check text-[10px]"></i> Aman</span>`;
+
+        html += `
+            <tr class="hover:bg-slate-800/40 transition">
+                <td class="py-3 px-4 font-sans">
+                    <div class="font-bold text-white text-xs">${h.hostname}</div>
+                    <div class="text-[11px] text-slate-400 font-mono">${h.ip}</div>
+                </td>
+                <td class="py-3 px-4">${dotDetails}</td>
+                <td class="py-3 px-4">${cronDetails}</td>
+                <td class="py-3 px-4">${svcDetails}</td>
+                <td class="py-3 px-4 text-center">
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold tracking-wider ${badgeClass}">
+                        ${badgeText}
+                    </span>
+                </td>
+                <td class="py-3 px-4 text-right">
+                    <div class="flex items-center justify-end space-x-1.5">
+                        <button onclick="remediateSingle('${h.ip}')" class="px-2.5 py-1 rounded-lg bg-amber-950/60 hover:bg-amber-900/80 text-amber-300 border border-amber-800/60 text-[11px] font-sans font-medium transition" title="Basmi persistensi host ini">
+                            <i class="fa-solid fa-wand-magic-sparkles text-[10px] mr-1"></i> Basmi
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    });
+    tbody.innerHTML = html;
+}
+
+function filterHostTable() {
+    const q = document.getElementById("hostFilterInput").value.toLowerCase();
+    const filtered = hostsData.filter(h => h.hostname.toLowerCase().includes(q) || h.ip.includes(q));
+    renderHostTable(filtered);
+}
+
+async function triggerScanAll() {
+    const btn = document.getElementById("btnScanAll");
+    const icon = document.getElementById("iconScanAll");
+    icon.className = "fa-solid fa-circle-notch fa-spin text-xs";
+    btn.disabled = true;
+
+    try {
+        await loadSentinelStatus();
+        showModal("Hasil Audit Persistensi Server", "<p class='text-emerald-400'>✓ Audit seluruh server berhasil diperbarui secara real-time.</p>");
+    } catch (e) {
+        showModal("Kesalahan Audit", `<p class='text-rose-400'>Gagal menjalankan audit: ${e.message}</p>`);
+    } finally {
+        icon.className = "fa-solid fa-radar text-xs";
+        btn.disabled = false;
+    }
+}
+
+async function triggerRemediateAll() {
+    if (!confirm("Apakah Anda yakin ingin membasmi seluruh persistensi malware di seluruh server secara otomatis?")) {
+        return;
+    }
+
+    const btn = document.getElementById("btnRemediateAll");
+    const icon = document.getElementById("iconRemediateAll");
+    icon.className = "fa-solid fa-circle-notch fa-spin text-xs";
+    btn.disabled = true;
+
+    showModal("Eksekusi Pembasmian Persistensi", "<p class='text-cyan-400'>Sedang mengeksekusi script eliminasi malware pada seluruh server...</p>");
+
+    try {
+        const res = await fetch("/api/v1/anti-persistence/remediate", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({remediate_all: true})
+        });
+        const data = await res.json();
+        
+        let logHtml = `<div class='space-y-1.5'><p class='text-emerald-400 font-bold'>${data.message}</p><hr class='border-slate-800 my-2'>`;
+        data.results.forEach(r => {
+            const color = r.status.includes("CLEAN") ? "text-emerald-400" : "text-amber-400";
+            logHtml += `<div><span class='${color} font-bold'>[${r.status}]</span> ${r.hostname} (${r.ip})`;
+            if (r.actions && r.actions.length > 0) {
+                logHtml += `<ul class='pl-4 text-[11px] text-slate-400'>`;
+                r.actions.forEach(a => logHtml += `<li>✓ ${a}</li>`);
+                logHtml += `</ul>`;
+            }
+            logHtml += `</div>`;
+        });
+        logHtml += `</div>`;
+
+        showModal("Laporan Pembasmian Selesai", logHtml);
+        await loadSentinelStatus();
+    } catch (e) {
+        showModal("Kesalahan Eksekusi", `<p class='text-rose-400'>Gagal: ${e.message}</p>`);
+    } finally {
+        icon.className = "fa-solid fa-wand-magic-sparkles text-xs";
+        btn.disabled = false;
+    }
+}
+
+async function remediateSingle(ip) {
+    if (!confirm(`Basmi persistensi malware pada host ${ip}?`)) {
+        return;
+    }
+
+    showModal("Remediasi Host", `<p class='text-cyan-400'>Menjalankan pembersihan pada ${ip}...</p>`);
+
+    try {
+        const res = await fetch("/api/v1/anti-persistence/remediate", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({ip_address: ip, remediate_all: false})
+        });
+        const data = await res.json();
+        let logHtml = `<div class='space-y-1.5'><p class='text-emerald-400 font-bold'>${data.message}</p>`;
+        data.results.forEach(r => {
+            logHtml += `<div><span class='text-emerald-400 font-bold'>[${r.status}]</span> ${r.hostname} (${r.ip})</div>`;
+            if (r.actions) {
+                logHtml += `<ul class='pl-4 text-[11px] text-slate-400'>`;
+                r.actions.forEach(a => logHtml += `<li>✓ ${a}</li>`);
+                logHtml += `</ul>`;
+            }
+        });
+        logHtml += `</div>`;
+        showModal("Hasil Pembersihan", logHtml);
+        await loadSentinelStatus();
+    } catch (e) {
+        showModal("Kesalahan", `<p class='text-rose-400'>Gagal: ${e.message}</p>`);
+    }
+}
+
+function showModal(title, content) {
+    document.getElementById("modalTitle").innerHTML = `<i class="fa-solid fa-terminal text-cyan-400 mr-2"></i> ${title}`;
+    document.getElementById("modalContent").innerHTML = content;
+    const modal = document.getElementById("resultModal");
+    modal.classList.remove("hidden");
+    modal.classList.add("flex");
+}
+
+function closeResultModal() {
+    const modal = document.getElementById("resultModal");
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+}
+
+document.addEventListener("DOMContentLoaded", loadSentinelStatus);
+</script>
+{% endblock %}

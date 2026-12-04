@@ -1,0 +1,972 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Action Bar & Live Telemetry Controls -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-cardbg p-5 rounded-2xl border border-borderbg shadow-sm">
+        <div class="flex items-center space-x-3">
+            <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-600 via-indigo-600 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-cyan-900/30">
+                <i class="fa-solid fa-network-wired text-xl"></i>
+            </div>
+            <div>
+                <div class="flex items-center space-x-2">
+                    <h1 class="text-xl font-bold text-white tracking-tight">MikroTik Perimeter Edge Defense &amp; Live Traffic</h1>
+                    <span class="text-xs px-2.5 py-0.5 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 font-mono font-semibold flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-ping"></span>
+                        RouterOS FastPath
+                    </span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">Pemantauan throughput real-time dan mitigasi serangan di gerbang terluar jaringan Universitas PGRI Pontianak</p>
+            </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+            <!-- Auto-Refresh Toggle -->
+            <div class="flex items-center space-x-2 bg-darkbg border border-borderbg rounded-xl px-3 py-1.5 text-xs text-slate-300">
+                <button id="btnAutoRefresh" onclick="toggleAutoRefresh()" class="flex items-center space-x-1.5 text-emerald-400 hover:text-emerald-300 font-semibold transition" title="Jeda / Lanjutkan Auto Refresh">
+                    <i id="autoRefreshIcon" class="fa-solid fa-circle-play text-xs"></i>
+                    <span id="autoRefreshText">Live (3s)</span>
+                </button>
+                <div class="h-3 w-[1px] bg-borderbg"></div>
+                <select id="refreshIntervalSelect" onchange="changeRefreshInterval()" class="bg-transparent text-[11px] text-slate-400 focus:outline-none cursor-pointer">
+                    <option value="3000" selected>3s</option>
+                    <option value="5000">5s</option>
+                    <option value="10000">10s</option>
+                </select>
+            </div>
+
+            <button onclick="fetchAllTelemetry(true)" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700 transition" title="Refresh Sekarang">
+                <i class="fa-solid fa-rotate" id="refreshSpinIcon"></i>
+            </button>
+
+            <button onclick="syncCrowdSecToMikrotik()" id="btnSyncMt" class="flex items-center space-x-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-md shadow-emerald-950/40 transition">
+                <i class="fa-solid fa-arrows-rotate text-xs"></i>
+                <span>Sinkronkan Ban CrowdSec</span>
+            </button>
+            <button onclick="openMikrotikBanModal()" class="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-4 py-2.5 rounded-xl border border-slate-700 transition">
+                <i class="fa-solid fa-plus text-xs text-rose-400"></i>
+                <span>Blokir IP di Router</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Top Metric Summary Cards (Live Perimeter Edge Stats) -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Card 1: Total Perimeter Bandwidth -->
+        <div class="bg-cardbg border border-borderbg p-4 rounded-2xl shadow-sm relative overflow-hidden">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Perimeter Throughput</span>
+                <span class="w-8 h-8 rounded-lg bg-cyan-950 text-cyan-400 border border-cyan-800 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-gauge-high"></i>
+                </span>
+            </div>
+            <div class="space-y-1">
+                <div class="flex items-baseline justify-between">
+                    <span class="text-[11px] text-slate-400 flex items-center gap-1">
+                        <i class="fa-solid fa-arrow-down text-cyan-400"></i> Inbound (RX):
+                    </span>
+                    <span id="statTotalRx" class="text-base font-bold font-mono text-cyan-400">0 bps</span>
+                </div>
+                <div class="flex items-baseline justify-between">
+                    <span class="text-[11px] text-slate-400 flex items-center gap-1">
+                        <i class="fa-solid fa-arrow-up text-emerald-400"></i> Outbound (TX):
+                    </span>
+                    <span id="statTotalTx" class="text-base font-bold font-mono text-emerald-400">0 bps</span>
+                </div>
+            </div>
+            <div class="mt-2.5 pt-2 border-t border-borderbg/60 text-[10px] text-slate-500 flex justify-between">
+                <span>Akumulasi 3 Router</span>
+                <span id="statWanTag" class="text-slate-400 font-mono">WAN 1 + WAN 2</span>
+            </div>
+        </div>
+
+        <!-- Card 2: Packet Rate PPS -->
+        <div class="bg-cardbg border border-borderbg p-4 rounded-2xl shadow-sm relative overflow-hidden">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Laju Paket (PPS)</span>
+                <span class="w-8 h-8 rounded-lg bg-indigo-950 text-indigo-400 border border-indigo-800 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-wave-square"></i>
+                </span>
+            </div>
+            <div class="space-y-1">
+                <div class="flex items-baseline justify-between">
+                    <span class="text-[11px] text-slate-400">RX Packets:</span>
+                    <span id="statRxPps" class="text-base font-bold font-mono text-indigo-300">0 pps</span>
+                </div>
+                <div class="flex items-baseline justify-between">
+                    <span class="text-[11px] text-slate-400">TX Packets:</span>
+                    <span id="statTxPps" class="text-base font-bold font-mono text-purple-300">0 pps</span>
+                </div>
+            </div>
+            <div class="mt-2.5 pt-2 border-t border-borderbg/60 text-[10px] text-slate-500 flex justify-between">
+                <span>FastPath HW Bypass</span>
+                <span class="text-emerald-400 font-medium">Aktif di Core</span>
+            </div>
+        </div>
+
+        <!-- Card 3: Threat Drops (FastPath Raw Drop) -->
+        <div class="bg-cardbg border border-borderbg p-4 rounded-2xl shadow-sm relative overflow-hidden">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Mitigasi Serangan (Drop)</span>
+                <span class="w-8 h-8 rounded-lg bg-rose-950 text-rose-400 border border-rose-800 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-shield-virus"></i>
+                </span>
+            </div>
+            <div class="space-y-1">
+                <div class="flex items-baseline justify-between">
+                    <span class="text-[11px] text-slate-400">Paket Dibuang:</span>
+                    <span id="statDropPackets" class="text-base font-bold font-mono text-rose-400">0 pkts</span>
+                </div>
+                <div class="flex items-baseline justify-between">
+                    <span class="text-[11px] text-slate-400">Volume Trafik Jahat:</span>
+                    <span id="statDropBytes" class="text-sm font-bold font-mono text-amber-400">0 Bytes</span>
+                </div>
+            </div>
+            <div class="mt-2.5 pt-2 border-t border-borderbg/60 text-[10px] text-slate-500 flex justify-between">
+                <span>Chain: forward/drop</span>
+                <span class="text-cyan-400 font-mono">BLOCKED_ATTACKERS</span>
+            </div>
+        </div>
+
+        <!-- Card 4: Status Router Inventory -->
+        <div class="bg-cardbg border border-borderbg p-4 rounded-2xl shadow-sm relative overflow-hidden">
+            <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Kesehatan Router</span>
+                <span class="w-8 h-8 rounded-lg bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center justify-center text-xs">
+                    <i class="fa-solid fa-server"></i>
+                </span>
+            </div>
+            <div class="space-y-1">
+                <div class="flex items-baseline justify-between">
+                    <span class="text-[11px] text-slate-400">Status Node:</span>
+                    <span id="statRouterCount" class="text-base font-bold text-emerald-400">3 / 3 Online</span>
+                </div>
+                <div class="flex items-baseline justify-between">
+                    <span class="text-[11px] text-slate-400">Average CPU:</span>
+                    <span id="statAvgCpu" class="text-base font-bold font-mono text-slate-200">0%</span>
+                </div>
+            </div>
+            <div class="mt-2.5 pt-2 border-t border-borderbg/60 text-[10px] text-slate-500 flex justify-between">
+                <span>Latency SSH</span>
+                <span class="text-emerald-400 font-mono">&lt; 300 ms</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Router Selector Tabs & Live Bandwidth Graph -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+        <!-- Router Tabs Selector -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-borderbg pb-4">
+            <div>
+                <h3 class="text-base font-bold text-white flex items-center space-x-2">
+                    <i class="fa-solid fa-chart-line text-cyan-400"></i>
+                    <span>Grafik Throughput Trafik Real-Time</span>
+                </h3>
+                <p class="text-xs text-slate-400">Pilih router perimeter untuk menganalisis kurva bandwidth unduh &amp; unggah secara langsung</p>
+            </div>
+
+            <!-- Tab Buttons for Routers -->
+            <div id="routerTabs" class="flex flex-wrap items-center gap-2">
+                <button onclick="switchRouter('router-upgripnk')" id="tab-router-upgripnk" class="router-tab active-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center space-x-2">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                    <span>router-upgripnk (Public Edge)</span>
+                    <span id="tabBadge-router-upgripnk" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-darkbg text-cyan-300 border border-cyan-800/60">0 Mbps</span>
+                </button>
+                <button onclick="switchRouter('router-Private-server')" id="tab-router-Private-server" class="router-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center space-x-2 text-slate-400 hover:text-white bg-darkbg border border-borderbg">
+                    <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+                    <span>router-Private-server</span>
+                    <span id="tabBadge-router-Private-server" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">0 Mbps</span>
+                </button>
+                <button onclick="switchRouter('router-Private-local')" id="tab-router-Private-local" class="router-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center space-x-2 text-slate-400 hover:text-white bg-darkbg border border-borderbg">
+                    <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+                    <span>router-Private-local</span>
+                    <span id="tabBadge-router-Private-local" class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">0 Mbps</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Filter Interface & Chart Container -->
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+            <div class="flex items-center space-x-2">
+                <span class="text-slate-400">Filter Interface:</span>
+                <select id="interfaceFilterSelect" onchange="onInterfaceFilterChange()" class="bg-darkbg border border-borderbg rounded-xl px-3 py-1 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                    <option value="__ALL__" selected>Semua Interface (Total Router)</option>
+                </select>
+            </div>
+
+            <!-- Chart Legends -->
+            <div class="flex items-center space-x-4 text-xs font-mono">
+                <div class="flex items-center space-x-1.5">
+                    <span class="w-3 h-3 rounded-full bg-cyan-400"></span>
+                    <span class="text-slate-300">Inbound (RX / Download)</span>
+                </div>
+                <div class="flex items-center space-x-1.5">
+                    <span class="w-3 h-3 rounded-full bg-emerald-400"></span>
+                    <span class="text-slate-300">Outbound (TX / Upload)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart.js Canvas -->
+        <div class="relative h-64 w-full">
+            <canvas id="mikrotikTrafficChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Per-Interface Live Breakdown Grid -->
+    <div class="space-y-3">
+        <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider flex items-center space-x-2">
+                <i class="fa-solid fa-ethernet text-cyan-400 text-xs"></i>
+                <span>Statistik Interface Aktif (<span id="currentRouterLabel" class="text-cyan-400 font-mono">router-upgripnk</span>)</span>
+            </h2>
+            <span class="text-xs text-slate-500">Urutan: WAN &amp; Throughput tertinggi di atas</span>
+        </div>
+
+        <div id="interfacesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="p-5 rounded-2xl bg-cardbg border border-borderbg animate-pulse text-xs text-slate-400 col-span-full">
+                Memuat data interface trafik router...
+            </div>
+        </div>
+    </div>
+
+    <!-- Routers Hardware Status Grid (Inventory) -->
+    <div>
+        <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-3 flex items-center space-x-2">
+            <i class="fa-solid fa-server text-cyan-400 text-xs"></i>
+            <span>Daftar Router Kampus (Hardware &amp; System Info)</span>
+        </h2>
+        <div id="routersGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="p-5 rounded-2xl bg-cardbg border border-borderbg animate-pulse text-xs text-slate-400">
+                Memuat data router MikroTik...
+            </div>
+        </div>
+    </div>
+
+    <!-- Blocked Attackers on MikroTik -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <h3 class="text-base font-bold text-white flex items-center space-x-2">
+                    <i class="fa-solid fa-shield-halved text-rose-400"></i>
+                    <span>Daftar IP Terblokir di Router Edge (<code class="text-xs text-cyan-400 font-mono">BLOCKED_ATTACKERS</code>)</span>
+                </h3>
+                <p class="text-xs text-slate-400">Trafik dari IP ini langsung di-DROP di interface publik router sebelum membebani server web</p>
+            </div>
+            <div class="flex items-center space-x-2">
+                <input type="text" id="blockedSearchInput" onkeyup="filterBlockedTable()" placeholder="Cari IP / Catatan..." class="bg-darkbg border border-borderbg rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 w-44">
+                <select id="routerSelect" onchange="loadBlockedList()" class="bg-darkbg border border-borderbg rounded-xl px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                    <option value="router-upgripnk" selected>router-upgripnk (Router Publick)</option>
+                    <option value="router-Private-server">router-Private-server</option>
+                    <option value="router-Private-local">router-Private-local</option>
+                </select>
+                <button onclick="loadBlockedList()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700 transition" title="Refresh">
+                    <i class="fa-solid fa-rotate"></i>
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-darkbg/70 text-slate-400 uppercase font-mono text-[11px] border-b border-borderbg">
+                    <tr>
+                        <th class="py-3 px-4">Alamat IP Penyerang</th>
+                        <th class="py-3 px-4">Address List</th>
+                        <th class="py-3 px-4">Sisa Waktu (Timeout)</th>
+                        <th class="py-3 px-4">Catatan / Skenario</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="blockedTableBody" class="divide-y divide-borderbg">
+                    <tr>
+                        <td colspan="5" class="py-6 text-center text-slate-500">Memuat data IP terblokir di MikroTik...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Blokir IP di MikroTik -->
+<div id="mtBanModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+        <button onclick="closeMikrotikBanModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+        <div class="flex items-center space-x-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-rose-950 text-rose-400 flex items-center justify-center border border-rose-800">
+                <i class="fa-solid fa-ban text-lg"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-white">Blokir IP di Firewall MikroTik</h3>
+                <p class="text-xs text-slate-400">Tambahkan IP ke daftar DROP hardware router</p>
+            </div>
+        </div>
+
+        <form id="mtBanForm" onsubmit="submitMtBan(event)" class="space-y-4">
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Target Router</label>
+                <select id="mtBanRouter" class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+                    <option value="router-upgripnk" selected>router-upgripnk (Router Publick Edge)</option>
+                    <option value="router-Private-server">router-Private-server</option>
+                    <option value="router-Private-local">router-Private-local</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Target IP Address</label>
+                <input type="text" id="mtBanIp" required placeholder="Contoh: 185.220.101.5" class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Durasi Blokir (Timeout)</label>
+                <select id="mtBanTimeout" class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+                    <option value="1h">1 Jam</option>
+                    <option value="4h">4 Jam</option>
+                    <option value="24h" selected>24 Jam (1 Hari)</option>
+                    <option value="168h">7 Hari</option>
+                    <option value="0s">Permanen (Tanpa Timeout)</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Catatan / Alasan</label>
+                <input type="text" id="mtBanComment" value="Manual edge ban by NOC" class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+            </div>
+
+            <div class="mt-6 flex justify-end space-x-2">
+                <button type="button" onclick="closeMikrotikBanModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-sm font-medium">Batal</button>
+                <button type="submit" class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-sm font-medium shadow-md shadow-rose-900/30">Kirim ke Router</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+.active-tab {
+    background: linear-gradient(135deg, rgba(6, 182, 212, 0.25), rgba(79, 70, 229, 0.25));
+    border: 1px solid rgba(6, 182, 212, 0.6);
+    color: #ffffff;
+    box-shadow: 0 4px 12px rgba(6, 182, 212, 0.15);
+}
+</style>
+
+<script>
+// --- State Management ---
+let currentSelectedRouter = 'router-upgripnk';
+let currentSelectedInterface = '__ALL__';
+let autoRefreshTimer = null;
+let isAutoRefreshActive = true;
+let refreshIntervalMs = 3000;
+let trafficChart = null;
+
+// Time-series history buffers (last 20 points)
+const MAX_CHART_POINTS = 20;
+const chartLabels = [];
+const chartRxData = [];
+const chartTxData = [];
+
+// Cache for blocked attackers table search
+let rawBlockedItems = [];
+
+// Initialize Chart.js
+function initTrafficChart() {
+    const ctx = document.getElementById('mikrotikTrafficChart').getContext('2d');
+
+    // Create subtle gradient fills
+    const gradientRx = ctx.createLinearGradient(0, 0, 0, 250);
+    gradientRx.addColorStop(0, 'rgba(6, 182, 212, 0.35)');
+    gradientRx.addColorStop(1, 'rgba(6, 182, 212, 0.0)');
+
+    const gradientTx = ctx.createLinearGradient(0, 0, 0, 250);
+    gradientTx.addColorStop(0, 'rgba(16, 185, 129, 0.35)');
+    gradientTx.addColorStop(1, 'rgba(16, 185, 129, 0.0)');
+
+    // Seed empty points initially
+    const now = new Date();
+    for (let i = MAX_CHART_POINTS - 1; i >= 0; i--) {
+        const t = new Date(now.getTime() - i * 3000);
+        chartLabels.push(t.toLocaleTimeString('id-ID', { hour12: false, minute: '2-digit', second: '2-digit' }));
+        chartRxData.push(0);
+        chartTxData.push(0);
+    }
+
+    trafficChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: chartLabels,
+            datasets: [
+                {
+                    label: 'Inbound (RX / Download)',
+                    data: chartRxData,
+                    borderColor: '#06b6d4',
+                    backgroundColor: gradientRx,
+                    borderWidth: 2,
+                    pointRadius: 2,
+                    pointHoverRadius: 5,
+                    pointBackgroundColor: '#06b6d4',
+                    fill: true,
+                    tension: 0.3
+                },
+                {
+                    label: 'Outbound (TX / Upload)',
+                    data: chartTxData,
+                    borderColor: '#10b981',
+                    backgroundColor: gradientTx,
+                    borderWidth: 2,
+                    pointRadius: 2,
+                    pointHoverRadius: 5,
+                    pointBackgroundColor: '#10b981',
+                    fill: true,
+                    tension: 0.3
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: {
+                duration: 600
+            },
+            interaction: {
+                mode: 'index',
+                intersect: false
+            },
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    backgroundColor: '#111827',
+                    titleColor: '#f3f4f6',
+                    bodyColor: '#e5e7eb',
+                    borderColor: '#374151',
+                    borderWidth: 1,
+                    padding: 10,
+                    callbacks: {
+                        label: function(context) {
+                            const val = context.parsed.y;
+                            return ` ${context.dataset.label}: ${formatBpsJs(val * 1000000)}`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                x: {
+                    grid: {
+                        color: 'rgba(55, 65, 81, 0.4)',
+                        drawBorder: false
+                    },
+                    ticks: {
+                        color: '#9ca3af',
+                        font: { size: 10, family: 'monospace' },
+                        maxRotation: 0
+                    }
+                },
+                y: {
+                    beginAtZero: true,
+                    grid: {
+                        color: 'rgba(55, 65, 81, 0.4)',
+                        drawBorder: false
+                    },
+                    ticks: {
+                        color: '#9ca3af',
+                        font: { size: 10, family: 'monospace' },
+                        callback: function(value) {
+                            return value >= 1000 ? (value / 1000).toFixed(1) + ' Gbps' : value.toFixed(1) + ' Mbps';
+                        }
+                    }
+                }
+            }
+        }
+    });
+}
+
+function formatBpsJs(bps) {
+    if (bps >= 1000000000) return (bps / 1000000000).toFixed(2) + ' Gbps';
+    if (bps >= 1000000) return (bps / 1000000).toFixed(2) + ' Mbps';
+    if (bps >= 1000) return (bps / 1000).toFixed(2) + ' kbps';
+    return bps + ' bps';
+}
+
+// Fetch all live traffic, routers, and defense metrics
+async function fetchAllTelemetry(isManual = false) {
+    const spinIcon = document.getElementById('refreshSpinIcon');
+    if (isManual && spinIcon) spinIcon.classList.add('fa-spin');
+
+    try {
+        // Run parallel fetches for speed
+        const [trafficRes, statusRes, defenseRes] = await Promise.all([
+            fetch('/api/v1/mikrotik/traffic-all').then(r => r.json()).catch(() => null),
+            fetch('/api/v1/mikrotik/status').then(r => r.json()).catch(() => null),
+            fetch(`/api/v1/mikrotik/defense-stats?device=${currentSelectedRouter}`).then(r => r.json()).catch(() => null)
+        ]);
+
+        if (trafficRes && trafficRes.routers) {
+            updateTrafficViews(trafficRes.routers);
+        }
+
+        if (statusRes && statusRes.devices) {
+            updateHardwareStatus(statusRes.devices);
+        }
+
+        if (defenseRes && defenseRes.defense) {
+            updateDefenseStats(defenseRes.defense);
+        }
+    } catch (e) {
+        console.error("Gagal sinkronisasi telemetri MikroTik:", e);
+    } finally {
+        if (isManual && spinIcon) {
+            setTimeout(() => spinIcon.classList.remove('fa-spin'), 600);
+        }
+    }
+}
+
+// Update Top Cards, Tab Badges, Chart, and Interface Grid
+function updateTrafficViews(routers) {
+    let aggRxBps = 0;
+    let aggTxBps = 0;
+    let aggRxPps = 0;
+    let aggTxPps = 0;
+
+    let selectedRouterData = null;
+
+    routers.forEach(r => {
+        if (r.status === 'online') {
+            aggRxBps += (r.total_rx_bps || 0);
+            aggTxBps += (r.total_tx_bps || 0);
+            aggRxPps += (r.total_rx_pps || 0);
+            aggTxPps += (r.total_tx_pps || 0);
+        }
+
+        // Update badge on tabs
+        const badge = document.getElementById(`tabBadge-${r.device}`);
+        if (badge) {
+            if (r.status === 'online') {
+                badge.innerText = `↓ ${r.total_rx_human}`;
+                badge.className = "text-[10px] font-mono px-1.5 py-0.5 rounded bg-darkbg text-cyan-300 border border-cyan-800/60";
+            } else {
+                badge.innerText = 'OFFLINE';
+                badge.className = "text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-950 text-rose-400 border border-rose-800/60";
+            }
+        }
+
+        if (r.device === currentSelectedRouter) {
+            selectedRouterData = r;
+        }
+    });
+
+    // Update Top Summary Cards
+    document.getElementById('statTotalRx').innerText = formatBpsJs(aggRxBps);
+    document.getElementById('statTotalTx').innerText = formatBpsJs(aggTxBps);
+    document.getElementById('statRxPps').innerText = aggRxPps.toLocaleString() + ' pps';
+    document.getElementById('statTxPps').innerText = aggTxPps.toLocaleString() + ' pps';
+
+    if (!selectedRouterData) return;
+
+    // Update Interface Filter Dropdown if changed
+    updateInterfaceDropdown(selectedRouterData.interfaces || []);
+
+    // Extract current value for Chart
+    let chartRxValue = 0;
+    let chartTxValue = 0;
+
+    if (currentSelectedInterface === '__ALL__') {
+        chartRxValue = selectedRouterData.total_rx_bps / 1000000;
+        chartTxValue = selectedRouterData.total_tx_bps / 1000000;
+    } else {
+        const found = (selectedRouterData.interfaces || []).find(i => i.name === currentSelectedInterface);
+        if (found) {
+            chartRxValue = found.rx_bps / 1000000;
+            chartTxValue = found.tx_bps / 1000000;
+        }
+    }
+
+    // Push to chart
+    if (trafficChart) {
+        const nowLabel = new Date().toLocaleTimeString('id-ID', { hour12: false, minute: '2-digit', second: '2-digit' });
+        chartLabels.push(nowLabel);
+        chartRxData.push(chartRxValue);
+        chartTxData.push(chartTxValue);
+
+        if (chartLabels.length > MAX_CHART_POINTS) {
+            chartLabels.shift();
+            chartRxData.shift();
+            chartTxData.shift();
+        }
+        trafficChart.update('none'); // Update without full redraw
+    }
+
+    // Render Interface Cards Grid
+    renderInterfacesGrid(selectedRouterData.interfaces || []);
+}
+
+function updateInterfaceDropdown(interfaces) {
+    const sel = document.getElementById('interfaceFilterSelect');
+    const prevVal = sel.value;
+
+    // Build options
+    let html = `<option value="__ALL__" ${prevVal === '__ALL__' ? 'selected' : ''}>Semua Interface (Total Router)</option>`;
+    interfaces.forEach(i => {
+        const tag = i.is_wan ? ' [WAN]' : (i.is_bridge ? ' [Bridge]' : '');
+        html += `<option value="${i.name}" ${prevVal === i.name ? 'selected' : ''}>${i.name}${tag}</option>`;
+    });
+    sel.innerHTML = html;
+}
+
+function onInterfaceFilterChange() {
+    currentSelectedInterface = document.getElementById('interfaceFilterSelect').value;
+}
+
+function renderInterfacesGrid(interfaces) {
+    const grid = document.getElementById('interfacesGrid');
+    if (!interfaces || interfaces.length === 0) {
+        grid.innerHTML = '<div class="p-5 rounded-2xl bg-cardbg border border-borderbg text-xs text-slate-500 col-span-full">Tidak ada interface aktif yang dilaporkan router.</div>';
+        return;
+    }
+
+    // Maximum bps for relative progress bar calculation
+    const maxBps = Math.max(...interfaces.map(i => Math.max(i.rx_bps, i.tx_bps)), 1000);
+
+    grid.innerHTML = interfaces.map(i => {
+        const rxPct = Math.min(Math.round((i.rx_bps / maxBps) * 100), 100);
+        const txPct = Math.min(Math.round((i.tx_bps / maxBps) * 100), 100);
+
+        let typeBadge = '';
+        if (i.is_wan) {
+            typeBadge = '<span class="px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 text-[10px] font-semibold">WAN ISP</span>';
+        } else if (i.is_bridge) {
+            typeBadge = '<span class="px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-400 border border-indigo-800 text-[10px]">Bridge / Tunnel</span>';
+        } else {
+            typeBadge = '<span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 text-[10px]">LAN Interface</span>';
+        }
+
+        const hasDrops = (i.rx_drops > 0 || i.tx_drops > 0 || i.rx_errors > 0 || i.tx_errors > 0);
+
+        return `
+            <div class="bg-cardbg border border-borderbg hover:border-cyan-500/50 p-4 rounded-2xl shadow-sm transition space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2.5 h-2.5 rounded-full ${i.is_wan ? 'bg-cyan-400 animate-pulse' : 'bg-emerald-400'}"></span>
+                        <span class="font-bold font-mono text-white text-sm">${i.name}</span>
+                    </div>
+                    ${typeBadge}
+                </div>
+
+                <!-- RX Throughput Gauge -->
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-400 flex items-center gap-1">
+                            <i class="fa-solid fa-arrow-down text-cyan-400 text-[10px]"></i> Inbound (RX):
+                        </span>
+                        <span class="font-mono font-bold text-cyan-400">${i.rx_human}</span>
+                    </div>
+                    <div class="w-full bg-darkbg rounded-full h-1.5 overflow-hidden">
+                        <div class="bg-gradient-to-r from-cyan-500 to-indigo-500 h-1.5 rounded-full transition-all duration-500" style="width: ${Math.max(rxPct, 3)}%"></div>
+                    </div>
+                </div>
+
+                <!-- TX Throughput Gauge -->
+                <div class="space-y-1">
+                    <div class="flex justify-between text-xs">
+                        <span class="text-slate-400 flex items-center gap-1">
+                            <i class="fa-solid fa-arrow-up text-emerald-400 text-[10px]"></i> Outbound (TX):
+                        </span>
+                        <span class="font-mono font-bold text-emerald-400">${i.tx_human}</span>
+                    </div>
+                    <div class="w-full bg-darkbg rounded-full h-1.5 overflow-hidden">
+                        <div class="bg-gradient-to-r from-emerald-500 to-teal-500 h-1.5 rounded-full transition-all duration-500" style="width: ${Math.max(txPct, 3)}%"></div>
+                    </div>
+                </div>
+
+                <!-- Footer Packet & Hardware Stats -->
+                <div class="pt-2 border-t border-borderbg flex justify-between items-center text-[11px] text-slate-400 font-mono">
+                    <span>${(i.rx_pps + i.tx_pps).toLocaleString()} pps</span>
+                    <span class="${hasDrops ? 'text-rose-400 font-semibold' : 'text-slate-500'}">
+                        ${hasDrops ? `${i.rx_drops + i.tx_drops} Drops` : '0 Drops'}
+                    </span>
+                    <button onclick="filterByInterface('${i.name}')" class="text-cyan-400 hover:text-cyan-300 font-sans text-xs">
+                        Grafik &rarr;
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function filterByInterface(ifaceName) {
+    const sel = document.getElementById('interfaceFilterSelect');
+    sel.value = ifaceName;
+    currentSelectedInterface = ifaceName;
+    // Scroll to chart
+    document.getElementById('routerTabs').scrollIntoView({ behavior: 'smooth' });
+}
+
+function switchRouter(routerName) {
+    currentSelectedRouter = routerName;
+    currentSelectedInterface = '__ALL__';
+    document.getElementById('currentRouterLabel').innerText = routerName;
+
+    // Update active tab class
+    document.querySelectorAll('.router-tab').forEach(btn => {
+        btn.classList.remove('active-tab');
+        btn.className = "router-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center space-x-2 text-slate-400 hover:text-white bg-darkbg border border-borderbg";
+    });
+
+    const activeBtn = document.getElementById(`tab-${routerName}`);
+    if (activeBtn) {
+        activeBtn.className = "router-tab active-tab px-3.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center space-x-2";
+    }
+
+    // Reset chart points for new router
+    chartRxData.fill(0);
+    chartTxData.fill(0);
+    if (trafficChart) trafficChart.update();
+
+    // Trigger immediate fetch
+    fetchAllTelemetry(true);
+}
+
+// Update Top Defense Counters
+function updateDefenseStats(defense) {
+    if (defense.dropped_packets !== undefined) {
+        document.getElementById('statDropPackets').innerText = defense.dropped_packets.toLocaleString() + ' pkts';
+    }
+    if (defense.dropped_bytes_human) {
+        document.getElementById('statDropBytes').innerText = defense.dropped_bytes_human;
+    }
+}
+
+// Update Hardware Inventory Grid
+function updateHardwareStatus(devices) {
+    const container = document.getElementById('routersGrid');
+    if (!devices || devices.length === 0) {
+        container.innerHTML = '<div class="text-xs text-slate-500 col-span-3">Tidak ada router yang terkonfigurasi.</div>';
+        return;
+    }
+
+    let totalCpu = 0;
+    let onlineCount = 0;
+
+    container.innerHTML = devices.map(d => {
+        const isOnline = d.status === 'online';
+        if (isOnline) {
+            onlineCount++;
+            totalCpu += (d.cpu_load || 0);
+        }
+
+        return `
+            <div class="bg-cardbg border ${isOnline ? 'border-borderbg hover:border-cyan-500/50' : 'border-rose-900/40'} p-5 rounded-2xl shadow-sm transition space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}"></span>
+                        <span class="font-bold text-white text-sm">${d.title}</span>
+                    </div>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-full ${isOnline ? 'bg-emerald-950 text-emerald-400 border border-emerald-800' : 'bg-rose-950 text-rose-400 border border-rose-800'}">
+                        ${d.status.toUpperCase()}
+                    </span>
+                </div>
+                <div class="text-xs text-slate-400 space-y-1">
+                    <p class="flex justify-between"><span>Host / Port:</span> <span class="font-mono text-slate-300">${d.host}:${d.port}</span></p>
+                    <p class="flex justify-between"><span>CPU Load:</span> <span class="font-mono ${d.cpu_load > 60 ? 'text-amber-400 font-bold' : 'text-cyan-400'}">${d.cpu_load}%</span></p>
+                    <p class="flex justify-between"><span>Uptime:</span> <span class="font-mono text-slate-300">${d.uptime}</span></p>
+                    <p class="flex justify-between"><span>Board / Versi:</span> <span class="text-slate-300 truncate max-w-[150px]">${d.board_name} (${d.version})</span></p>
+                </div>
+                <div class="pt-2 border-t border-borderbg flex justify-between items-center text-[11px] text-slate-400">
+                    <span>${d.description || 'Router Jaringan'}</span>
+                    <button onclick="switchRouter('${d.title}'); document.getElementById('routerSelect').value='${d.title}'; loadBlockedList();" class="text-cyan-400 hover:text-cyan-300 font-medium">
+                        Pilih &amp; Analisis &rarr;
+                    </button>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    document.getElementById('statRouterCount').innerText = `${onlineCount} / ${devices.length} Online`;
+    document.getElementById('statAvgCpu').innerText = onlineCount > 0 ? `${Math.round(totalCpu / onlineCount)}%` : '0%';
+}
+
+// Blocked Attackers Table Handling
+async function loadBlockedList() {
+    const dev = document.getElementById('routerSelect').value;
+    const tbody = document.getElementById('blockedTableBody');
+    tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-500">Memeriksa daftar address-list MikroTik...</td></tr>';
+
+    try {
+        const res = await fetch(`/api/v1/mikrotik/blocked?device=${dev}`);
+        const data = await res.json();
+        rawBlockedItems = data.items || [];
+        renderBlockedTable(rawBlockedItems, dev);
+    } catch (e) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-rose-400">Gagal mengambil daftar dari router. Pastikan router aktif dan SSH dapat dijangkau.</td></tr>';
+    }
+}
+
+function renderBlockedTable(items, dev) {
+    const tbody = document.getElementById('blockedTableBody');
+    if (!items || items.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-500">Tidak ada IP dalam daftar BLOCKED_ATTACKERS saat ini.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = items.map(item => `
+        <tr class="hover:bg-slate-800/30 transition">
+            <td class="py-3 px-4 font-mono font-semibold text-rose-400">${item.address || '-'}</td>
+            <td class="py-3 px-4 font-mono text-[11px] text-cyan-400">${item.list || 'BLOCKED_ATTACKERS'}</td>
+            <td class="py-3 px-4 font-mono text-slate-300">${item.timeout || 'Permanen'}</td>
+            <td class="py-3 px-4 text-slate-400">${item.comment || '-'}</td>
+            <td class="py-3 px-4 text-right">
+                <button onclick="unbanFromMikrotik('${item.address}', '${dev}')" class="px-2.5 py-1 bg-slate-800 hover:bg-emerald-950 hover:text-emerald-400 hover:border-emerald-800 border border-slate-700 rounded-lg text-[11px] text-slate-300 transition">
+                    Buka Blokir
+                </button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function filterBlockedTable() {
+    const q = (document.getElementById('blockedSearchInput').value || '').toLowerCase().trim();
+    const dev = document.getElementById('routerSelect').value;
+    if (!q) {
+        renderBlockedTable(rawBlockedItems, dev);
+        return;
+    }
+    const filtered = rawBlockedItems.filter(item => 
+        (item.address && item.address.toLowerCase().includes(q)) ||
+        (item.comment && item.comment.toLowerCase().includes(q)) ||
+        (item.timeout && item.timeout.toLowerCase().includes(q))
+    );
+    renderBlockedTable(filtered, dev);
+}
+
+// Auto-Refresh Controls
+function toggleAutoRefresh() {
+    isAutoRefreshActive = !isAutoRefreshActive;
+    const btnIcon = document.getElementById('autoRefreshIcon');
+    const btnText = document.getElementById('autoRefreshText');
+
+    if (isAutoRefreshActive) {
+        btnIcon.className = "fa-solid fa-circle-play text-xs";
+        btnText.innerText = `Live (${refreshIntervalMs / 1000}s)`;
+        startAutoRefresh();
+    } else {
+        btnIcon.className = "fa-solid fa-circle-pause text-xs text-amber-400";
+        btnText.innerText = "Paused";
+        stopAutoRefresh();
+    }
+}
+
+function changeRefreshInterval() {
+    refreshIntervalMs = parseInt(document.getElementById('refreshIntervalSelect').value, 10);
+    if (isAutoRefreshActive) {
+        document.getElementById('autoRefreshText').innerText = `Live (${refreshIntervalMs / 1000}s)`;
+        stopAutoRefresh();
+        startAutoRefresh();
+    }
+}
+
+function startAutoRefresh() {
+    stopAutoRefresh();
+    autoRefreshTimer = setInterval(() => {
+        if (isAutoRefreshActive) {
+            fetchAllTelemetry(false);
+        }
+    }, refreshIntervalMs);
+}
+
+function stopAutoRefresh() {
+    if (autoRefreshTimer) {
+        clearInterval(autoRefreshTimer);
+        autoRefreshTimer = null;
+    }
+}
+
+// CrowdSec Sync Action
+async function syncCrowdSecToMikrotik() {
+    const btn = document.getElementById('btnSyncMt');
+    const originalText = btn.innerHTML;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyinkronkan...';
+    btn.disabled = true;
+
+    try {
+        const res = await fetch(`/api/v1/mikrotik/sync-crowdsec?device=${currentSelectedRouter}`, { method: 'POST' });
+        const data = await res.json();
+        if (data.status === 'ok') {
+            alert(`✅ Sukses! ${data.synced_count} dari ${data.total_active_bans} ban CrowdSec telah disinkronkan ke ${currentSelectedRouter}.`);
+            loadBlockedList();
+            fetchAllTelemetry(true);
+        } else {
+            alert('❌ Gagal: ' + (data.detail || 'Terjadi kesalahan'));
+        }
+    } catch (e) {
+        alert('❌ Error saat sinkronisasi: ' + e);
+    } finally {
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+    }
+}
+
+// Manual Ban & Unban Actions
+async function unbanFromMikrotik(ip, device) {
+    if (!confirm(`Hapus IP ${ip} dari firewall ${device}?`)) return;
+    try {
+        const res = await fetch('/api/v1/mikrotik/unban', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ ip, device })
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+            alert('✅ Berhasil dihapus.');
+            loadBlockedList();
+            fetchAllTelemetry(true);
+        } else {
+            alert('❌ Gagal: ' + data.detail);
+        }
+    } catch (e) {
+        alert('❌ Error: ' + e);
+    }
+}
+
+function openMikrotikBanModal() {
+    document.getElementById('mtBanModal').classList.remove('hidden');
+}
+
+function closeMikrotikBanModal() {
+    document.getElementById('mtBanModal').classList.add('hidden');
+}
+
+async function submitMtBan(e) {
+    e.preventDefault();
+    const ip = document.getElementById('mtBanIp').value.trim();
+    const timeout = document.getElementById('mtBanTimeout').value;
+    const comment = document.getElementById('mtBanComment').value.trim();
+    const device = document.getElementById('mtBanRouter').value;
+
+    try {
+        const res = await fetch('/api/v1/mikrotik/ban', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ ip, timeout, comment, device })
+        });
+        const data = await res.json();
+        if (data.status === 'ok') {
+            alert('✅ IP berhasil didaftarkan ke firewall router.');
+            closeMikrotikBanModal();
+            loadBlockedList();
+            fetchAllTelemetry(true);
+        } else {
+            alert('❌ ' + (data.detail || 'Gagal'));
+        }
+    } catch (err) {
+        alert('❌ Error: ' + err);
+    }
+}
+
+// Page Bootstrap
+document.addEventListener('DOMContentLoaded', () => {
+    initTrafficChart();
+    fetchAllTelemetry(false);
+    loadBlockedList();
+    startAutoRefresh();
+});
+</script>
+{% endblock %}

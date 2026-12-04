@@ -1,0 +1,21 @@
+[Unit]
+Description=CrowdSec Central NOC Monitoring Agent
+After=network.target crowdsec.service
+Wants=crowdsec.service
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/etc/crowdsec-agent
+ExecStart=/usr/local/bin/crowdsec-agent --config /etc/crowdsec-agent/config.json
+Restart=always
+RestartSec=10
+LimitNOFILE=65536
+
+# Security sandbox
+ProtectHome=read-only
+ProtectSystem=full
+NoNewPrivileges=false
+
+[Install]
+WantedBy=multi-user.target

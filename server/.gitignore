@@ -1,0 +1,34 @@
+# ==========================================
+# CrowdSec Monitor Server .gitignore
+# ==========================================
+
+# Credentials & Secrets
+.env
+.env.*
+*.env
+*.key
+*.pem
+config/host_ssh_credentials.json
+.secrets/
+
+# Database files
+*.db
+*.db-shm
+*.db-wal
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/geoip_cache.json
+
+# Python
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# Logs & Backups
+*.log
+uvicorn.log
+server.log
+*.bak
+*.bak_*

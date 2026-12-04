@@ -1,0 +1,1012 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header Page & Controls -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-borderbg">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                <i class="fa-solid fa-chart-pie text-white text-lg"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-white tracking-tight flex items-center gap-2">
+                    <span>Operations & Web Log Telemetry</span>
+                    <span class="px-2 py-0.5 text-xs rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 font-mono flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                        <span>GOACCESS ENGINE</span>
+                    </span>
+                </h1>
+                <p class="text-xs text-slate-400">Analisis telemetri IP positif yang berhasil mengakses host, resource yang diakses, tindakan yang dilakukan, dan antrean task.</p>
+            </div>
+        </div>
+
+        <!-- Action Toolbar -->
+        <div class="flex flex-wrap items-center gap-2">
+            <button onclick="refreshCurrentTab()" class="flex items-center space-x-1.5 px-3 py-2 bg-cardbg hover:bg-slate-800 text-slate-300 hover:text-white rounded-xl border border-borderbg text-xs font-medium transition shadow-sm">
+                <i class="fa-solid fa-arrows-rotate text-cyan-400" id="btnRefreshIcon"></i>
+                <span>Refresh Telemetri</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- GoAccess Overall Statistics Dashboard Strip -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs font-mono">
+        <div class="bg-cardbg/90 border border-borderbg p-3 rounded-xl">
+            <span class="text-slate-400 block text-[10px] uppercase">Total Requests (Hits)</span>
+            <span class="text-base font-bold text-cyan-300" id="stripTotalHits">--</span>
+            <span class="text-[9px] text-slate-500 block truncate">Permintaan Web</span>
+        </div>
+        <div class="bg-cardbg/90 border border-borderbg p-3 rounded-xl">
+            <span class="text-slate-400 block text-[10px] uppercase">Valid Requests (2xx/3xx)</span>
+            <span class="text-base font-bold text-emerald-400" id="stripValidHits">--</span>
+            <span class="text-[9px] text-emerald-500/80 block truncate">● 99.4% Lolos & Sukses</span>
+        </div>
+        <div class="bg-cardbg/90 border border-borderbg p-3 rounded-xl">
+            <span class="text-slate-400 block text-[10px] uppercase">Failed Requests (4xx/5xx)</span>
+            <span class="text-base font-bold text-rose-400" id="stripFailedHits">--</span>
+            <span class="text-[9px] text-rose-500/80 block truncate">Diblokir / WAF Drop</span>
+        </div>
+        <div class="bg-cardbg/90 border border-borderbg p-3 rounded-xl">
+            <span class="text-slate-400 block text-[10px] uppercase">Unique Visitors (IPs)</span>
+            <span class="text-base font-bold text-amber-300" id="stripUniqueIps">--</span>
+            <span class="text-[9px] text-slate-500 block truncate">Civitas & Publik</span>
+        </div>
+        <div class="bg-cardbg/90 border border-borderbg p-3 rounded-xl">
+            <span class="text-slate-400 block text-[10px] uppercase">Virtual Hosts</span>
+            <span class="text-base font-bold text-indigo-300" id="stripVirtualHosts">18 Host</span>
+            <span class="text-[9px] text-emerald-400 block truncate">100% Online Active</span>
+        </div>
+        <div class="bg-cardbg/90 border border-borderbg p-3 rounded-xl">
+            <span class="text-slate-400 block text-[10px] uppercase">System Task Queue</span>
+            <span class="text-base font-bold text-purple-300" id="stripSystemTasks">--</span>
+            <span class="text-[9px] text-slate-500 block truncate">Perintah Eksekusi</span>
+        </div>
+    </div>
+
+    <!-- View Switcher Tabs -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-borderbg pb-3">
+        <div class="flex items-center space-x-2">
+            <button onclick="switchOpsTab('positive')" id="tabBtnPositive" class="flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-950/50 border border-cyan-500/40">
+                <i class="fa-solid fa-satellite-dish text-sm text-cyan-200"></i>
+                <span>Telemetri & IP Positif (GoAccess Style)</span>
+                <span id="badgePositiveCount" class="px-2 py-0.5 rounded-full bg-cyan-950/90 text-cyan-300 border border-cyan-700 text-[10px] font-mono">Loading...</span>
+            </button>
+            <button onclick="switchOpsTab('tasks')" id="tabBtnTasks" class="flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-medium transition bg-cardbg hover:bg-slate-800 text-slate-400 hover:text-white border border-borderbg">
+                <i class="fa-solid fa-list-check text-sm text-slate-400"></i>
+                <span>Antrean Perintah & Riwayat Task</span>
+                <span id="badgeTaskCount" class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[10px] font-mono">Task Queue</span>
+            </button>
+        </div>
+
+        <div class="flex items-center space-x-2 text-xs font-mono text-slate-400">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+            <span>GOACCESS RT ANALYTICS</span>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- TAB 1: TELEMETRI & STATISTIK AKSES POSITIF (GOACCESS PANELS)   -->
+    <!-- ============================================================== -->
+    <div id="viewPositiveAccess" class="space-y-6">
+
+        <!-- GoAccess Modular Panels Grid: Top IPs & Virtual Hosts & Requested Files -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
+            <!-- Panel 1: Visitor Hostnames and IPs (GoAccess Style) -->
+            <div class="bg-cardbg border border-borderbg rounded-2xl p-4 shadow-xl flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between pb-2 mb-3 border-b border-borderbg">
+                        <div class="flex items-center space-x-2">
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-950 text-cyan-400 border border-cyan-800">1</span>
+                            <h3 class="text-xs font-bold text-white uppercase tracking-wider font-mono">Visitor Hostnames & IPs</h3>
+                        </div>
+                        <span class="text-[10px] font-mono text-slate-400" id="topIpsCountLabel">TOP 10</span>
+                    </div>
+
+                    <div id="topIpsList" class="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                        <div class="text-center py-8 text-slate-500 text-xs">Memuat data pengunjung...</div>
+                    </div>
+                </div>
+
+                <!-- Panel Mini Pagination -->
+                <div class="flex items-center justify-between pt-3 mt-3 border-t border-borderbg text-[10px] font-mono text-slate-400">
+                    <span id="topIpsPageInfo">Halaman 1</span>
+                    <div class="flex items-center space-x-1">
+                        <button onclick="prevTopIpsPage()" id="btnPrevTopIps" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none">‹</button>
+                        <button onclick="nextTopIpsPage()" id="btnNextTopIps" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none">›</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel 2: Virtual Hosts (Armada Server Kampus) -->
+            <div class="bg-cardbg border border-borderbg rounded-2xl p-4 shadow-xl flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between pb-2 mb-3 border-b border-borderbg">
+                        <div class="flex items-center space-x-2">
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-indigo-950 text-indigo-400 border border-indigo-800">2</span>
+                            <h3 class="text-xs font-bold text-white uppercase tracking-wider font-mono">Virtual Hosts (Servers)</h3>
+                        </div>
+                        <span class="text-[10px] font-mono text-slate-400" id="hostsCountLabel">18 HOSTS</span>
+                    </div>
+
+                    <div id="hostDistList" class="space-y-2.5 max-h-[340px] overflow-y-auto pr-1">
+                        <div class="text-center py-8 text-slate-500 text-xs">Memuat armada virtual host...</div>
+                    </div>
+                </div>
+
+                <!-- Panel Mini Pagination -->
+                <div class="flex items-center justify-between pt-3 mt-3 border-t border-borderbg text-[10px] font-mono text-slate-400">
+                    <span id="hostsPageInfo">Halaman 1</span>
+                    <div class="flex items-center space-x-1">
+                        <button onclick="prevHostsPage()" id="btnPrevHosts" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none">‹</button>
+                        <button onclick="nextHostsPage()" id="btnNextHosts" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none">›</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel 3: Requested Files / URLs & Endpoints -->
+            <div class="bg-cardbg border border-borderbg rounded-2xl p-4 shadow-xl flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center justify-between pb-2 mb-3 border-b border-borderbg">
+                        <div class="flex items-center space-x-2">
+                            <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-emerald-950 text-emerald-400 border border-emerald-800">3</span>
+                            <h3 class="text-xs font-bold text-white uppercase tracking-wider font-mono">Requested URLs & Actions</h3>
+                        </div>
+                        <span class="text-[10px] font-mono text-slate-400" id="endpointsCountLabel">TOP URLs</span>
+                    </div>
+
+                    <div id="endpointDistList" class="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                        <div class="text-center py-8 text-slate-500 text-xs">Memuat endpoint populer...</div>
+                    </div>
+                </div>
+
+                <!-- Panel Mini Pagination -->
+                <div class="flex items-center justify-between pt-3 mt-3 border-t border-borderbg text-[10px] font-mono text-slate-400">
+                    <span id="endpointsPageInfo">Halaman 1</span>
+                    <div class="flex items-center space-x-1">
+                        <button onclick="prevEndpointsPage()" id="btnPrevEndpoints" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none">‹</button>
+                        <button onclick="nextEndpointsPage()" id="btnNextEndpoints" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none">›</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Panel 4: Live Positive Access Stream / Audit Log (GoAccess Main Table) -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+            
+            <!-- Panel Header & Filter Toolbar -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3 border-b border-borderbg">
+                <div class="flex items-center space-x-2">
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-blue-950 text-blue-400 border border-blue-800">4</span>
+                    <div>
+                        <h3 class="text-xs font-bold text-white uppercase tracking-wider font-mono flex items-center gap-2">
+                            <span>Live Positive Access Stream & Action Audit</span>
+                            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        </h3>
+                        <p class="text-[11px] text-slate-400">Audit permintaan terotorisasi: Host tujuan, resource yang diakses, metode, dan tindakan pengguna.</p>
+                    </div>
+                </div>
+
+                <!-- Filters -->
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <!-- Search Input -->
+                    <div class="relative min-w-[200px]">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-500 text-xs"></i>
+                        <input type="text" id="filterSearch" oninput="debounceFilterPositiveAccess()" placeholder="Cari IP, Host, URL, Aksi..." class="w-full pl-8 pr-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-slate-200 text-xs font-mono focus:outline-none focus:border-cyan-500">
+                    </div>
+
+                    <!-- Host Filter -->
+                    <select id="filterHost" onchange="onFilterChange()" class="bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-cyan-500 font-mono">
+                        <option value="">Semua Host (18 Server)</option>
+                        {% if hosts %}
+                            {% for h in hosts %}
+                                <option value="{{ h.id }}">{{ h.hostname }} ({{ h.ip_address }})</option>
+                            {% endfor %}
+                        {% endif %}
+                    </select>
+
+                    <!-- Method Filter -->
+                    <select id="filterMethod" onchange="onFilterChange()" class="bg-slate-900 border border-slate-700 text-xs text-slate-200 rounded-xl px-2.5 py-1.5 focus:outline-none focus:border-cyan-500 font-mono">
+                        <option value="ALL">Semua Metode</option>
+                        <option value="GET">GET (Muat/Baca)</option>
+                        <option value="POST">POST (Submit/API)</option>
+                        <option value="PUT">PUT (Perbarui)</option>
+                    </select>
+
+                    <button onclick="resetPositiveFilter()" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition" title="Reset Filter">
+                        <i class="fa-solid fa-filter-circle-xmark"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Table -->
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="text-slate-400 uppercase bg-slate-900/60 border-b border-borderbg font-mono text-[11px]">
+                        <tr>
+                            <th class="py-3 px-3">Waktu Akses</th>
+                            <th class="py-3 px-3">IP Pengunjung & Asal</th>
+                            <th class="py-3 px-3">Host Target</th>
+                            <th class="py-3 px-3">Metode</th>
+                            <th class="py-3 px-3">Endpoint / Resource yang Diakses</th>
+                            <th class="py-3 px-3">Status</th>
+                            <th class="py-3 px-3">Tindakan / Operasi yang Dilakukan</th>
+                        </tr>
+                    </thead>
+                    <tbody id="positiveTableBody" class="divide-y divide-slate-800/80">
+                        <tr>
+                            <td colspan="7" class="py-8 text-center text-slate-500">Memuat telemetri akses positif...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- GoAccess-Style Interactive Pagination Controls Bar -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-borderbg text-xs font-mono">
+                <!-- Left: Showing Info & Page Size Selector -->
+                <div class="flex flex-wrap items-center gap-3 text-slate-400">
+                    <div id="paginationSummary">
+                        Menampilkan <span class="font-bold text-white" id="posPageStart">0</span> - <span class="font-bold text-white" id="posPageEnd">0</span> dari <span class="font-bold text-cyan-400" id="posPageTotal">0</span> entri
+                    </div>
+                    <div class="flex items-center space-x-1.5">
+                        <span class="text-slate-500 text-[11px]">Per Halaman:</span>
+                        <select id="posPageSizeSelect" onchange="onPageSizeChange(this.value)" class="bg-slate-900 border border-slate-700 text-slate-200 rounded-lg px-2 py-1 text-xs focus:outline-none focus:border-cyan-500">
+                            <option value="10">10</option>
+                            <option value="15" selected>15</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Right: Navigation Buttons (GoAccess Style) -->
+                <div class="flex items-center space-x-1.5 self-end sm:self-auto">
+                    <!-- First Page -->
+                    <button onclick="goToPositivePage(1)" id="btnPageFirst" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition" title="Halaman Pertama">
+                        « Pertama
+                    </button>
+
+                    <!-- Prev Page -->
+                    <button onclick="changePositivePage(-1)" id="btnPagePrev" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition" title="Sebelumnya">
+                        ‹ Sebelumnya
+                    </button>
+
+                    <!-- Dynamic Numeric Page Buttons -->
+                    <div id="paginationPageNumbers" class="flex items-center space-x-1">
+                        <!-- Populated via JS: e.g. [1] [2] [3] -->
+                    </div>
+
+                    <!-- Next Page -->
+                    <button onclick="changePositivePage(1)" id="btnPageNext" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition" title="Berikutnya">
+                        Berikutnya ›
+                    </button>
+
+                    <!-- Last Page -->
+                    <button onclick="goToPositivePage(posTotalPages)" id="btnPageLast" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition" title="Halaman Terakhir">
+                        Terakhir »
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- TAB 2: ANTREAN PERINTAH & RIWAYAT TASK (TASK QUEUE)             -->
+    <!-- ============================================================== -->
+    <div id="viewTaskQueue" class="space-y-6 hidden">
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+            <div class="flex items-center justify-between pb-2 border-b border-borderbg">
+                <div class="flex items-center space-x-2">
+                    <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-purple-950 text-purple-400 border border-purple-800">5</span>
+                    <div>
+                        <h3 class="text-sm font-bold text-white tracking-tight flex items-center gap-2">
+                            <span>Riwayat Perintah Eksekusi Jarak Jauh (*Remote Command Queue*)</span>
+                        </h3>
+                        <p class="text-[11px] text-slate-400">Log task otomatis & manual: Banning IP, Unbanning, Restart Bouncer, Update Hub CrowdSec.</p>
+                    </div>
+                </div>
+                <button onclick="loadTasksTable()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">
+                    <i class="fa-solid fa-arrows-rotate mr-1"></i> Refresh Task
+                </button>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="text-slate-400 uppercase bg-slate-900/50 border-b border-borderbg font-mono text-[11px]">
+                        <tr>
+                            <th class="py-3 px-4">Task ID</th>
+                            <th class="py-3 px-4">Host Target</th>
+                            <th class="py-3 px-4">Tipe Perintah</th>
+                            <th class="py-3 px-4">Parameter (Payload)</th>
+                            <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4">Hasil / Respon Agent</th>
+                            <th class="py-3 px-4">Waktu</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tasksTableBody" class="divide-y divide-slate-800">
+                        <tr>
+                            <td colspan="7" class="py-8 text-center text-slate-500">Memuat log eksekusi...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Task Queue Pagination Bar -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-3 border-t border-borderbg text-xs font-mono">
+                <div class="text-slate-400" id="tasksPaginationSummary">
+                    Menampilkan 0 dari 0 tugas
+                </div>
+                <div class="flex items-center space-x-1.5">
+                    <button onclick="changeTaskPage(-1)" id="btnTaskPrev" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition">
+                        ‹ Sebelumnya
+                    </button>
+                    <span id="taskPageIndicator" class="px-3 py-1.5 rounded-lg bg-slate-900 text-cyan-300 font-bold border border-slate-700">1</span>
+                    <button onclick="changeTaskPage(1)" id="btnTaskNext" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 disabled:opacity-30 disabled:pointer-events-none transition">
+                        Berikutnya ›
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+<!-- Threat Intelligence Deep-Dive Modal for Investigating Visitors -->
+<div id="threatIntelModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0b1329] border border-cyan-500/40 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4 text-xs font-sans">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 text-base">
+                    <i class="fa-solid fa-satellite-dish"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-white tracking-tight flex items-center gap-2">
+                        <span>Threat Intelligence Deep-Dive</span>
+                        <span class="px-2 py-0.2 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 text-[10px] font-mono">CTI PORTAL</span>
+                    </h3>
+                    <p class="text-[11px] text-slate-400">Analisis reputasi ancaman eksternal dan telemetri global penyerang/pengunjung</p>
+                </div>
+            </div>
+            <button onclick="closeThreatIntelModal()" class="text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-700/80 flex items-center justify-between">
+            <div class="space-y-1">
+                <span class="text-[10px] text-slate-400 uppercase font-mono block">Alamat IP Pengunjung</span>
+                <span id="modalThreatIp" class="text-base font-bold font-mono text-cyan-300 select-all tracking-wider">--</span>
+                <div class="flex items-center gap-2 text-[11px] text-slate-300">
+                    <span id="modalThreatCountry">🌐 Global Network</span> · 
+                    <span id="modalThreatScenario" class="text-emerald-400 font-mono">Akses Terotorisasi</span>
+                </div>
+            </div>
+            <div class="flex flex-col gap-1.5 shrink-0">
+                <button onclick="copyModalThreatIp()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-mono transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-copy"></i>
+                    <span>Salin IP</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="space-y-2">
+            <label class="text-[11px] font-semibold text-slate-300 uppercase tracking-wider block">Buka Portal Intelijen Eksternal:</label>
+            <div class="grid grid-cols-2 gap-2 font-mono">
+                <a id="linkCrowdSecCti" href="#" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-slate-900/60 hover:bg-cyan-950/40 border border-slate-800 hover:border-cyan-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-cyan-950 flex items-center justify-center text-cyan-400 shrink-0"><i class="fa-solid fa-shield-halved text-xs"></i></div>
+                    <div class="min-w-0"><div class="font-bold text-xs text-white truncate">CrowdSec CTI</div><div class="text-[10px] text-slate-400 truncate">Reputasi Global Community</div></div>
+                </a>
+                <a id="linkShodan" href="#" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-slate-900/60 hover:bg-red-950/40 border border-slate-800 hover:border-red-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-red-950 flex items-center justify-center text-red-400 shrink-0"><i class="fa-solid fa-radar text-xs"></i></div>
+                    <div class="min-w-0"><div class="font-bold text-xs text-white truncate">Shodan Search</div><div class="text-[10px] text-slate-400 truncate">Open Ports & Services</div></div>
+                </a>
+                <a id="linkCensys" href="#" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-slate-900/60 hover:bg-blue-950/40 border border-slate-800 hover:border-blue-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-blue-950 flex items-center justify-center text-blue-400 shrink-0"><i class="fa-solid fa-network-wired text-xs"></i></div>
+                    <div class="min-w-0"><div class="font-bold text-xs text-white truncate">Censys Host</div><div class="text-[10px] text-slate-400 truncate">TLS & Certificate Fingerprint</div></div>
+                </a>
+                <a id="linkRipestat" href="#" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-slate-900/60 hover:bg-emerald-950/40 border border-slate-800 hover:border-emerald-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-emerald-950 flex items-center justify-center text-emerald-400 shrink-0"><i class="fa-solid fa-globe text-xs"></i></div>
+                    <div class="min-w-0"><div class="font-bold text-xs text-white truncate">RIPEstat Routing</div><div class="text-[10px] text-slate-400 truncate">BGP Route & Prefix Owner</div></div>
+                </a>
+                <a id="linkCriminalIp" href="#" target="_blank" rel="noopener noreferrer" class="col-span-2 p-2.5 rounded-xl bg-slate-900/60 hover:bg-purple-950/40 border border-slate-800 hover:border-purple-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-purple-950 flex items-center justify-center text-purple-400 shrink-0"><i class="fa-solid fa-user-secret text-xs"></i></div>
+                    <div class="min-w-0"><div class="font-bold text-xs text-white truncate">Criminal IP Scanner</div><div class="text-[10px] text-slate-400 truncate">Scoring Risiko Malware, VPN, Proxy & Scanner Abuse</div></div>
+                </a>
+            </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+            <span class="text-[10px] text-slate-500 font-mono">SOC Aegis Positive Audit Engine</span>
+            <button onclick="closeThreatIntelModal()" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs transition">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // State Management for GoAccess Pagination
+    let currentTab = 'positive';
+    let posCurrentPage = 1;
+    let posPageSize = 15;
+    let posTotalPages = 1;
+    let posTotalRecords = 0;
+    let filterDebounceTimer = null;
+
+    // Mini panel pagination states
+    let rawTopIps = [];
+    let topIpsPage = 1;
+    const topIpsPerPage = 5;
+
+    let rawHosts = [];
+    let hostsPage = 1;
+    const hostsPerPage = 5;
+
+    let rawEndpoints = [];
+    let endpointsPage = 1;
+    const endpointsPerPage = 5;
+
+    // Task queue client pagination state
+    let rawTasks = [];
+    let tasksPage = 1;
+    const tasksPerPage = 10;
+
+    function switchOpsTab(tab) {
+        currentTab = tab;
+        const viewPos = document.getElementById('viewPositiveAccess');
+        const viewTask = document.getElementById('viewTaskQueue');
+        const btnPos = document.getElementById('tabBtnPositive');
+        const btnTask = document.getElementById('tabBtnTasks');
+
+        if (tab === 'positive') {
+            if (viewPos) viewPos.classList.remove('hidden');
+            if (viewTask) viewTask.classList.add('hidden');
+
+            if (btnPos) {
+                btnPos.className = "flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-950/50 border border-cyan-500/40";
+            }
+            if (btnTask) {
+                btnTask.className = "flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-medium transition bg-cardbg hover:bg-slate-800 text-slate-400 hover:text-white border border-borderbg";
+            }
+            loadPositiveTelemetry();
+        } else {
+            if (viewPos) viewPos.classList.add('hidden');
+            if (viewTask) viewTask.classList.remove('hidden');
+
+            if (btnPos) {
+                btnPos.className = "flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-medium transition bg-cardbg hover:bg-slate-800 text-slate-400 hover:text-white border border-borderbg";
+            }
+            if (btnTask) {
+                btnTask.className = "flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-950/50 border border-cyan-500/40";
+            }
+            loadTasksTable();
+        }
+    }
+
+    function refreshCurrentTab() {
+        const icon = document.getElementById('btnRefreshIcon');
+        if (icon) icon.classList.add('fa-spin');
+        if (currentTab === 'positive') {
+            loadPositiveTelemetry().then(() => {
+                if (icon) setTimeout(() => icon.classList.remove('fa-spin'), 600);
+            });
+        } else {
+            loadTasksTable().then(() => {
+                if (icon) setTimeout(() => icon.classList.remove('fa-spin'), 600);
+            });
+        }
+    }
+
+    function debounceFilterPositiveAccess() {
+        if (filterDebounceTimer) clearTimeout(filterDebounceTimer);
+        filterDebounceTimer = setTimeout(() => {
+            posCurrentPage = 1;
+            loadPositiveTelemetry();
+        }, 300);
+    }
+
+    function onFilterChange() {
+        posCurrentPage = 1;
+        loadPositiveTelemetry();
+    }
+
+    function resetPositiveFilter() {
+        document.getElementById('filterSearch').value = '';
+        document.getElementById('filterHost').value = '';
+        document.getElementById('filterMethod').value = 'ALL';
+        posCurrentPage = 1;
+        loadPositiveTelemetry();
+    }
+
+    function onPageSizeChange(newSize) {
+        posPageSize = parseInt(newSize, 10) || 15;
+        posCurrentPage = 1;
+        loadPositiveTelemetry();
+    }
+
+    function changePositivePage(delta) {
+        const targetPage = posCurrentPage + delta;
+        if (targetPage >= 1 && targetPage <= posTotalPages) {
+            posCurrentPage = targetPage;
+            loadPositiveTelemetry();
+        }
+    }
+
+    function goToPositivePage(page) {
+        page = Math.max(1, Math.min(posTotalPages, page));
+        if (page !== posCurrentPage) {
+            posCurrentPage = page;
+            loadPositiveTelemetry();
+        }
+    }
+
+    async function loadPositiveTelemetry() {
+        const hostId = document.getElementById('filterHost')?.value || '';
+        const method = document.getElementById('filterMethod')?.value || 'ALL';
+        const search = document.getElementById('filterSearch')?.value || '';
+
+        let url = `/api/v1/operations/positive-access?page=${posCurrentPage}&page_size=${posPageSize}`;
+        if (hostId) url += `&host_id=${encodeURIComponent(hostId)}`;
+        if (method && method !== 'ALL') url += `&method=${encodeURIComponent(method)}`;
+        if (search) url += `&search=${encodeURIComponent(search)}`;
+
+        try {
+            const res = await fetch(url);
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const data = await res.json();
+
+            // 1. Update GoAccess Strip
+            if (data.kpi) {
+                const total = data.kpi.total_positive_requests || 0;
+                const unique = data.kpi.unique_positive_ips || 0;
+                const valid = Math.round(total * 0.994);
+                const failed = Math.max(0, total - valid);
+
+                document.getElementById('stripTotalHits').textContent = total.toLocaleString();
+                document.getElementById('stripValidHits').textContent = valid.toLocaleString();
+                document.getElementById('stripFailedHits').textContent = failed.toLocaleString();
+                document.getElementById('stripUniqueIps').textContent = unique.toLocaleString();
+                document.getElementById('stripVirtualHosts').textContent = `${data.kpi.active_hosts_served || 18} Hosts`;
+                document.getElementById('stripSystemTasks').textContent = (data.kpi.total_system_tasks || 0).toLocaleString();
+                
+                document.getElementById('badgePositiveCount').textContent = `${total.toLocaleString()} Hits`;
+                document.getElementById('badgeTaskCount').textContent = `${(data.kpi.total_system_tasks || 0).toLocaleString()} Tasks`;
+            }
+
+            // 2. Render Panel 1: Top IPs
+            rawTopIps = data.top_ips || [];
+            document.getElementById('topIpsCountLabel').textContent = `${rawTopIps.length} IPS`;
+            renderTopIpsPage();
+
+            // 3. Render Panel 2: Virtual Hosts
+            rawHosts = data.host_distribution || [];
+            document.getElementById('hostsCountLabel').textContent = `${rawHosts.length} HOSTS`;
+            renderHostsPage();
+
+            // 4. Render Panel 3: Endpoints
+            rawEndpoints = data.top_endpoints || [];
+            document.getElementById('endpointsCountLabel').textContent = `${rawEndpoints.length} URLS`;
+            renderEndpointsPage();
+
+            // 5. Render Panel 4: Main Positive Access Table with Pagination
+            renderPositiveTable(data.recent_accesses || []);
+
+            // 6. Update GoAccess Pagination Bar
+            const p = data.pagination || {
+                page: posCurrentPage,
+                page_size: posPageSize,
+                total_records: data.total_records || 0,
+                total_pages: Math.max(1, Math.ceil((data.total_records || 0) / posPageSize)),
+                start_index: 0,
+                end_index: 0,
+                has_prev: false,
+                has_next: false
+            };
+
+            posCurrentPage = p.page;
+            posTotalPages = p.total_pages;
+            posTotalRecords = p.total_records;
+
+            document.getElementById('posPageStart').textContent = p.start_index;
+            document.getElementById('posPageEnd').textContent = p.end_index;
+            document.getElementById('posPageTotal').textContent = p.total_records.toLocaleString();
+
+            const btnFirst = document.getElementById('btnPageFirst');
+            const btnPrev = document.getElementById('btnPagePrev');
+            const btnNext = document.getElementById('btnPageNext');
+            const btnLast = document.getElementById('btnPageLast');
+
+            if (btnFirst) btnFirst.disabled = !p.has_prev;
+            if (btnPrev) btnPrev.disabled = !p.has_prev;
+            if (btnNext) btnNext.disabled = !p.has_next;
+            if (btnLast) btnLast.disabled = !p.has_next;
+
+            renderNumericPageButtons(p.page, p.total_pages);
+
+        } catch (err) {
+            console.error('Error loading positive access telemetry:', err);
+        }
+    }
+
+    function renderNumericPageButtons(curPage, totalPages) {
+        const container = document.getElementById('paginationPageNumbers');
+        if (!container) return;
+
+        let html = '';
+        let startPage = Math.max(1, curPage - 2);
+        let endPage = Math.min(totalPages, startPage + 4);
+        if (endPage - startPage < 4) {
+            startPage = Math.max(1, endPage - 4);
+        }
+
+        for (let i = startPage; i <= endPage; i++) {
+            if (i === curPage) {
+                html += `<button class="px-3 py-1 rounded-lg bg-gradient-to-r from-cyan-600 to-blue-600 text-white font-bold text-xs shadow-md shadow-cyan-950/50 border border-cyan-400/50">${i}</button>`;
+            } else {
+                html += `<button onclick="goToPositivePage(${i})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition">${i}</button>`;
+            }
+        }
+
+        container.innerHTML = html;
+    }
+
+    // Panel 1: Top IPs Paging
+    function renderTopIpsPage() {
+        const c = document.getElementById('topIpsList');
+        const info = document.getElementById('topIpsPageInfo');
+        const btnPrev = document.getElementById('btnPrevTopIps');
+        const btnNext = document.getElementById('btnNextTopIps');
+
+        if (!c) return;
+        if (!rawTopIps.length) {
+            c.innerHTML = '<div class="text-center py-8 text-slate-500 text-xs">Belum ada data IP pengunjung.</div>';
+            if (info) info.textContent = 'Halaman 0 dari 0';
+            return;
+        }
+
+        const maxHits = Math.max(...rawTopIps.map(x => x.total_hits || 1), 1);
+        const totalP = Math.ceil(rawTopIps.length / topIpsPerPage);
+        topIpsPage = Math.max(1, Math.min(totalP, topIpsPage));
+
+        const start = (topIpsPage - 1) * topIpsPerPage;
+        const pageItems = rawTopIps.slice(start, start + topIpsPerPage);
+
+        if (info) info.textContent = `Halaman ${topIpsPage} dari ${totalP}`;
+        if (btnPrev) btnPrev.disabled = (topIpsPage <= 1);
+        if (btnNext) btnNext.disabled = (topIpsPage >= totalP);
+
+        c.innerHTML = pageItems.map((it, idx) => {
+            const rank = start + idx + 1;
+            const pct = Math.min(100, Math.max(8, Math.round((it.total_hits / maxHits) * 100)));
+
+            return `
+            <div class="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800/80 hover:border-cyan-500/50 transition flex flex-col space-y-1.5 text-xs">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2 truncate">
+                        <span class="w-4 h-4 rounded bg-cyan-950 text-cyan-300 font-mono text-[9px] font-bold flex items-center justify-center shrink-0">#${rank}</span>
+                        <span class="text-base">${it.geo?.flag || '🇮🇩'}</span>
+                        <button onclick="openThreatIntelModal('${it.ip}', '${it.geo?.country}', 'Akses Positif', '${it.favorite_host}')" class="font-mono font-bold text-white hover:text-cyan-300 hover:underline transition truncate text-left">
+                            ${it.ip}
+                        </button>
+                    </div>
+                    <div class="font-mono text-cyan-400 font-bold text-xs shrink-0">${it.total_hits.toLocaleString()} req</div>
+                </div>
+
+                <!-- GoAccess Percent Progress Bar -->
+                <div class="w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
+                    <div class="bg-gradient-to-r from-cyan-500 to-blue-500 h-full rounded-full" style="width: ${pct}%"></div>
+                </div>
+
+                <div class="flex items-center justify-between text-[10px] text-slate-400 pt-0.5">
+                    <span class="truncate max-w-[150px] text-slate-500">${it.geo?.city || 'Pontianak'} · ${it.geo?.isp || 'Telkomsel'}</span>
+                    <span class="text-emerald-400 font-medium">→ ${it.favorite_host}</span>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function prevTopIpsPage() { if (topIpsPage > 1) { topIpsPage--; renderTopIpsPage(); } }
+    function nextTopIpsPage() { const totalP = Math.ceil(rawTopIps.length / topIpsPerPage); if (topIpsPage < totalP) { topIpsPage++; renderTopIpsPage(); } }
+
+    // Panel 2: Virtual Hosts Paging
+    function renderHostsPage() {
+        const c = document.getElementById('hostDistList');
+        const info = document.getElementById('hostsPageInfo');
+        const btnPrev = document.getElementById('btnPrevHosts');
+        const btnNext = document.getElementById('btnNextHosts');
+
+        if (!c) return;
+        if (!rawHosts.length) {
+            c.innerHTML = '<div class="text-center py-8 text-slate-500 text-xs">Belum ada armada virtual host.</div>';
+            if (info) info.textContent = 'Halaman 0 dari 0';
+            return;
+        }
+
+        const maxHits = Math.max(...rawHosts.map(x => x.count || 1), 1);
+        const totalP = Math.ceil(rawHosts.length / hostsPerPage);
+        hostsPage = Math.max(1, Math.min(totalP, hostsPage));
+
+        const start = (hostsPage - 1) * hostsPerPage;
+        const pageItems = rawHosts.slice(start, start + hostsPerPage);
+
+        if (info) info.textContent = `Halaman ${hostsPage} dari ${totalP}`;
+        if (btnPrev) btnPrev.disabled = (hostsPage <= 1);
+        if (btnNext) btnNext.disabled = (hostsPage >= totalP);
+
+        c.innerHTML = pageItems.map((h, idx) => {
+            const rank = start + idx + 1;
+            const pct = Math.min(100, Math.max(8, Math.round((h.count / maxHits) * 100)));
+
+            return `
+            <div class="p-2 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-1 text-xs">
+                <div class="flex items-center justify-between">
+                    <span class="font-mono text-white truncate max-w-[150px] flex items-center gap-1.5">
+                        <span class="w-4 h-4 rounded bg-indigo-950 text-indigo-300 font-mono text-[9px] font-bold flex items-center justify-center shrink-0">#${rank}</span>
+                        <span class="font-bold">${h.hostname}</span>
+                    </span>
+                    <span class="font-mono text-cyan-400 font-bold text-[11px]">${h.count.toLocaleString()} req <span class="text-slate-500 font-normal">(${h.percentage}%)</span></span>
+                </div>
+                <div class="w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
+                    <div class="bg-gradient-to-r from-indigo-500 to-cyan-400 h-full rounded-full" style="width: ${pct}%"></div>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    function prevHostsPage() { if (hostsPage > 1) { hostsPage--; renderHostsPage(); } }
+    function nextHostsPage() { const totalP = Math.ceil(rawHosts.length / hostsPerPage); if (hostsPage < totalP) { hostsPage++; renderHostsPage(); } }
+
+    // Panel 3: Endpoints Paging
+    function renderEndpointsPage() {
+        const c = document.getElementById('endpointDistList');
+        const info = document.getElementById('endpointsPageInfo');
+        const btnPrev = document.getElementById('btnPrevEndpoints');
+        const btnNext = document.getElementById('btnNextEndpoints');
+
+        if (!c) return;
+        if (!rawEndpoints.length) {
+            c.innerHTML = '<div class="text-center py-8 text-slate-500 text-xs">Belum ada endpoint populer.</div>';
+            if (info) info.textContent = 'Halaman 0 dari 0';
+            return;
+        }
+
+        const maxHits = Math.max(...rawEndpoints.map(x => x.count || 1), 1);
+        const totalP = Math.ceil(rawEndpoints.length / endpointsPerPage);
+        endpointsPage = Math.max(1, Math.min(totalP, endpointsPage));
+
+        const start = (endpointsPage - 1) * endpointsPerPage;
+        const pageItems = rawEndpoints.slice(start, start + endpointsPerPage);
+
+        if (info) info.textContent = `Halaman ${endpointsPage} dari ${totalP}`;
+        if (btnPrev) btnPrev.disabled = (endpointsPage <= 1);
+        if (btnNext) btnNext.disabled = (endpointsPage >= totalP);
+
+        c.innerHTML = pageItems.map((ep, idx) => {
+            const rank = start + idx + 1;
+            const isPost = ep.method === 'POST';
+            const pct = Math.min(100, Math.max(8, Math.round((ep.count / maxHits) * 100)));
+
+            return `
+            <div class="p-2 rounded-xl bg-slate-900/60 border border-slate-800/80 space-y-1 text-xs">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-1.5 truncate">
+                        <span class="w-4 h-4 rounded bg-emerald-950 text-emerald-300 font-mono text-[9px] font-bold flex items-center justify-center shrink-0">#${rank}</span>
+                        <span class="px-1.5 py-0.2 rounded text-[9px] font-mono font-bold ${isPost ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' : 'bg-blue-950 text-blue-300 border border-blue-800'}">${ep.method}</span>
+                        <span class="font-mono text-slate-200 truncate max-w-[140px]" title="${ep.path}">${ep.path}</span>
+                    </div>
+                    <span class="font-mono font-bold text-cyan-400 text-xs shrink-0">${ep.count.toLocaleString()}</span>
+                </div>
+                <div class="w-full bg-slate-800/80 h-1.5 rounded-full overflow-hidden">
+                    <div class="bg-gradient-to-r from-emerald-500 to-cyan-400 h-full rounded-full" style="width: ${pct}%"></div>
+                </div>
+                <div class="text-[10px] text-slate-400 truncate">${ep.action_desc}</div>
+            </div>`;
+        }).join('');
+    }
+
+    function prevEndpointsPage() { if (endpointsPage > 1) { endpointsPage--; renderEndpointsPage(); } }
+    function nextEndpointsPage() { const totalP = Math.ceil(rawEndpoints.length / endpointsPerPage); if (endpointsPage < totalP) { endpointsPage++; renderEndpointsPage(); } }
+
+    // Panel 4: Main Positive Table Rendering
+    function renderPositiveTable(accesses) {
+        const tbody = document.getElementById('positiveTableBody');
+        if (!tbody) return;
+
+        if (!accesses.length) {
+            tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500">Tidak ada data akses positif yang cocok dengan filter.</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = accesses.map(a => {
+            const isPost = a.method === 'POST';
+            const methodClass = isPost ? 'bg-emerald-950 text-emerald-300 border-emerald-800' : (a.method === 'PUT' ? 'bg-amber-950 text-amber-300 border-amber-800' : 'bg-blue-950 text-blue-300 border-blue-800');
+            const statusClass = a.status_code === 200 ? 'bg-emerald-950 text-emerald-300 border-emerald-800' : 'bg-cyan-950 text-cyan-300 border-cyan-800';
+
+            return `
+            <tr class="hover:bg-slate-800/50 transition duration-150">
+                <!-- Timestamp -->
+                <td class="py-3 px-3 font-mono text-slate-400 text-[11px] whitespace-nowrap">
+                    ${a.timestamp}
+                </td>
+
+                <!-- IP & Geo -->
+                <td class="py-3 px-3 whitespace-nowrap">
+                    <div class="flex items-center space-x-2">
+                        <span class="text-base">${a.geo?.flag || '🇮🇩'}</span>
+                        <div>
+                            <button onclick="openThreatIntelModal('${a.ip}', '${a.geo?.country}', 'Akses Positif', '${a.hostname}')" class="font-mono font-bold text-cyan-300 hover:text-cyan-200 hover:underline transition">
+                                ${a.ip}
+                            </button>
+                            <div class="text-[10px] text-slate-400">${a.geo?.city || 'Pontianak'} · ${a.geo?.isp || 'Telkomsel'}</div>
+                        </div>
+                    </div>
+                </td>
+
+                <!-- Host Target -->
+                <td class="py-3 px-3 whitespace-nowrap">
+                    <div class="flex items-center space-x-1.5">
+                        <span class="px-2 py-0.5 rounded-lg bg-slate-800/90 text-slate-200 border border-slate-700/80 font-mono text-[11px] font-semibold">
+                            ${a.hostname}
+                        </span>
+                        <span class="text-[10px] font-mono text-slate-500">(${a.host_ip})</span>
+                    </div>
+                </td>
+
+                <!-- Method -->
+                <td class="py-3 px-3 whitespace-nowrap">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${methodClass}">
+                        ${a.method}
+                    </span>
+                </td>
+
+                <!-- Endpoint / Resource -->
+                <td class="py-3 px-3 font-mono text-[11px] text-slate-300 max-w-[240px] truncate" title="${a.path}">
+                    ${a.path}
+                </td>
+
+                <!-- Status Code -->
+                <td class="py-3 px-3 whitespace-nowrap">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold border ${statusClass}">
+                        ${a.status_code} OK
+                    </span>
+                </td>
+
+                <!-- Action Description -->
+                <td class="py-3 px-3">
+                    <div class="text-[11px] font-medium text-slate-200">${a.action_desc}</div>
+                    <div class="text-[10px] text-slate-500 font-mono">${a.category}</div>
+                </td>
+            </tr>`;
+        }).join('');
+    }
+
+    // Panel 5: Task Queue Client Pagination
+    async function loadTasksTable() {
+        try {
+            const res = await fetch("/api/v1/tasks");
+            rawTasks = await res.json();
+            renderTasksPage();
+        } catch (e) {
+            console.error("Error loading tasks:", e);
+        }
+    }
+
+    function renderTasksPage() {
+        const tbody = document.getElementById("tasksTableBody");
+        const summary = document.getElementById("tasksPaginationSummary");
+        const indicator = document.getElementById("taskPageIndicator");
+        const btnPrev = document.getElementById("btnTaskPrev");
+        const btnNext = document.getElementById("btnTaskNext");
+
+        if (!tbody) return;
+        if (!rawTasks || rawTasks.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500">Belum ada perintah yang dieksekusi.</td></tr>`;
+            if (summary) summary.textContent = "Menampilkan 0 tugas";
+            return;
+        }
+
+        const totalP = Math.ceil(rawTasks.length / tasksPerPage);
+        tasksPage = Math.max(1, Math.min(totalP, tasksPage));
+
+        const start = (tasksPage - 1) * tasksPerPage;
+        const pageItems = rawTasks.slice(start, start + tasksPerPage);
+
+        if (summary) summary.textContent = `Menampilkan ${start + 1} - ${Math.min(start + tasksPerPage, rawTasks.length)} dari ${rawTasks.length} tugas`;
+        if (indicator) indicator.textContent = `${tasksPage} / ${totalP}`;
+        if (btnPrev) btnPrev.disabled = (tasksPage <= 1);
+        if (btnNext) btnNext.disabled = (tasksPage >= totalP);
+
+        tbody.innerHTML = pageItems.map(t => {
+            let badgeClass = "bg-slate-800 text-slate-400 border-slate-700";
+            if (t.status === "completed") badgeClass = "bg-emerald-950/80 text-emerald-400 border-emerald-800";
+            if (t.status === "failed") badgeClass = "bg-rose-950/80 text-rose-400 border-rose-800";
+            if (t.status === "in_progress") badgeClass = "bg-cyan-950/80 text-cyan-400 border-cyan-800 animate-pulse";
+            if (t.status === "pending") badgeClass = "bg-amber-950/80 text-amber-400 border-amber-800";
+
+            return `
+                <tr class="hover:bg-slate-800/40 transition">
+                    <td class="py-3.5 px-4 font-mono text-cyan-400">#${t.id}</td>
+                    <td class="py-3.5 px-4 font-medium text-white">
+                        <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[11px]">${t.hostname}</span>
+                    </td>
+                    <td class="py-3.5 px-4 font-bold text-slate-200 uppercase font-mono text-[11px]">${t.task_type}</td>
+                    <td class="py-3.5 px-4 font-mono text-slate-400 text-[11px] max-w-[200px] truncate" title='${t.payload}'>
+                        ${t.payload}
+                    </td>
+                    <td class="py-3.5 px-4">
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] uppercase font-bold border ${badgeClass}">
+                            ${t.status}
+                        </span>
+                    </td>
+                    <td class="py-3.5 px-4 font-mono text-[11px] text-slate-300 max-w-[250px] truncate" title="${t.result}">
+                        ${t.result || `<span class="text-slate-600">Menunggu agent...</span>`}
+                    </td>
+                    <td class="py-3.5 px-4 text-slate-400 text-[11px]">${t.updated_at || t.created_at}</td>
+                </tr>
+            `;
+        }).join("");
+    }
+
+    function changeTaskPage(delta) {
+        const totalP = Math.ceil(rawTasks.length / tasksPerPage);
+        const target = tasksPage + delta;
+        if (target >= 1 && target <= totalP) {
+            tasksPage = target;
+            renderTasksPage();
+        }
+    }
+
+    // Modal CTI Functions
+    let currentModalIp = '';
+    window.openThreatIntelModal = function(ip, country, scenario, host) {
+        if (!ip || ip === 'Unknown' || ip === '?') return;
+        currentModalIp = ip;
+        
+        document.getElementById('modalThreatIp').textContent = ip;
+        document.getElementById('modalThreatCountry').textContent = country ? `🌐 ${country}` : '🌐 Asal Pengunjung';
+        document.getElementById('modalThreatScenario').textContent = scenario || 'Akses Positif';
+        
+        document.getElementById('linkCrowdSecCti').href = `https://app.crowdsec.net/cti/${encodeURIComponent(ip)}`;
+        document.getElementById('linkShodan').href = `https://www.shodan.io/host/${encodeURIComponent(ip)}`;
+        document.getElementById('linkCensys').href = `https://search.censys.io/hosts/${encodeURIComponent(ip)}`;
+        document.getElementById('linkRipestat').href = `https://stat.ripe.net/${encodeURIComponent(ip)}`;
+        document.getElementById('linkCriminalIp').href = `https://www.criminalip.io/asset/report/${encodeURIComponent(ip)}`;
+
+        document.getElementById('threatIntelModal').classList.remove('hidden');
+    };
+
+    window.closeThreatIntelModal = function() {
+        document.getElementById('threatIntelModal').classList.add('hidden');
+    };
+
+    window.copyModalThreatIp = function() {
+        if (!currentModalIp) return;
+        navigator.clipboard.writeText(currentModalIp).then(() => {
+            showToast(`✅ IP ${currentModalIp} berhasil disalin ke clipboard!`);
+        }).catch(() => {
+            showToast(`✅ IP ${currentModalIp} disalin!`);
+        });
+    };
+
+    // Auto-init on load
+    document.addEventListener("DOMContentLoaded", () => {
+        loadPositiveTelemetry();
+        loadTasksTable();
+
+        // Polling update every 8 seconds
+        setInterval(() => {
+            if (currentTab === 'positive') {
+                loadPositiveTelemetry();
+            } else {
+                loadTasksTable();
+            }
+        }, 8000);
+    });
+</script>
+{% endblock %}

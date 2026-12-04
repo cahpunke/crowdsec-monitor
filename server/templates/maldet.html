@@ -1,0 +1,1493 @@
+{% extends "base.html" %}
+
+{% block title %}Anti-Malware Maldet + ClamAV & Inotify - CrowdSec Central NOC{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header & Action Bar -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-cardbg via-cardbg to-emerald-950/40 border border-borderbg p-6 rounded-2xl shadow-xl">
+        <div>
+            <div class="flex items-center space-x-3 mb-1">
+                <div class="w-10 h-10 rounded-xl bg-emerald-950 text-emerald-400 border border-emerald-800 flex items-center justify-center shadow-lg shadow-emerald-900/30">
+                    <i class="fa-solid fa-bug-slash text-lg"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-white tracking-tight">Maldet + ClamAV Real-time Inotify Orchestrator</h1>
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-900/40 text-emerald-300 border border-emerald-700/60 font-mono">KERNEL INOTIFY & IPS</span>
+            </div>
+            <p class="text-sm text-slate-400">
+                Pusat deteksi webshell & injeksi PHP real-time berbasis Linux Malware Detect (LMD) dan ClamAV Acceleration Engine dengan integrasi Auto-Ban IP ke CrowdSec & MikroTik.
+            </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- Batch Install / Deploy Button -->
+            <button onclick="openMaldetInstallModal()" class="flex items-center space-x-2 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg shadow-emerald-900/30 transition">
+                <i class="fa-solid fa-cloud-arrow-down text-xs"></i>
+                <span>Deploy / Install</span>
+            </button>
+
+            <!-- Recovery & Cleaning Button -->
+            <button id="btnHeaderRecovery" onclick="openMaldetRecoveryModal()" class="flex items-center space-x-2 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-lg shadow-amber-900/30 transition active:scale-95" title="Pulihkan berkas karantina atau bersihkan injeksi malware & cloaking di seluruh server">
+                <i id="iconHeaderRecovery" class="fa-solid fa-wand-magic-sparkles text-xs"></i>
+                <span id="textHeaderRecovery">Recovery & Cleaning</span>
+            </button>
+
+            <!-- Start Inotify All Button -->
+            <button onclick="triggerBatchAction('monitor_start', 'all')" class="flex items-center space-x-2 bg-cyan-900/50 hover:bg-cyan-800/60 text-cyan-200 text-sm font-medium px-4 py-2.5 rounded-xl border border-cyan-700/60 shadow-md transition" title="Aktifkan inotify monitoring di seluruh 18 server">
+                <i class="fa-solid fa-shield-halved text-cyan-400 text-xs"></i>
+                <span>Aktifkan Inotify Semua Host</span>
+            </button>
+
+            <!-- Scan Web Directory Button -->
+            <button onclick="openMaldetScanModal()" class="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium px-4 py-2.5 rounded-xl border border-slate-700 shadow-md transition">
+                <i class="fa-solid fa-magnifying-glass text-emerald-400 text-xs"></i>
+                <span>Scan Direktori Web</span>
+            </button>
+
+            <!-- Update Signatures Button -->
+            <button onclick="triggerBatchAction('update_sigs', 'all')" class="flex items-center space-x-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-medium px-4 py-2.5 rounded-xl border border-slate-700 shadow-md transition" title="Perbarui database signature LMD dan freshclam">
+                <i class="fa-solid fa-arrows-rotate text-amber-400 text-xs"></i>
+                <span>Update Signature</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- 4 Key Telemetry Metrics Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- Card 1: Inotify Active -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-lg relative overflow-hidden group hover:border-emerald-500/40 transition">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-mono uppercase tracking-wider text-slate-400">Proteksi Inotify</span>
+                <div class="w-8 h-8 rounded-lg bg-emerald-950/60 text-emerald-400 flex items-center justify-center border border-emerald-800/60">
+                    <i class="fa-solid fa-wave-square text-xs"></i>
+                </div>
+            </div>
+            <div class="mt-3 flex items-baseline space-x-2">
+                <span id="statInotifyActive" class="text-3xl font-extrabold text-white">0</span>
+                <span id="statTotalHosts" class="text-sm text-slate-400 font-mono">/ 0 Host</span>
+            </div>
+            <div class="mt-2 text-xs text-emerald-400 flex items-center space-x-1.5 font-medium">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                <span>Real-time Kernel File Watcher</span>
+            </div>
+        </div>
+
+        <!-- Card 2: ClamAV Acceleration -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-lg relative overflow-hidden group hover:border-cyan-500/40 transition">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-mono uppercase tracking-wider text-slate-400">ClamAV Acceleration</span>
+                <div class="w-8 h-8 rounded-lg bg-cyan-950/60 text-cyan-400 flex items-center justify-center border border-cyan-800/60">
+                    <i class="fa-solid fa-bolt text-xs"></i>
+                </div>
+            </div>
+            <div class="mt-3 flex items-baseline space-x-2">
+                <span id="statClamavActive" class="text-3xl font-extrabold text-cyan-400">0</span>
+                <span class="text-sm text-slate-400 font-mono">Server Aktif</span>
+            </div>
+            <div class="mt-2 text-xs text-slate-400 truncate">
+                Engine scanner cepat via <code class="text-cyan-300">clamdscan</code>
+            </div>
+        </div>
+
+        <!-- Card 3: Quarantined Threats -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-lg relative overflow-hidden group hover:border-rose-500/40 transition">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-mono uppercase tracking-wider text-slate-400">Berkas Terkarantina</span>
+                <div class="w-8 h-8 rounded-lg bg-rose-950/60 text-rose-400 flex items-center justify-center border border-rose-800/60">
+                    <i class="fa-solid fa-box-archive text-xs"></i>
+                </div>
+            </div>
+            <div class="mt-3 flex items-baseline space-x-2">
+                <span id="statTotalQuarantine" class="text-3xl font-extrabold text-rose-400">0</span>
+                <span class="text-sm text-slate-400 font-mono">Webshell / Trojan</span>
+            </div>
+            <div class="mt-2 text-xs text-rose-300 flex items-center space-x-1.5">
+                <i class="fa-solid fa-lock text-[10px]"></i>
+                <span>Izin dinonaktifkan (Chmod 0000)</span>
+            </div>
+        </div>
+
+        <!-- Card 4: CrowdSec IPS Sync -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-lg relative overflow-hidden group hover:border-purple-500/40 transition">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-mono uppercase tracking-wider text-slate-400">CrowdSec Auto-Ban</span>
+                <div class="w-8 h-8 rounded-lg bg-purple-950/60 text-purple-400 flex items-center justify-center border border-purple-800/60">
+                    <i class="fa-solid fa-gavel text-xs"></i>
+                </div>
+            </div>
+            <div class="mt-3 flex items-baseline space-x-2">
+                <span id="statAttackerBanned" class="text-3xl font-extrabold text-purple-400">Active</span>
+                <span class="text-sm text-slate-400 font-mono">Global IPS</span>
+            </div>
+            <div class="mt-2 text-xs text-purple-300 flex items-center space-x-1.5">
+                <i class="fa-solid fa-link text-[10px]"></i>
+                <span>Korelasi Log Web + Blokir IP Pelaku</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Navigation Tabs for Maldet -->
+    <div class="flex items-center space-x-2 border-b border-borderbg pb-3">
+        <button onclick="switchTab('tab-hosts')" id="btnTabHosts" class="px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center space-x-2 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300">
+            <i class="fa-solid fa-server text-xs"></i>
+            <span>Daftar Server & Inotify Watcher</span>
+        </button>
+        <button onclick="switchTab('tab-detections')" id="btnTabDetections" class="px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center space-x-2 text-slate-400 hover:text-white hover:bg-slate-800/60">
+            <i class="fa-solid fa-biohazard text-xs"></i>
+            <span>Log Deteksi & Karantina (Vault)</span>
+            <span id="badgeDetectionsCount" class="px-2 py-0.5 text-[10px] rounded-full bg-slate-800 text-slate-300 font-mono">0</span>
+        </button>
+        <button onclick="switchTab('tab-tuning')" id="btnTabTuning" class="px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center space-x-2 text-slate-400 hover:text-white hover:bg-slate-800/60">
+            <i class="fa-solid fa-sliders text-xs"></i>
+            <span>Konfigurasi & Best Practices</span>
+        </button>
+    </div>
+
+    <!-- TAB 1: SERVER INVENTORY & INOTIFY WATCHER -->
+    <div id="tab-hosts" class="space-y-4">
+        <!-- Filter Controls -->
+        <div class="flex flex-wrap items-center justify-between gap-3 bg-cardbg border border-borderbg p-4 rounded-xl">
+            <div class="flex items-center space-x-2">
+                <button onclick="filterHosts('all')" class="host-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white border border-slate-700 active-filter" data-filter="all">Semua Host (18)</button>
+                <button onclick="filterHosts('active')" class="host-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-400 hover:bg-slate-800/80 border border-transparent" data-filter="active">Inotify Aktif</button>
+                <button onclick="filterHosts('uninstalled')" class="host-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-amber-400 hover:bg-slate-800/80 border border-transparent" data-filter="uninstalled">Belum Terpasang</button>
+                <button onclick="filterHosts('hits')" class="host-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-rose-400 hover:bg-slate-800/80 border border-transparent" data-filter="hits">Ditemukan Ancaman</button>
+            </div>
+            <div class="relative w-64">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-500 text-xs"></i>
+                <input type="text" id="hostSearchInput" onkeyup="searchHosts()" placeholder="Cari hostname atau IP..." class="w-full bg-slate-900 border border-slate-700 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500">
+            </div>
+        </div>
+
+        <!-- Hosts Table -->
+        <div class="bg-cardbg border border-borderbg rounded-2xl shadow-xl overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-900/60 border-b border-borderbg text-[11px] font-mono uppercase text-slate-400 tracking-wider">
+                            <th class="py-3 px-4">Host / Server</th>
+                            <th class="py-3 px-4">Engine Maldet</th>
+                            <th class="py-3 px-4">ClamAV Daemon</th>
+                            <th class="py-3 px-4">Inotify Watcher</th>
+                            <th class="py-3 px-4">Karantina</th>
+                            <th class="py-3 px-4">Scan Terakhir</th>
+                            <th class="py-3 px-4 text-right">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="maldetHostsTableBody" class="divide-y divide-borderbg text-xs">
+                        <tr>
+                            <td colspan="7" class="py-8 text-center text-slate-400">
+                                <i class="fa-solid fa-circle-notch fa-spin text-lg text-emerald-400 mb-2"></i>
+                                <p>Memuat telemetri proteksi malware seluruh host...</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 2: DETECTIONS & QUARANTINE VAULT -->
+    <div id="tab-detections" class="space-y-4 hidden">
+        <div class="flex items-center justify-between bg-cardbg border border-borderbg p-4 rounded-xl">
+            <div>
+                <h3 class="text-sm font-bold text-white flex items-center space-x-2">
+                    <i class="fa-solid fa-vault text-rose-400"></i>
+                    <span>Malware Quarantine Vault & Incident Log</span>
+                </h3>
+                <p class="text-xs text-slate-400">Berkas mencurigakan yang diidentifikasi oleh engine inotify real-time.</p>
+        <div class="flex items-center space-x-2">
+            <button id="btnSyncVault" onclick="syncVault()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md flex items-center space-x-1.5 transition">
+                <i class="fa-solid fa-arrows-rotate text-xs" id="iconSyncVault"></i>
+                <span id="textSyncVault">Sinkronisasi Vault Host</span>
+            </button>
+            <button onclick="loadDetections()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium border border-slate-700 flex items-center space-x-1.5">
+                <i class="fa-solid fa-rotate text-xs"></i>
+                <span>Refresh</span>
+            </button>
+        </div>
+
+        <div class="bg-cardbg border border-borderbg rounded-2xl shadow-xl overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-900/60 border-b border-borderbg text-[11px] font-mono uppercase text-slate-400 tracking-wider">
+                            <th class="py-3 px-4">Waktu</th>
+                            <th class="py-3 px-4">Server</th>
+                            <th class="py-3 px-4">Path Berkas Terinfeksi</th>
+                            <th class="py-3 px-4">Signature / Tipe Ancaman</th>
+                            <th class="py-3 px-4">Status Karantina</th>
+                            <th class="py-3 px-4">IP Pelaku (Web Log)</th>
+                            <th class="py-3 px-4 text-right">Respons IPS</th>
+                        </tr>
+                    </thead>
+                    <tbody id="maldetDetectionsTableBody" class="divide-y divide-borderbg text-xs">
+                        <tr>
+                            <td colspan="7" class="py-8 text-center text-slate-400">
+                                <i class="fa-solid fa-shield-halved text-2xl text-emerald-500 mb-2"></i>
+                                <p>Tidak ada riwayat malware yang belum terselesaikan.</p>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- TAB 3: TUNING & CONFIGURATION GUIDE -->
+    <div id="tab-tuning" class="space-y-6 hidden">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Tuning Inotify -->
+            <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-4">
+                <div class="flex items-center space-x-3 text-emerald-400">
+                    <i class="fa-solid fa-microchip text-xl"></i>
+                    <h3 class="text-base font-bold text-white">Kernel Inotify Tuning (Sysctl)</h3>
+                </div>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    Sistem operasi Linux default membatasi jumlah folder yang dapat dipantau (<code class="text-emerald-300">max_user_watches = 8192</code>). Untuk server web dengan ratusan ribu berkas seperti WordPress, batas ini harus ditingkatkan ke 524.288:
+                </p>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 font-mono text-xs text-emerald-400">
+                    sysctl -w fs.inotify.max_user_watches=524288<br>
+                    echo "fs.inotify.max_user_watches = 524288" &gt; /etc/sysctl.d/99-maldet-inotify.conf
+                </div>
+                <p class="text-[11px] text-slate-400">
+                    Skrip instalasi otomatis agent NOC secara otomatis menerapkan konfigurasi ini ke setiap host.
+                </p>
+            </div>
+
+            <!-- Tuning Conf.maldet -->
+            <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-4">
+                <div class="flex items-center space-x-3 text-cyan-400">
+                    <i class="fa-solid fa-gears text-xl"></i>
+                    <h3 class="text-base font-bold text-white">Optimasi conf.maldet & ClamAV Engine</h3>
+                </div>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    Maldet bekerja secara optimal bila dipasangkan dengan ClamAV daemon. Parameter kunci di <code class="text-cyan-300">/usr/local/maldetect/conf.maldet</code>:
+                </p>
+                <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 font-mono text-xs text-slate-300 space-y-1">
+                    <div><span class="text-cyan-400">scan_clamav</span>="1" <span class="text-slate-500"># Aktifkan engine ClamAV</span></div>
+                    <div><span class="text-cyan-400">quarantine_hits</span>="1" <span class="text-slate-500"># Karantina otomatis file webshell</span></div>
+                    <div><span class="text-cyan-400">quarantine_clean</span>="1" <span class="text-slate-500"># Bersihkan injeksi otomatis</span></div>
+                    <div><span class="text-cyan-400">default_monitor_mode</span>="auto (DocumentRoot Apache2)"</div>
+                </div>
+                <p class="text-[11px] text-slate-400">
+                    Fitur ini mendeteksi perubahan berkas dalam waktu &lt; 1 detik setelah diunggah oleh penyerang.
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: DEPLOY & INSTALL MALDET -->
+<div id="maldetInstallModal" style="display: none;" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-lg w-full p-6 shadow-2xl relative space-y-5">
+        <div class="flex items-center justify-between border-b border-borderbg pb-3">
+            <div class="flex items-center space-x-2.5 text-emerald-400">
+                <i class="fa-solid fa-cloud-arrow-down text-lg"></i>
+                <h3 class="text-base font-bold text-white">Deploy Maldet + ClamAV Engine</h3>
+            </div>
+            <button onclick="closeModal('maldetInstallModal')" class="text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="space-y-4 text-xs">
+            <div>
+                <label class="block text-slate-300 font-medium mb-1.5">Target Host Deployment:</label>
+                <select id="deployTargetSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-emerald-500">
+                    <option value="uninstalled">⚡ Seluruh Server Belum Terpasang (Rekomendasi)</option>
+                    <option value="all">🌐 Seluruh Server (18 Host)</option>
+                    {% for h in hosts %}
+                    <option value="{{ h.id }}">{{ h.hostname }} ({{ h.ip_address }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="p-3 bg-emerald-950/30 border border-emerald-900/50 rounded-xl space-y-1.5 text-slate-300">
+                <div class="font-bold text-emerald-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-check text-xs"></i>
+                    <span>Komponen yang diinstal otomatis:</span>
+                </div>
+                <ul class="list-disc list-inside space-y-0.5 text-[11px] text-slate-400">
+                    <li>Package <code class="text-emerald-300">clamav</code> & <code class="text-emerald-300">clamav-daemon</code> untuk akselerasi scan.</li>
+                    <li>Package <code class="text-emerald-300">inotify-tools</code> untuk monitoring event sistem berkas Linux.</li>
+                    <li>Linux Malware Detect (LMD) rfxn versi terbaru dengan auto-quarantine.</li>
+                    <li>Peningkatan watches kernel <code class="text-emerald-300">fs.inotify.max_user_watches = 524288</code>.</li>
+                    <li>Deteksi otomatis & aktivasi inotify pada seluruh <code class="text-emerald-300">DocumentRoot</code> Apache2 (<code class="text-slate-400">/etc/apache2/sites-enabled/</code>).</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="flex items-center justify-end space-x-3 pt-3 border-t border-borderbg">
+            <button onclick="closeModal('maldetInstallModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">Batal</button>
+            <button id="btnExecuteDeploy" onclick="executeDeployMaldet()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-900/30 transition flex items-center space-x-2">
+                <i class="fa-solid fa-play text-xs"></i>
+                <span>Mulai Instalasi</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: SCAN DIRECTORY -->
+<div id="maldetScanModal" style="display: none;" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-lg w-full p-6 shadow-2xl relative space-y-5">
+        <div class="flex items-center justify-between border-b border-borderbg pb-3">
+            <div class="flex items-center space-x-2.5 text-cyan-400">
+                <i class="fa-solid fa-magnifying-glass text-lg"></i>
+                <h3 class="text-base font-bold text-white">Pemindaian Manual Maldet</h3>
+            </div>
+            <button onclick="closeModal('maldetScanModal')" class="text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="space-y-4 text-xs">
+            <div>
+                <label class="block text-slate-300 font-medium mb-1.5">Pilih Target Host:</label>
+                <select id="scanTargetSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-cyan-500">
+                    <option value="all">🌐 Seluruh Server Aktif (18 Host)</option>
+                    {% for h in hosts %}
+                    <option value="{{ h.id }}">{{ h.hostname }} ({{ h.ip_address }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-slate-300 font-medium mb-1.5">Path Direktori yang Dipindai:</label>
+                <input type="text" id="scanPathInput" value="auto" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-cyan-500">
+                <p class="text-[11px] text-slate-500 mt-1">Gunakan <code class="text-cyan-400">auto</code> untuk memindai otomatis seluruh <strong>DocumentRoot Apache2</strong> (/etc/apache2/sites-enabled/) yang aktif di masing-masing host, atau ketik path spesifik (misal: <code class="text-slate-400">/var/www/html/wordpress</code>).</p>
+            </div>
+        </div>
+
+        <div class="flex items-center justify-end space-x-3 pt-3 border-t border-borderbg">
+            <button onclick="closeModal('maldetScanModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">Batal</button>
+            <button id="btnExecuteScan" onclick="executeScanMaldet()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-cyan-600 hover:bg-cyan-500 text-white shadow-lg shadow-cyan-900/30 transition flex items-center space-x-2">
+                <i class="fa-solid fa-radar text-xs"></i>
+                <span>Jalankan Scan</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL: RECOVERY & CLEANING (SURGERY AI) -->
+<div id="maldetRecoveryModal" style="display: none;" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative space-y-5">
+        <div class="flex items-center justify-between border-b border-borderbg pb-3">
+            <div class="flex items-center space-x-2.5 text-purple-400">
+                <i class="fa-solid fa-robot text-lg"></i>
+                <h3 id="recoveryModalTitle" class="text-base font-bold text-white">AI Security Investigator - Bedah & Pemulihan Berkas</h3>
+            </div>
+            <button onclick="closeModal('maldetRecoveryModal')" class="text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- STATE 1: CONFIGURATION FORM -->
+        <div id="recoveryConfigState" class="space-y-4 text-xs">
+            <div>
+                <label class="block text-slate-300 font-medium mb-1.5">Pilih Target Host:</label>
+                <select id="recoveryTargetSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-purple-500">
+                    <option value="all">🌐 Seluruh Server Terinfeksi (All Hosts)</option>
+                    {% for h in hosts %}
+                    <option value="{{ h.id }}">{{ h.hostname }} ({{ h.ip_address }}){% if h.maldet_quarantine_count and h.maldet_quarantine_count > 0 %} ⚠️ ({{ h.maldet_quarantine_count }} terinfeksi){% endif %}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-slate-300 font-medium mb-1.5">Metode Tindakan (Action Mode):</label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <label class="flex items-start p-3 bg-slate-900/80 border border-purple-800/80 rounded-xl cursor-pointer hover:border-purple-500 transition relative">
+                        <input type="radio" name="recoveryMode" value="ai_sanitize" checked class="mt-0.5 mr-2 text-purple-500 focus:ring-0">
+                        <div>
+                            <span class="font-bold text-purple-300 block flex items-center gap-1.5">
+                                <i class="fa-solid fa-brain text-purple-400"></i> 🤖 Bedah AI (Gemini)
+                            </span>
+                            <span class="text-[11px] text-slate-400">Agent AI membedah PHP, buang webshell/injeksi tersembunyi, validasi sintaks <code class="text-purple-300">php -l</code>, dan pulihkan aplikasi tanpa merusak fungsi web.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start p-3 bg-slate-900/80 border border-emerald-800/60 rounded-xl cursor-pointer hover:border-emerald-500 transition">
+                        <input type="radio" name="recoveryMode" value="clean_restore" class="mt-0.5 mr-2 text-emerald-500 focus:ring-0">
+                        <div>
+                            <span class="font-bold text-emerald-300 block">✨ Bersihkan & Pulihkan</span>
+                            <span class="text-[11px] text-slate-400">Sterilkan pola injeksi malware standar (eval, base64 dropper), buat <code class="text-slate-300">.bak</code>, dan kembalikan ke DocumentRoot.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start p-3 bg-slate-900/80 border border-blue-800/60 rounded-xl cursor-pointer hover:border-blue-500 transition">
+                        <input type="radio" name="recoveryMode" value="restore_only" class="mt-0.5 mr-2 text-blue-500 focus:ring-0">
+                        <div>
+                            <span class="font-bold text-blue-300 block">🔄 Pulihkan Asli (Direct)</span>
+                            <span class="text-[11px] text-slate-400">Kembalikan berkas dari karantina apa adanya tanpa modifikasi kode (cocok untuk False Positive).</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-slate-300 font-medium mb-1.5">Target Berkas Spesifik (Opsional):</label>
+                <input type="text" id="recoveryFilePathInput" placeholder="Kosongkan untuk memproses SEMUA file di karantina" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono focus:outline-none focus:border-purple-500">
+                <input type="hidden" id="recoveryQuarFileInput" value="">
+                <p class="text-[11px] text-slate-500 mt-1">Kosongkan kolom ini jika ingin memulihkan/membersihkan seluruh berkas di folder karantina (<code class="text-slate-400">/usr/local/maldetect/quarantine/</code>).</p>
+            </div>
+
+            <div class="p-3 bg-purple-950/20 border border-purple-900/40 rounded-xl space-y-1 text-slate-300">
+                <div class="font-bold text-purple-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-shield text-xs"></i>
+                    <span>Jaminan Keamanan & Rekam Jejak Pemulihan:</span>
+                </div>
+                <p class="text-[11px] text-slate-400 leading-relaxed">
+                    Setiap pemulihan otomatis membuat backup aman <code class="text-amber-300">.bak_ai_timestamp</code> sebelum modifikasi, dan memverifikasi integritas sintaks PHP menggunakan lint compiler agar aplikasi web tidak error 500.
+                </p>
+            </div>
+
+            <div class="flex items-center justify-end space-x-3 pt-3 border-t border-borderbg">
+                <button onclick="closeModal('maldetRecoveryModal')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:bg-slate-800 transition">Batal</button>
+                <button id="btnExecuteRecovery" onclick="executeRecoveryAction()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-lg shadow-purple-900/30 transition flex items-center space-x-2">
+                    <i class="fa-solid fa-play text-xs"></i>
+                    <span id="btnExecuteText">Mulai Bedah & Pulihkan</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- STATE 2: ACTIVE LIVE PROGRESS PIPELINE -->
+        <div id="recoveryProgressState" class="hidden py-4 space-y-5">
+            <div class="flex flex-col items-center justify-center text-center space-y-3">
+                <div class="relative">
+                    <div class="w-16 h-16 rounded-full bg-purple-950/80 border-2 border-purple-500 flex items-center justify-center shadow-lg shadow-purple-900/50">
+                        <i class="fa-solid fa-brain text-2xl text-purple-300 animate-pulse"></i>
+                    </div>
+                    <div class="absolute -inset-1.5 rounded-full border border-purple-400/40 animate-ping"></div>
+                </div>
+                <div>
+                    <h4 class="text-base font-bold text-white mb-1" id="progressTitle">Agent AI Sedang Membedah Berkas...</h4>
+                    <p class="text-xs text-purple-300 font-mono" id="progressSubtitle">Menganalisis indikasi webshell & integritas skrip...</p>
+                </div>
+            </div>
+
+            <!-- Pipeline Visual Steps -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 space-y-3 text-xs font-mono">
+                <div id="pipeStep1" class="flex items-center space-x-3 text-slate-400 transition-all">
+                    <i class="fa-solid fa-circle-notch fa-spin text-purple-400 w-5 text-center text-sm" id="iconStep1"></i>
+                    <div class="flex-1">
+                        <div class="font-bold text-slate-200">1. SSH Remote Extraction</div>
+                        <div class="text-[11px] text-slate-500" id="descStep1">Menghubungkan ke host target & membaca berkas karantina (.info)...</div>
+                    </div>
+                </div>
+
+                <div id="pipeStep2" class="flex items-center space-x-3 text-slate-500 transition-all">
+                    <i class="fa-regular fa-circle text-slate-600 w-5 text-center text-sm" id="iconStep2"></i>
+                    <div class="flex-1">
+                        <div class="font-bold text-slate-400" id="titleStep2">2. Security AST & Behavioral Inspection</div>
+                        <div class="text-[11px] text-slate-600" id="descStep2">Pemeriksaan struktur fungsi, eval, preg_replace /e, & decoder dropper...</div>
+                    </div>
+                </div>
+
+                <div id="pipeStep3" class="flex items-center space-x-3 text-slate-500 transition-all">
+                    <i class="fa-regular fa-circle text-slate-600 w-5 text-center text-sm" id="iconStep3"></i>
+                    <div class="flex-1">
+                        <div class="font-bold text-slate-400" id="titleStep3">3. Gemini AI Surgical Remediation</div>
+                        <div class="text-[11px] text-slate-600" id="descStep3">Membedah & mengamputasi payload jahat tanpa merusak logika aplikasi sah...</div>
+                    </div>
+                </div>
+
+                <div id="pipeStep4" class="flex items-center space-x-3 text-slate-500 transition-all">
+                    <i class="fa-regular fa-circle text-slate-600 w-5 text-center text-sm" id="iconStep4"></i>
+                    <div class="flex-1">
+                        <div class="font-bold text-slate-400" id="titleStep4">4. PHP Syntax Compiler Verification (php -l)</div>
+                        <div class="text-[11px] text-slate-600" id="descStep4">Validasi error sintaks kode steril & pembuatan backup aman .bak_ai...</div>
+                    </div>
+                </div>
+
+                <div id="pipeStep5" class="flex items-center space-x-3 text-slate-500 transition-all">
+                    <i class="fa-regular fa-circle text-slate-600 w-5 text-center text-sm" id="iconStep5"></i>
+                    <div class="flex-1">
+                        <div class="font-bold text-slate-400" id="titleStep5">5. DocumentRoot Deployment & Permission Lockdown</div>
+                        <div class="text-[11px] text-slate-600" id="descStep5">Restorasi ke DocumentRoot dengan hak akses aman (mode 0644, direktori 0755)...</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-center space-x-2 text-[11px] text-slate-500">
+                <i class="fa-solid fa-clock-rotate-left"></i>
+                <span id="progressTimer">Estimasi waktu: 5 - 15 detik...</span>
+            </div>
+        </div>
+
+        <!-- STATE 3: RESULT REPORT CARD -->
+        <div id="recoveryResultState" class="hidden space-y-4 py-1 text-xs">
+            <div id="resultHeaderBadge" class="p-3.5 rounded-xl border flex items-center space-x-3">
+                <!-- Dynamically populated -->
+            </div>
+
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 space-y-3">
+                <div>
+                    <span class="text-[11px] uppercase tracking-wider text-slate-400 font-bold block mb-1">
+                        <i class="fa-solid fa-clipboard-check text-purple-400 mr-1"></i> Ringkasan Investigasi & Rekomendasi AI:
+                    </span>
+                    <p id="resultThreatSummary" class="text-xs text-slate-200 leading-relaxed whitespace-pre-wrap bg-slate-950/60 p-3 rounded-lg border border-slate-800"></p>
+                </div>
+
+                <div id="resultSnippetsBox" class="hidden">
+                    <span class="text-[11px] uppercase tracking-wider text-rose-400 font-bold block mb-1">
+                        <i class="fa-solid fa-bug text-xs mr-1"></i> Potongan Kode Malware yang Terdeteksi & Dihapus:
+                    </span>
+                    <div id="resultSnippetsList" class="bg-black/80 border border-rose-950 rounded-lg p-3 max-h-48 overflow-y-auto text-[11px] font-mono text-rose-300 space-y-1"></div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 text-[11px] font-mono border-t border-slate-800 pt-2 text-slate-400">
+                    <div><span class="text-slate-500">Host Target:</span> <span id="resultHostName" class="text-white font-semibold"></span></div>
+                    <div><span class="text-slate-500">Klasifikasi AI:</span> <span id="resultClassification" class="text-purple-300 font-semibold"></span></div>
+                    <div class="col-span-2 truncate"><span class="text-slate-500">Berkas:</span> <span id="resultFilePath" class="text-slate-200 font-mono"></span></div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end space-x-2 pt-2 border-t border-borderbg">
+                <button onclick="resetRecoveryModalState()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 transition">
+                    <i class="fa-solid fa-arrow-left mr-1"></i> Bedah File Lain
+                </button>
+                <button onclick="closeModalAndReload()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-lg shadow-purple-900/30 transition">
+                    <i class="fa-solid fa-check mr-1"></i> Selesai & Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let maldetHostsData = [];
+
+document.addEventListener("DOMContentLoaded", () => {
+    loadMaldetData();
+    loadDetections();
+    setInterval(loadMaldetData, 30000);
+});
+
+function switchTab(tabId) {
+    document.getElementById("tab-hosts").classList.add("hidden");
+    document.getElementById("tab-detections").classList.add("hidden");
+    document.getElementById("tab-tuning").classList.add("hidden");
+
+    document.getElementById(tabId).classList.remove("hidden");
+
+    // Reset button styles
+    ["btnTabHosts", "btnTabDetections", "btnTabTuning"].forEach(id => {
+        const btn = document.getElementById(id);
+        btn.className = "px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center space-x-2 text-slate-400 hover:text-white hover:bg-slate-800/60";
+    });
+
+    if (tabId === "tab-hosts") {
+        document.getElementById("btnTabHosts").className = "px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center space-x-2 bg-emerald-500/15 border border-emerald-500/30 text-emerald-300";
+    } else if (tabId === "tab-detections") {
+        document.getElementById("btnTabDetections").className = "px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center space-x-2 bg-rose-500/15 border border-rose-500/30 text-rose-300";
+        loadDetections();
+    } else if (tabId === "tab-tuning") {
+        document.getElementById("btnTabTuning").className = "px-4 py-2 rounded-xl text-sm font-semibold transition flex items-center space-x-2 bg-cyan-500/15 border border-cyan-500/30 text-cyan-300";
+    }
+}
+
+async function loadMaldetData() {
+    try {
+        const res = await safeFetchJson("/api/v1/maldet/hosts");
+        if (res && res.status === "ok") {
+            maldetHostsData = res.hosts || [];
+            updateSummaryCards(res.summary);
+            renderHostsTable(maldetHostsData);
+        }
+    } catch (err) {
+        console.error("Gagal memuat data maldet:", err);
+    }
+}
+
+function updateSummaryCards(summary) {
+    if (!summary) return;
+    document.getElementById("statInotifyActive").innerText = summary.inotify_active_count || 0;
+    document.getElementById("statTotalHosts").innerText = `/ ${summary.total_hosts || 0} Host`;
+    document.getElementById("statClamavActive").innerText = summary.clamav_active_count || 0;
+    document.getElementById("statTotalQuarantine").innerText = summary.total_quarantine || 0;
+}
+
+function renderHostsTable(hosts) {
+    const tbody = document.getElementById("maldetHostsTableBody");
+    if (!hosts || hosts.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400">Tidak ada host ditemukan.</td></tr>`;
+        return;
+    }
+
+    tbody.innerHTML = hosts.map(h => {
+        const isInstalled = h.maldet_installed;
+        const isInotify = h.maldet_monitor_active;
+        const isClamav = h.clamav_installed;
+        const quarCount = h.maldet_quarantine_count || 0;
+
+        return `
+            <tr class="hover:bg-slate-800/40 transition host-row" data-hostname="${h.hostname.toLowerCase()}" data-ip="${h.ip_address}" data-installed="${isInstalled}" data-inotify="${isInotify}" data-hits="${quarCount > 0}">
+                <td class="py-3 px-4">
+                    <div class="font-bold text-white flex items-center space-x-2">
+                        <span>${h.hostname}</span>
+                        ${h.status === 'online' ? '<span class="w-2 h-2 rounded-full bg-emerald-400" title="Online"></span>' : '<span class="w-2 h-2 rounded-full bg-slate-600" title="Offline"></span>'}
+                    </div>
+                    <div class="text-[11px] font-mono text-slate-400">${h.ip_address}</div>
+                    ${h.web_paths && h.web_paths.length > 0 ? `
+                        <div class="mt-1 flex flex-wrap gap-1 max-w-xs">
+                            ${h.web_paths.map(wp => `
+                                <span class="px-1.5 py-0.5 rounded text-[9px] font-mono bg-slate-900 text-cyan-300 border border-slate-700/80" title="DocumentRoot Apache2: ${wp}">
+                                    <i class="fa-solid fa-folder text-[8px] text-cyan-500 mr-0.5"></i>${wp.replace('/var/www/html/', '.../').replace('/var/www/', '.../')}
+                                </span>
+                            `).join('')}
+                        </div>
+                    ` : ''}
+                </td>
+                <td class="py-3 px-4">
+                    ${isInstalled ? `
+                        <span class="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950/80 text-emerald-400 border border-emerald-800">
+                            <i class="fa-solid fa-check text-[9px]"></i>
+                            <span>${h.maldet_version || 'LMD Active'}</span>
+                        </span>
+                    ` : `
+                        <span class="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-400 border border-slate-700">
+                            <span>Belum Ada</span>
+                        </span>
+                    `}
+                </td>
+                <td class="py-3 px-4">
+                    ${isClamav ? `
+                        <span class="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-cyan-950/80 text-cyan-400 border border-cyan-800">
+                            <i class="fa-solid fa-bolt text-[9px]"></i>
+                            <span>ClamAV ${h.clamav_version || 'Accelerated'}</span>
+                        </span>
+                    ` : `
+                        <span class="text-slate-500 text-[11px] font-mono">-</span>
+                    `}
+                </td>
+                <td class="py-3 px-4">
+                    ${isInotify ? `
+                        <span class="inline-flex items-center space-x-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700 animate-pulse">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                            <span>INOTIFY AKTIF</span>
+                        </span>
+                    ` : `
+                        <span class="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-amber-400 border border-slate-700">
+                            <i class="fa-solid fa-pause text-[9px]"></i>
+                            <span>Tidak Aktif</span>
+                        </span>
+                    `}
+                </td>
+                <td class="py-3 px-4">
+                    ${quarCount > 0 ? `
+                        <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-950 text-rose-300 border border-rose-800 flex items-center w-max gap-1">
+                            <i class="fa-solid fa-triangle-exclamation text-[9px]"></i>
+                            <span>${quarCount} File</span>
+                        </span>
+                    ` : `
+                        <span class="text-slate-500 font-mono">0</span>
+                    `}
+                </td>
+                <td class="py-3 px-4 font-mono text-[11px]">
+                    ${h.maldet_last_scan ? `
+                        <div class="flex items-center space-x-1.5 text-emerald-400 font-semibold" title="Waktu pemindaian Maldet terakhir: ${h.maldet_last_scan}">
+                            <i class="fa-solid fa-clock-rotate-left text-[10px]"></i>
+                            <span>${h.maldet_last_scan.replace('T', ' ').substring(0, 16)}</span>
+                        </div>
+                    ` : `
+                        <span class="text-slate-500">Belum Pernah</span>
+                    `}
+                </td>
+                <td class="py-3 px-4 text-right">
+                    <div class="flex items-center justify-end space-x-1.5">
+                        ${!isInstalled ? `
+                            <button onclick="triggerSingleInstall(${h.id})" class="px-2.5 py-1 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-[11px] font-semibold transition" title="Instal Maldet + ClamAV di server ini">
+                                <i class="fa-solid fa-cloud-arrow-down mr-1"></i> Instal
+                            </button>
+                        ` : `
+                            ${isInotify ? `
+                                <button onclick="triggerInotifyToggle(${h.id}, 'monitor_stop')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-950/80 text-slate-300 hover:text-rose-300 border border-slate-700 text-[11px] transition" title="Hentikan inotify monitor">
+                                    <i class="fa-solid fa-stop"></i>
+                                </button>
+                            ` : `
+                                <button onclick="triggerInotifyToggle(${h.id}, 'monitor_start')" class="px-2 py-1 rounded-lg bg-emerald-950/80 hover:bg-emerald-800 text-emerald-300 border border-emerald-700 text-[11px] transition" title="Nyalakan inotify monitor">
+                                    <i class="fa-solid fa-play"></i>
+                                </button>
+                            `}
+                            <button onclick="triggerSingleScan(${h.id}, this)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px] transition" title="Scan DocumentRoot Apache2 host ini">
+                                <i class="fa-solid fa-magnifying-glass text-cyan-400 mr-1"></i> Scan
+                            </button>
+                            ${quarCount > 0 ? `
+                                <div class="inline-flex rounded-lg shadow-sm" role="group">
+                                    <button onclick="triggerSingleRecovery(${h.id}, this)" class="px-2.5 py-1 rounded-l-lg bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-[11px] font-semibold transition flex items-center space-x-1.5 shadow-md shadow-amber-900/40 active:scale-95" title="Pulihkan & Bersihkan ${quarCount} berkas karantina di host ini secara langsung (Cepat)">
+                                        <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
+                                        <span>Recovery (${quarCount})</span>
+                                    </button>
+                                    <button onclick="openMaldetRecoveryModal(${h.id})" class="px-2 py-1 rounded-r-lg bg-amber-700 hover:bg-amber-600 text-amber-100 border-l border-amber-800 text-[11px] font-semibold transition active:scale-95" title="Buka Menu Lanjutan Bedah AI">
+                                        <i class="fa-solid fa-gear text-[10px]"></i>
+                                    </button>
+                                </div>
+                            ` : ''}
+                        `}
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+async function loadDetections() {
+    try {
+        const res = await safeFetchJson("/api/v1/maldet/detections");
+        if (res && res.status === "ok") {
+            const list = res.detections || [];
+            document.getElementById("badgeDetectionsCount").innerText = list.length;
+            renderDetectionsTable(list);
+        }
+    } catch (err) {
+        console.error("Gagal memuat log deteksi:", err);
+    }
+}
+
+function renderDetectionsTable(detections) {
+    const tbody = document.getElementById("maldetDetectionsTableBody");
+    if (!detections || detections.length === 0) {
+        tbody.innerHTML = `
+            <tr>
+                <td colspan="7" class="py-8 text-center text-slate-400">
+                    <i class="fa-solid fa-shield-halved text-2xl text-emerald-500 mb-2"></i>
+                    <p>Bersih! Tidak ada malware atau webshell yang terdeteksi.</p>
+                </td>
+            </tr>
+        `;
+        return;
+    }
+
+    tbody.innerHTML = detections.map(d => {
+        const timeStr = d.detected_at ? d.detected_at.replace('T', ' ').substring(0, 19) : '-';
+        const hasIp = !!d.attacker_ip;
+        const isBanned = d.crowdsec_banned;
+
+        return `
+            <tr class="hover:bg-slate-800/40 transition">
+                <td class="py-3 px-4 font-mono text-[11px] text-slate-400 whitespace-nowrap">${timeStr}</td>
+                <td class="py-3 px-4 font-semibold text-white whitespace-nowrap">${d.hostname}</td>
+                <td class="py-3 px-4 font-mono text-rose-300 break-all max-w-xs">${d.file_path}</td>
+                <td class="py-3 px-4 font-mono text-amber-300">${d.signature_name}</td>
+                <td class="py-3 px-4 whitespace-nowrap">
+                    <span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-950 text-rose-300 border border-rose-800">
+                        <i class="fa-solid fa-lock text-[9px]"></i>
+                        <span>Quarantined (0000)</span>
+                    </span>
+                </td>
+                <td class="py-3 px-4 whitespace-nowrap font-mono">
+                    ${hasIp ? `
+                        <div class="flex items-center space-x-1.5">
+                            <span class="text-cyan-400 font-bold">${d.attacker_ip}</span>
+                            ${isBanned ? `
+                                <span class="px-1.5 py-0.2 rounded bg-purple-950 text-purple-300 text-[9px] border border-purple-800 font-mono">BANNED</span>
+                            ` : `
+                                <button onclick="banAttackerIp('${d.attacker_ip}', ${d.id})" class="px-1.5 py-0.5 rounded bg-rose-900 hover:bg-rose-800 text-rose-200 text-[10px] font-semibold transition" title="Blokir IP pelaku di CrowdSec">
+                                    <i class="fa-solid fa-ban text-[9px] mr-0.5"></i> Ban
+                                </button>
+                            `}
+                        </div>
+                    ` : `
+                        <span class="text-slate-500 text-[11px]">N/A</span>
+                    `}
+                </td>
+                <td class="py-3 px-4 text-right whitespace-nowrap">
+                    <div class="flex items-center justify-end space-x-1.5">
+                        <button onclick="openRecoveryModal(${d.host_id}, '${d.hostname}', '${encodeURIComponent(d.file_path)}', '${encodeURIComponent(d.quarantine_path || '')}', 'ai_sanitize')" class="px-2 py-1 rounded-lg bg-purple-950/80 hover:bg-purple-800 text-purple-200 border border-purple-700 text-[11px] font-semibold transition flex items-center space-x-1" title="Bedah dan pulihkan menggunakan Agent AI">
+                            <i class="fa-solid fa-robot text-[10px] text-purple-400"></i>
+                            <span>Bedah AI</span>
+                        </button>
+                        <button onclick="openRecoveryModal(${d.host_id}, '${d.hostname}', '${encodeURIComponent(d.file_path)}', '${encodeURIComponent(d.quarantine_path || '')}', 'restore_only')" class="px-2 py-1 rounded-lg bg-blue-950/80 hover:bg-blue-800 text-blue-200 border border-blue-700 text-[11px] font-semibold transition flex items-center space-x-1" title="Pulihkan berkas dari karantina apa adanya">
+                            <i class="fa-solid fa-rotate-left text-[10px]"></i>
+                            <span>Pulihkan</span>
+                        </button>
+                        <button onclick="deleteConfirmedFile(${d.host_id}, '${d.file_path}')" class="px-2 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-800 text-rose-200 border border-rose-700 text-[11px] font-semibold transition" title="Hapus permanen berkas webshell">
+                            <i class="fa-solid fa-trash-can mr-0.5"></i>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function showToast(type, msg) {
+    let container = document.getElementById("toastContainer");
+    if (!container) {
+        container = document.createElement("div");
+        container.id = "toastContainer";
+        container.className = "fixed bottom-5 right-5 z-50 flex flex-col space-y-2 max-w-sm pointer-events-none";
+        document.body.appendChild(container);
+    }
+    const toast = document.createElement("div");
+    const isErr = (type === "error");
+    const isInfo = (type === "info");
+    const bgClass = isErr ? "bg-rose-950/90 border-rose-700 text-rose-200" :
+                    isInfo ? "bg-cyan-950/90 border-cyan-700 text-cyan-200" :
+                    "bg-emerald-950/90 border-emerald-700 text-emerald-200";
+    const iconClass = isErr ? "fa-circle-xmark text-rose-400" :
+                      isInfo ? "fa-circle-info text-cyan-400" :
+                      "fa-circle-check text-emerald-400";
+
+    toast.className = `pointer-events-auto flex items-start space-x-3 p-3.5 rounded-xl border backdrop-blur-md shadow-2xl transition-all duration-300 transform translate-y-2 opacity-0 text-xs ${bgClass}`;
+    toast.innerHTML = `
+        <i class="fa-solid ${iconClass} text-sm mt-0.5"></i>
+        <div class="flex-1 font-medium leading-relaxed">${msg}</div>
+        <button onclick="this.parentElement.remove()" class="text-slate-400 hover:text-white transition ml-1 text-xs">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+    `;
+    container.appendChild(toast);
+    requestAnimationFrame(() => {
+        toast.classList.remove("translate-y-2", "opacity-0");
+    });
+    setTimeout(() => {
+        toast.classList.add("opacity-0", "translate-y-2");
+        setTimeout(() => toast.remove(), 350);
+    }, 4500);
+}
+
+async function syncVault() {
+    const btn = document.getElementById("btnSyncVault");
+    const icon = document.getElementById("iconSyncVault");
+    const text = document.getElementById("textSyncVault");
+    try {
+        if (icon) icon.classList.add("fa-spin");
+        if (text) text.innerText = "Sinkronisasi Host...";
+        const res = await safeFetchJson("/api/v1/maldet/sync-vault", { method: "POST" });
+        if (res && res.status === "ok") {
+            showToast("info", res.message || "Sinkronisasi vault berhasil");
+            await loadDetections();
+        } else {
+            showToast("error", (res && res.message) || "Gagal sinkronisasi vault.");
+        }
+    } catch (err) {
+        showToast("error", "Kesalahan saat sinkronisasi vault: " + err);
+    } finally {
+        if (icon) icon.classList.remove("fa-spin");
+        if (text) text.innerText = "Sinkronisasi Vault Host";
+    }
+}
+
+// Filter and Search logic
+function filterHosts(type) {
+    document.querySelectorAll(".host-filter-btn").forEach(b => {
+        b.className = "host-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:bg-slate-800/80 border border-transparent";
+    });
+    const activeBtn = document.querySelector(`.host-filter-btn[data-filter="${type}"]`);
+    if (activeBtn) activeBtn.className = "host-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 text-white border border-slate-700 active-filter";
+
+    const rows = document.querySelectorAll(".host-row");
+    rows.forEach(r => {
+        if (type === "all") r.style.display = "";
+        else if (type === "active") r.style.display = (r.getAttribute("data-inotify") === "true") ? "" : "none";
+        else if (type === "uninstalled") r.style.display = (r.getAttribute("data-installed") === "false") ? "" : "none";
+        else if (type === "hits") r.style.display = (r.getAttribute("data-hits") === "true") ? "" : "none";
+    });
+}
+
+function searchHosts() {
+    const q = document.getElementById("hostSearchInput").value.toLowerCase();
+    const rows = document.querySelectorAll(".host-row");
+    rows.forEach(r => {
+        const name = r.getAttribute("data-hostname") || "";
+        const ip = r.getAttribute("data-ip") || "";
+        if (name.includes(q) || ip.includes(q)) {
+            r.style.display = "";
+        } else {
+            r.style.display = "none";
+        }
+    });
+}
+
+// Action Dispatchers
+async function triggerBatchAction(action, target) {
+    if (!confirm(`Konfirmasi jalankan '${action}' ke target '${target}'?`)) return;
+
+    try {
+        const res = await safeFetchJson("/api/v1/maldet/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: action, target: target })
+        });
+        if (res && res.status === "ok") {
+            alert(res.message);
+            loadMaldetData();
+        } else {
+            alert(`Gagal: ${res.message || res.detail || 'Terjadi kesalahan'}`);
+        }
+    } catch (e) {
+        alert(`Error: ${e.message || e}`);
+    }
+}
+
+async function triggerSingleInstall(hostId) {
+    if (!confirm(`Pasang Maldet + ClamAV + Inotify di Host #${hostId}?`)) return;
+    try {
+        const res = await safeFetchJson("/api/v1/maldet/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "install", host_id: hostId })
+        });
+        if (res && res.status === "ok") {
+            alert(res.message);
+            loadMaldetData();
+        } else {
+            alert(`Gagal: ${res.message || res.detail || 'Terjadi kesalahan'}`);
+        }
+    } catch (e) {
+        alert(`Error: ${e.message || e}`);
+    }
+}
+
+async function triggerInotifyToggle(hostId, action) {
+    try {
+        const res = await safeFetchJson("/api/v1/maldet/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: action, host_id: hostId })
+        });
+        if (res && res.status === "ok") {
+            loadMaldetData();
+        } else {
+            alert(`Gagal: ${res.message || res.detail || 'Terjadi kesalahan'}`);
+        }
+    } catch (e) {
+        alert(`Error: ${e.message || e}`);
+    }
+}
+
+async function triggerSingleScan(hostId, btnEl) {
+    let originalHtml = "";
+    if (btnEl) {
+        originalHtml = btnEl.innerHTML;
+        btnEl.disabled = true;
+        btnEl.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin text-cyan-400 mr-1"></i> Scan...`;
+    }
+    try {
+        const res = await safeFetchJson("/api/v1/maldet/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "scan", host_id: hostId, scan_path: "auto" })
+        });
+        if (res && res.status === "ok") {
+            await loadMaldetData();
+            showToast("success", res.message || "Proses scan Maldet berhasil diluncurkan.");
+        } else {
+            showToast("error", `Gagal: ${res.message || res.detail || 'Terjadi kesalahan'}`);
+        }
+    } catch (e) {
+        showToast("error", `Error: ${e.message || e}`);
+    } finally {
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = originalHtml;
+        }
+    }
+}
+
+async function triggerSingleRecovery(hostId, btnEl) {
+    let originalHtml = "";
+    if (btnEl) {
+        originalHtml = btnEl.innerHTML;
+        btnEl.disabled = true;
+        btnEl.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin text-white text-[10px] mr-1"></i> Memulihkan...`;
+    }
+    try {
+        const res = await safeFetchJson("/api/v1/maldet/restore", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                host_id: hostId,
+                restore_all: true,
+                auto_clean: true
+            })
+        });
+        if (res && (res.status === "ok" || res.status === "restored_clean")) {
+            await loadMaldetData();
+            await loadDetections();
+            showToast("success", res.message || "Seluruh berkas karantina berhasil diperiksa isi kodenya & dipulihkan ke DocumentRoot!");
+        } else {
+            showToast("error", `Gagal: ${res.message || res.detail || 'Terjadi kendala saat memulihkan berkas.'}`);
+        }
+    } catch (e) {
+        showToast("error", `Error: ${e.message || e}`);
+    } finally {
+        if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.innerHTML = originalHtml;
+        }
+    }
+}
+
+async function banAttackerIp(ip, detectionId) {
+    if (!confirm(`Blokir IP pelaku ${ip} di seluruh server melalui CrowdSec?`)) return;
+    try {
+        const res = await safeFetchJson(`/api/v1/maldet/autoban?ip=${encodeURIComponent(ip)}&detection_id=${detectionId}`, {
+            method: "POST"
+        });
+        if (res && res.status === "ok") {
+            alert(res.message);
+            loadDetections();
+        } else {
+            alert(`Gagal: ${res.message || res.detail || 'Terjadi kesalahan'}`);
+        }
+    } catch (e) {
+        alert(`Error: ${e.message || e}`);
+    }
+}
+
+async function deleteConfirmedFile(hostId, filePath) {
+    if (!confirm(`HAPUS PERMANEN berkas ${filePath}? Tindakan ini tidak dapat dibatalkan!`)) return;
+    try {
+        const res = await safeFetchJson("/api/v1/wazuh-actions/delete-file", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ host_id: hostId, file_path: filePath })
+        });
+        if (res && res.status === "ok") {
+            alert(res.message);
+            loadDetections();
+        } else {
+            alert(`Gagal: ${res.message || res.detail || 'Terjadi kesalahan'}`);
+        }
+    } catch (e) {
+        alert(`Error: ${e.message || e}`);
+    }
+}
+
+// Modal management
+// Modal management
+function openMaldetInstallModal() {
+    const m = document.getElementById("maldetInstallModal");
+    if (m) {
+        m.classList.remove("hidden");
+        m.style.display = "flex";
+    }
+}
+function openMaldetScanModal() {
+    const m = document.getElementById("maldetScanModal");
+    if (m) {
+        m.classList.remove("hidden");
+        m.style.display = "flex";
+    }
+}
+// Visual Progress & Step Tracker
+let recoveryProgressTimer = null;
+
+function setStepStatus(stepNum, status, text = null) {
+    const stepEl = document.getElementById(`pipeStep${stepNum}`);
+    const iconEl = document.getElementById(`iconStep${stepNum}`);
+    const descEl = document.getElementById(`descStep${stepNum}`);
+    if (!stepEl || !iconEl) return;
+
+    if (text && descEl) descEl.innerText = text;
+
+    if (status === 'active') {
+        stepEl.className = "flex items-center space-x-3 text-purple-300 transition-all font-bold";
+        iconEl.className = "fa-solid fa-circle-notch fa-spin text-purple-400 w-5 text-center text-sm";
+    } else if (status === 'done') {
+        stepEl.className = "flex items-center space-x-3 text-emerald-400 transition-all";
+        iconEl.className = "fa-solid fa-circle-check text-emerald-400 w-5 text-center text-sm";
+    } else if (status === 'error') {
+        stepEl.className = "flex items-center space-x-3 text-rose-400 transition-all font-bold";
+        iconEl.className = "fa-solid fa-circle-xmark text-rose-400 w-5 text-center text-sm";
+    } else {
+        stepEl.className = "flex items-center space-x-3 text-slate-500 transition-all";
+        iconEl.className = "fa-regular fa-circle text-slate-600 w-5 text-center text-sm";
+    }
+}
+
+function resetRecoveryModalState() {
+    if (recoveryProgressTimer) {
+        clearInterval(recoveryProgressTimer);
+        recoveryProgressTimer = null;
+    }
+    document.getElementById("recoveryConfigState").classList.remove("hidden");
+    document.getElementById("recoveryProgressState").classList.add("hidden");
+    document.getElementById("recoveryResultState").classList.add("hidden");
+}
+
+function closeModalAndReload() {
+    closeModal("maldetRecoveryModal");
+    resetRecoveryModalState();
+    loadDetections();
+    loadMaldetData();
+}
+
+function openRecoveryModal(hostId = null, hostname = '', encodedFilePath = '', encodedQuarPath = '', defaultMode = 'ai_sanitize') {
+    resetRecoveryModalState();
+
+    const select = document.getElementById("recoveryTargetSelect");
+    if (select) {
+        if (hostId) {
+            select.value = hostId.toString();
+        } else {
+            select.value = "all";
+        }
+    }
+
+    const filePath = encodedFilePath ? decodeURIComponent(encodedFilePath) : '';
+    const quarPath = encodedQuarPath ? decodeURIComponent(encodedQuarPath) : '';
+    const fpInput = document.getElementById("recoveryFilePathInput");
+    if (fpInput) fpInput.value = filePath;
+    const qpInput = document.getElementById("recoveryQuarFileInput");
+    if (qpInput) qpInput.value = quarPath;
+
+    const radio = document.querySelector(`input[name="recoveryMode"][value="${defaultMode}"]`);
+    if (radio) radio.checked = true;
+
+    // Adjust button text and title
+    const btnText = document.getElementById("btnExecuteText");
+    const modalTitle = document.getElementById("recoveryModalTitle");
+    if (hostId === null || hostId === "all" || !hostId) {
+        if (modalTitle) modalTitle.innerText = "🛠️ Recovery & Cleaning - Orkestrator Seluruh Server";
+        if (btnText) btnText.innerText = "Jalankan Pembersihan Massal";
+    } else if (defaultMode === 'ai_sanitize') {
+        if (modalTitle) modalTitle.innerText = `🤖 AI Security Investigator - Bedah Berkas (${hostname || 'Host #' + hostId})`;
+        if (btnText) btnText.innerText = "Mulai Bedah AI & Pulihkan";
+    } else if (defaultMode === 'restore_only') {
+        if (modalTitle) modalTitle.innerText = `🔄 Pemulihan Berkas Karantina (${hostname || 'Host #' + hostId})`;
+        if (btnText) btnText.innerText = "Jalankan Pemulihan Asli";
+    } else {
+        if (modalTitle) modalTitle.innerText = `✨ Pembersihan & Pemulihan Berkas (${hostname || 'Host #' + hostId})`;
+        if (btnText) btnText.innerText = "Bersihkan & Pulihkan";
+    }
+
+    const modal = document.getElementById("maldetRecoveryModal");
+    if (modal) {
+        modal.classList.remove("hidden");
+        modal.style.display = "flex";
+    }
+}
+
+function openMaldetRecoveryModal(hostId = null, defaultPath = '') {
+    if (!hostId) {
+        const btn = document.getElementById("btnHeaderRecovery");
+        const icon = document.getElementById("iconHeaderRecovery");
+        if (btn) btn.classList.add("ring-2", "ring-amber-400");
+        if (icon) icon.classList.add("fa-spin");
+        setTimeout(() => {
+            if (btn) btn.classList.remove("ring-2", "ring-amber-400");
+            if (icon) icon.classList.remove("fa-spin");
+        }, 600);
+    }
+
+    openRecoveryModal(hostId, '', defaultPath ? encodeURIComponent(defaultPath) : '', '', 'clean_restore');
+}
+
+function closeModal(id) {
+    const el = document.getElementById(id);
+    if (el) {
+        el.classList.add("hidden");
+        el.style.display = "none";
+    }
+    if (id === 'maldetRecoveryModal') resetRecoveryModalState();
+}
+
+async function executeRecoveryAction() {
+    const targetVal = document.getElementById("recoveryTargetSelect").value;
+    const mode = document.querySelector('input[name="recoveryMode"]:checked').value;
+    const filePath = document.getElementById("recoveryFilePathInput").value.trim();
+    const quarPath = document.getElementById("recoveryQuarFileInput").value.trim();
+    const isAiSanitize = (mode === "ai_sanitize");
+    const autoClean = (mode === "clean_restore");
+
+    // Switch view to active live progress state
+    document.getElementById("recoveryConfigState").classList.add("hidden");
+    document.getElementById("recoveryProgressState").classList.remove("hidden");
+    document.getElementById("recoveryResultState").classList.add("hidden");
+
+    // Set contextual step descriptions
+    if (targetVal === "all") {
+        document.getElementById("progressTitle").innerText = "Orkestrator Sedang Membersihkan Seluruh Host...";
+        document.getElementById("progressSubtitle").innerText = "Mengirim instruksi dekontaminasi ke 18 host terpantau...";
+        document.getElementById("descStep1").innerText = "Menghubungi 18 Server Target via Antigravity API Orchestrator...";
+        document.getElementById("titleStep2").innerText = "2. Remote Vault Quarantine Audit";
+        document.getElementById("descStep2").innerText = "Memeriksa folder karantina LMD di seluruh host...";
+        document.getElementById("titleStep3").innerText = "3. Auto-Cleaning & Decoupling Malware";
+        document.getElementById("descStep3").innerText = "Mensterilkan pola webshell & backdoor dropper...";
+        document.getElementById("titleStep4").innerText = "4. Automated Safety Backup (.bak)";
+        document.getElementById("descStep4").innerText = "Menyimpan salinan arsip sebelum modifikasi berkas...";
+        document.getElementById("titleStep5").innerText = "5. Database Telemetry & Vault Synchronization";
+        document.getElementById("descStep5").innerText = "Memperbarui data insiden & status karantina terkini...";
+    } else {
+        document.getElementById("progressTitle").innerText = "Agent AI Sedang Membedah Berkas...";
+        document.getElementById("progressSubtitle").innerText = "Menganalisis indikasi webshell & integritas skrip...";
+        document.getElementById("descStep1").innerText = "Menghubungkan ke host target & membaca berkas karantina (.info)...";
+        document.getElementById("titleStep2").innerText = "2. Security AST & Behavioral Inspection";
+        document.getElementById("descStep2").innerText = "Pemeriksaan struktur fungsi, eval, preg_replace /e, & decoder dropper...";
+        document.getElementById("titleStep3").innerText = "3. Gemini AI Surgical Remediation";
+        document.getElementById("descStep3").innerText = "Membedah & mengamputasi payload jahat tanpa merusak logika aplikasi sah...";
+        document.getElementById("titleStep4").innerText = "4. PHP Syntax Compiler Verification (php -l)";
+        document.getElementById("descStep4").innerText = "Validasi error sintaks kode steril & pembuatan backup aman .bak_ai...";
+        document.getElementById("titleStep5").innerText = "5. DocumentRoot Deployment & Permission Lockdown";
+        document.getElementById("descStep5").innerText = "Restorasi ke DocumentRoot dengan hak akses aman (mode 0644, direktori 0755)...";
+    }
+
+    // Initialize pipeline steps
+    setStepStatus(1, 'active');
+    setStepStatus(2, 'pending');
+    setStepStatus(3, 'pending');
+    setStepStatus(4, 'pending');
+    setStepStatus(5, 'pending');
+
+    let elapsed = 0;
+    const timerEl = document.getElementById("progressTimer");
+    if (timerEl) timerEl.innerText = "Estimasi waktu: 5 - 15 detik...";
+
+    recoveryProgressTimer = setInterval(() => {
+        elapsed += 1;
+        if (elapsed === 2) {
+            setStepStatus(1, 'done');
+            setStepStatus(2, 'active');
+        } else if (elapsed === 4) {
+            setStepStatus(2, 'done');
+            setStepStatus(3, 'active');
+        } else if (elapsed === 7) {
+            setStepStatus(3, 'done');
+            setStepStatus(4, 'active');
+        }
+        if (timerEl) timerEl.innerText = `Sedang memproses... (${elapsed} detik)`;
+    }, 1000);
+
+    try {
+        let res;
+        if (targetVal === "all") {
+            res = await safeFetchJson("/api/v1/maldet/action", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    action: (mode === "restore_only") ? "restore_all" : "clean_all",
+                    target: "all"
+                })
+            });
+        } else {
+            res = await safeFetchJson("/api/v1/maldet/restore", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    host_id: parseInt(targetVal),
+                    file_path: filePath || null,
+                    target_file: filePath || null,
+                    quarantine_file: quarPath || null,
+                    auto_clean: autoClean || isAiSanitize,
+                    ai_sanitize: isAiSanitize,
+                    restore_all: !filePath
+                })
+            });
+        }
+
+        clearInterval(recoveryProgressTimer);
+        recoveryProgressTimer = null;
+
+        // Complete steps visually
+        setStepStatus(1, 'done');
+        setStepStatus(2, 'done');
+        setStepStatus(3, 'done');
+        setStepStatus(4, 'done');
+        setStepStatus(5, 'done');
+
+        // Small delay so user sees full completion before showing result
+        await new Promise(r => setTimeout(r, 600));
+
+        // Switch to result card
+        document.getElementById("recoveryProgressState").classList.add("hidden");
+        document.getElementById("recoveryResultState").classList.remove("hidden");
+
+        const targetSelect = document.getElementById("recoveryTargetSelect");
+        const selectedHostText = targetSelect.options[targetSelect.selectedIndex]?.text || `Host #${targetVal}`;
+        document.getElementById("resultHostName").innerText = selectedHostText;
+        document.getElementById("resultFilePath").innerText = filePath || "Seluruh berkas karantina";
+
+        const badgeBox = document.getElementById("resultHeaderBadge");
+        const threatSummaryEl = document.getElementById("resultThreatSummary");
+        const snippetsBox = document.getElementById("resultSnippetsBox");
+        const snippetsList = document.getElementById("resultSnippetsList");
+        const classEl = document.getElementById("resultClassification");
+
+        classEl.innerText = res.classification || (res.status === "blocked" ? "STANDALONE_WEBSHELL" : (res.status === "restored_clean" ? "CLEAN_FALSE_POSITIVE" : (res.status === "error" ? "ERROR" : "RECOVERED")));
+        threatSummaryEl.innerText = res.threat_summary || res.message || "Tindakan pemulihan selesai dieksekusi.";
+
+        // Injected snippets render
+        if (res.injected_snippets && Array.isArray(res.injected_snippets) && res.injected_snippets.length > 0) {
+            snippetsBox.classList.remove("hidden");
+            snippetsList.innerHTML = res.injected_snippets.map((snip, idx) => `
+                <div class="p-1.5 bg-rose-950/40 border border-rose-900/50 rounded mb-1">
+                    <span class="text-rose-400 font-bold text-[10px]">Snippet #${idx + 1}:</span>
+                    <pre class="mt-0.5 whitespace-pre-wrap break-all text-[10px] text-rose-200">${escapeHtml(snip)}</pre>
+                </div>
+            `).join('');
+        } else {
+            snippetsBox.classList.add("hidden");
+            snippetsList.innerHTML = '';
+        }
+
+        if (res.status === "blocked" || res.classification === "STANDALONE_WEBSHELL") {
+            badgeBox.className = "p-3.5 rounded-xl border border-rose-800 bg-rose-950/60 flex items-center space-x-3 text-rose-200";
+            badgeBox.innerHTML = `
+                <div class="w-10 h-10 rounded-xl bg-rose-900/80 border border-rose-700 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-shield-halved text-rose-400 text-lg"></i>
+                </div>
+                <div>
+                    <h4 class="font-bold text-white text-sm">WEBSHELL MURNI (PEMULIHAN DIBLOKIR)</h4>
+                    <p class="text-[11px] text-rose-300">Agent AI mengidentifikasi berkas ini 100% sebagai pintu belakang (Backdoor). Pemulihan ke DocumentRoot dicegah agar server tidak diretas kembali.</p>
+                </div>
+            `;
+        } else if (res.status === "restored_clean" || res.classification === "CLEAN_FALSE_POSITIVE") {
+            badgeBox.className = "p-3.5 rounded-xl border border-emerald-800 bg-emerald-950/60 flex items-center space-x-3 text-emerald-200";
+            badgeBox.innerHTML = `
+                <div class="w-10 h-10 rounded-xl bg-emerald-900/80 border border-emerald-700 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+                </div>
+                <div>
+                    <h4 class="font-bold text-white text-sm">BERKAS SAH (FALSE POSITIVE) - TELAH DIPULIHKAN</h4>
+                    <p class="text-[11px] text-emerald-300">Berkas terverifikasi aman dan tidak mengandung malware. Telah dipulihkan dengan izin aman (mode 0644).</p>
+                </div>
+            `;
+        } else if (res.status === "ok") {
+            if (targetVal === "all") {
+                badgeBox.className = "p-3.5 rounded-xl border border-emerald-800 bg-emerald-950/60 flex items-center space-x-3 text-emerald-200";
+                badgeBox.innerHTML = `
+                    <div class="w-10 h-10 rounded-xl bg-emerald-900/80 border border-emerald-700 flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-wand-magic-sparkles text-emerald-400 text-lg"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-white text-sm">ORKESTRASI PEMBERSIHAN BERHASIL DIJALANKAN</h4>
+                        <p class="text-[11px] text-emerald-300">${escapeHtml(res.message || 'Instruksi pembersihan & recovery berhasil disebarkan ke seluruh host via SSH.')}</p>
+                    </div>
+                `;
+            } else {
+                badgeBox.className = "p-3.5 rounded-xl border border-purple-800 bg-purple-950/60 flex items-center space-x-3 text-purple-200";
+                badgeBox.innerHTML = `
+                    <div class="w-10 h-10 rounded-xl bg-purple-900/80 border border-purple-700 flex items-center justify-center flex-shrink-0">
+                        <i class="fa-solid fa-wand-magic-sparkles text-purple-400 text-lg"></i>
+                    </div>
+                    <div>
+                        <h4 class="font-bold text-white text-sm">BEDAH AI SUKSES - BERKAS STERIL DIPULIHKAN</h4>
+                        <p class="text-[11px] text-purple-300">Payload jahat berhasil dieksisi, verifikasi sintaks PHP lolos uji, dan berkas steril telah dikembalikan ke DocumentRoot.</p>
+                    </div>
+                `;
+            }
+        } else if (res.status === "error") {
+            badgeBox.className = "p-3.5 rounded-xl border border-rose-800 bg-rose-950/60 flex items-center space-x-3 text-rose-200";
+            badgeBox.innerHTML = `
+                <div class="w-10 h-10 rounded-xl bg-rose-900/80 border border-rose-700 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation text-rose-400 text-lg"></i>
+                </div>
+                <div>
+                    <h4 class="font-bold text-white text-sm">GAGAL / KENDALA PEMULIHAN</h4>
+                    <p class="text-[11px] text-rose-300">${escapeHtml(res.message || 'Terjadi kendala saat memulihkan berkas.')}</p>
+                </div>
+            `;
+        } else {
+            badgeBox.className = "p-3.5 rounded-xl border border-amber-800 bg-amber-950/60 flex items-center space-x-3 text-amber-200";
+            badgeBox.innerHTML = `
+                <div class="w-10 h-10 rounded-xl bg-amber-900/80 border border-amber-700 flex items-center justify-center flex-shrink-0">
+                    <i class="fa-solid fa-triangle-exclamation text-amber-400 text-lg"></i>
+                </div>
+                <div>
+                    <h4 class="font-bold text-white text-sm">INFORMASI PEMULIHAN</h4>
+                    <p class="text-[11px] text-amber-300">${escapeHtml(res.message || 'Proses selesai dengan catatan.')}</p>
+                </div>
+            `;
+        }
+
+        // Refresh underlying lists
+        loadDetections();
+        loadMaldetData();
+
+    } catch (e) {
+        if (recoveryProgressTimer) {
+            clearInterval(recoveryProgressTimer);
+            recoveryProgressTimer = null;
+        }
+        setStepStatus(1, 'error');
+        alert("Kesalahan saat mengeksekusi aksi: " + (e.message || e));
+        resetRecoveryModalState();
+    }
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    return text
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+async function restoreDetectionItem(hostId, encodedFilePath, autoClean) {
+    openRecoveryModal(hostId, '', encodedFilePath, '', autoClean ? 'clean_restore' : 'restore_only');
+}
+
+async function executeDeployMaldet() {
+    const targetVal = document.getElementById("deployTargetSelect").value;
+    let payload = { action: "install" };
+    if (targetVal === "uninstalled" || targetVal === "all") {
+        payload.target = targetVal;
+    } else {
+        payload.host_id = parseInt(targetVal);
+    }
+
+    closeModal("maldetInstallModal");
+    try {
+        const res = await safeFetchJson("/api/v1/maldet/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        if (res && res.status === "ok") {
+            alert(res.message);
+            loadMaldetData();
+        } else {
+            alert(`Gagal: ${res.message || res.detail || 'Terjadi kesalahan'}`);
+        }
+    } catch (e) {
+        alert(`Error: ${e.message || e}`);
+    }
+}
+
+async function executeScanMaldet() {
+    const btn = document.getElementById("btnExecuteScan");
+    const originalText = btn ? btn.innerHTML : "";
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin mr-2"></i> Memulai Scan...`;
+    }
+    const targetVal = document.getElementById("scanTargetSelect").value;
+    const pathVal = document.getElementById("scanPathInput").value.trim() || "auto";
+    let payload = { action: "scan", scan_path: pathVal };
+    if (targetVal === "all") {
+        payload.target = "all";
+    } else {
+        payload.host_id = parseInt(targetVal);
+    }
+
+    try {
+        const res = await safeFetchJson("/api/v1/maldet/action", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+        });
+        closeModal("maldetScanModal");
+        if (res && res.status === "ok") {
+            await loadMaldetData();
+            showToast("success", res.message || "Pemindaian Maldet dimulai di server sasaran.");
+        } else {
+            showToast("error", `Gagal: ${res.message || res.detail || 'Terjadi kesalahan'}`);
+        }
+    } catch (e) {
+        showToast("error", `Error: ${e.message || e}`);
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    }
+}
+</script>
+{% endblock %}

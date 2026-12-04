@@ -1,0 +1,329 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header Banner: AiSOC Detection Rules & Noise Tuning -->
+    <div class="bg-gradient-to-r from-slate-900 via-purple-950/20 to-slate-900 border border-purple-500/30 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+        <div class="absolute -right-10 -bottom-10 w-64 h-64 bg-purple-500/5 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+            <div class="space-y-1">
+                <div class="flex items-center space-x-3">
+                    <div class="h-11 w-11 rounded-2xl bg-gradient-to-tr from-purple-600 via-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-purple-900/40 text-white">
+                        <i class="fa-solid fa-sliders text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-xl font-bold text-white tracking-tight">Detection Rules & Noise Tuning Overlay</h1>
+                            <span class="px-2.5 py-0.5 rounded-full bg-purple-950 text-purple-300 border border-purple-700 text-[10px] font-mono font-bold">AiSOC TUNING</span>
+                        </div>
+                        <p class="text-xs text-slate-400">
+                            Katalog aturan deteksi multi-layer (CrowdSec, Wazuh, ModSecurity, Maldet) dengan lapisan supresi noise false-positive terdokumentasi.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <button onclick="openAddTuningModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-semibold font-mono transition flex items-center space-x-2 shadow-lg shadow-purple-950/50">
+                    <i class="fa-solid fa-plus text-purple-200"></i>
+                    <span>Tambah Aturan Supresi</span>
+                </button>
+                <button onclick="loadDetectionRules()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold font-mono transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toggle View Tabs -->
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3 flex-wrap gap-3">
+        <div class="flex items-center gap-2">
+            <button onclick="switchRuleView('tuning')" id="btnTabTuning" class="px-4 py-2 rounded-xl text-xs font-mono font-bold bg-purple-950 text-purple-300 border border-purple-700 transition flex items-center gap-2">
+                <i class="fa-solid fa-filter-circle-xmark"></i>
+                <span>Active Noise Suppression Overlays</span>
+            </button>
+            <button onclick="switchRuleView('catalog')" id="btnTabCatalog" class="px-4 py-2 rounded-xl text-xs font-mono font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition flex items-center gap-2">
+                <i class="fa-solid fa-book-bookmark"></i>
+                <span>Detection Rules Catalog</span>
+            </button>
+        </div>
+        <div class="text-xs text-slate-400 font-mono">
+            AiSOC Principle: <strong class="text-purple-400">Tuning applied after match with logged rationale</strong>
+        </div>
+    </div>
+
+    <!-- View 1: Active Noise Suppression Overlays Table -->
+    <div id="tuningViewSection" class="bg-cardbg border border-borderbg rounded-2xl shadow-xl overflow-hidden space-y-3">
+        <div class="p-4 border-b border-slate-800/80 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white font-mono flex items-center gap-2">
+                <i class="fa-solid fa-shield-halved text-purple-400"></i>
+                Active Suppression & Noise Filters
+            </h3>
+            <span class="text-xs text-slate-500 font-mono">Meredam alert tanpa mengubah engine bawaan</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-900/90 text-slate-400 border-b border-slate-800 uppercase font-mono text-[11px]">
+                    <tr>
+                        <th class="py-3 px-4">Rule Target</th>
+                        <th class="py-3 px-4">Engine</th>
+                        <th class="py-3 px-4">Tipe Supresi</th>
+                        <th class="py-3 px-4">Nilai Cocok (Match Value)</th>
+                        <th class="py-3 px-4">Alasan Analis (Rationale)</th>
+                        <th class="py-3 px-4">Dibuat Oleh</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="tuningTableBody" class="divide-y divide-slate-800/60 text-slate-200 font-sans">
+                    <tr>
+                        <td colspan="7" class="py-12 text-center text-slate-500">
+                            <i class="fa-solid fa-spinner fa-spin text-purple-400 mr-2 text-base"></i> Memuat aturan supresi...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- View 2: Detection Rules Catalog Table -->
+    <div id="catalogViewSection" class="bg-cardbg border border-borderbg rounded-2xl shadow-xl overflow-hidden space-y-3 hidden">
+        <div class="p-4 border-b border-slate-800/80 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white font-mono flex items-center gap-2">
+                <i class="fa-solid fa-cubes-stacked text-cyan-400"></i>
+                Cross-Layer Detection Signatures
+            </h3>
+            <span class="text-xs text-slate-500 font-mono">Armada deteksi CrowdSec, Wazuh, ModSec CRS & Maldet</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-900/90 text-slate-400 border-b border-slate-800 uppercase font-mono text-[11px]">
+                    <tr>
+                        <th class="py-3 px-4">Signature ID</th>
+                        <th class="py-3 px-4">Nama Skenario / Aturan</th>
+                        <th class="py-3 px-4">Sumber Engine</th>
+                        <th class="py-3 px-4">MITRE ATT&CK Tactic</th>
+                        <th class="py-3 px-4">Engine State</th>
+                        <th class="py-3 px-4 text-right">Aksi Cepat</th>
+                    </tr>
+                </thead>
+                <tbody id="catalogTableBody" class="divide-y divide-slate-800/60 text-slate-200 font-sans">
+                    <tr>
+                        <td colspan="6" class="py-12 text-center text-slate-500">
+                            <i class="fa-solid fa-spinner fa-spin text-cyan-400 mr-2 text-base"></i> Memuat katalog rules...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Modal: Tambah Aturan Supresi -->
+<div id="addTuningModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-purple-500/40 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-filter-circle-xmark text-purple-400"></i>
+                Buat Noise Suppression Overlay
+            </h3>
+            <button onclick="closeAddTuningModal()" class="text-slate-400 hover:text-white">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form onsubmit="submitAddTuningRule(event)" class="space-y-3.5 text-xs">
+            <div>
+                <label class="block text-slate-400 font-mono mb-1">Rule ID *</label>
+                <input type="text" id="tuneRuleId" placeholder="Contoh: crowdsecurity/http-probing atau wazuh/100052" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-purple-500 font-mono" required />
+            </div>
+
+            <div>
+                <label class="block text-slate-400 font-mono mb-1">Nama Aturan *</label>
+                <input type="text" id="tuneRuleName" placeholder="Contoh: Filter Traffic Administratif SIAKAD" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-purple-500 font-mono" required />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-400 font-mono mb-1">Engine Sumber</label>
+                    <select id="tuneSourceSystem" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono">
+                        <option value="crowdsec">CrowdSec</option>
+                        <option value="wazuh">Wazuh HIDS</option>
+                        <option value="modsec">ModSecurity WAF</option>
+                        <option value="maldet">Maldet LMD</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-400 font-mono mb-1">Tipe Supresi</label>
+                    <select id="tuneSuppressionType" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono">
+                        <option value="ip_match">IP / Subnet CIDR</option>
+                        <option value="host_match">Hostname Server</option>
+                        <option value="uri_pattern">URI Pattern Path</option>
+                        <option value="disable_rule">Nonaktifkan Rule</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-slate-400 font-mono mb-1">Nilai Cocok (Match Value) *</label>
+                <input type="text" id="tuneMatchValue" placeholder="172.1.5.0/24 atau /api/healthz" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-purple-500 font-mono" required />
+            </div>
+
+            <div>
+                <label class="block text-slate-400 font-mono mb-1">Alasan Analis (Mandatory Rationale) *</label>
+                <textarea id="tuneReason" rows="2.5" placeholder="Jelaskan mengapa supresi ini aman dan diperlukan..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white focus:outline-none focus:border-purple-500 font-mono" required></textarea>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <button type="button" onclick="closeAddTuningModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium">Batal</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold font-mono shadow-md">Simpan Supresi</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+async function loadDetectionRules() {
+    const tuneBody = document.getElementById('tuningTableBody');
+    const catBody = document.getElementById('catalogTableBody');
+    if (tuneBody) tuneBody.innerHTML = '<tr><td colspan="7" class="py-12 text-center text-slate-500"><i class="fa-solid fa-spinner fa-spin text-purple-400 mr-2"></i> Memuat data...</td></tr>';
+
+    try {
+        const res = await fetch('/api/v1/detection-rules');
+        const data = await res.json();
+        if (data.status !== 'success') throw new Error(data.detail || 'Failed');
+
+        // Render Suppression Overlay
+        if (tuneBody) {
+            if (!data.suppression_overlay || data.suppression_overlay.length === 0) {
+                tuneBody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-500">Belum ada aturan supresi aktif. Klik "Tambah Aturan Supresi" di atas.</td></tr>';
+            } else {
+                tuneBody.innerHTML = data.suppression_overlay.map(t => `
+                    <tr class="hover:bg-slate-800/40 transition">
+                        <td class="py-3 px-4 font-mono font-bold text-purple-400">${t.rule_id}</td>
+                        <td class="py-3 px-4 uppercase font-mono text-[10px] text-slate-400">${t.source_system}</td>
+                        <td class="py-3 px-4">
+                            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] font-mono border border-slate-700">${t.suppression_type}</span>
+                        </td>
+                        <td class="py-3 px-4 font-mono font-semibold text-cyan-400">${t.match_value}</td>
+                        <td class="py-3 px-4 max-w-xs truncate text-slate-300" title="${t.reason}">${t.reason}</td>
+                        <td class="py-3 px-4 text-slate-400 font-mono text-[11px]">${t.created_by}</td>
+                        <td class="py-3 px-4 text-right">
+                            <button onclick="deleteTuningRule(${t.id})" class="text-rose-400 hover:text-rose-300 p-1" title="Hapus Supresi">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        // Render Rules Catalog
+        if (catBody) {
+            catBody.innerHTML = data.rules.map(r => `
+                <tr class="hover:bg-slate-800/40 transition">
+                    <td class="py-3 px-4 font-mono font-bold text-white">${r.id}</td>
+                    <td class="py-3 px-4 font-medium text-slate-300">${r.name}</td>
+                    <td class="py-3 px-4 uppercase font-mono text-[10px] text-slate-400">${r.source}</td>
+                    <td class="py-3 px-4">
+                        <span class="px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 text-[10px] font-mono">${r.category}</span>
+                    </td>
+                    <td class="py-3 px-4">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">ACTIVE</span>
+                    </td>
+                    <td class="py-3 px-4 text-right">
+                        <button onclick="prefillTuningModal('${r.id}', '${r.name.replace(/'/g, "\\'")}', '${r.source}')" class="px-2.5 py-1 rounded-lg bg-purple-950 hover:bg-purple-900 text-purple-300 border border-purple-700/60 font-mono text-[11px] transition">
+                            <i class="fa-solid fa-filter-circle-xmark mr-1"></i>Tune
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+    } catch(e) {
+        if (tuneBody) tuneBody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-rose-400">Error: ${e.message}</td></tr>`;
+    }
+}
+
+function switchRuleView(view) {
+    const btnTun = document.getElementById('btnTabTuning');
+    const btnCat = document.getElementById('btnTabCatalog');
+    const secTun = document.getElementById('tuningViewSection');
+    const secCat = document.getElementById('catalogViewSection');
+
+    if (view === 'tuning') {
+        btnTun.className = "px-4 py-2 rounded-xl text-xs font-mono font-bold bg-purple-950 text-purple-300 border border-purple-700 transition flex items-center gap-2";
+        btnCat.className = "px-4 py-2 rounded-xl text-xs font-mono font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition flex items-center gap-2";
+        secTun.classList.remove('hidden');
+        secCat.classList.add('hidden');
+    } else {
+        btnTun.className = "px-4 py-2 rounded-xl text-xs font-mono font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition flex items-center gap-2";
+        btnCat.className = "px-4 py-2 rounded-xl text-xs font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-700 transition flex items-center gap-2";
+        secTun.classList.add('hidden');
+        secCat.classList.remove('hidden');
+    }
+}
+
+function openAddTuningModal() { document.getElementById('addTuningModal').classList.remove('hidden'); }
+function closeAddTuningModal() { document.getElementById('addTuningModal').classList.add('hidden'); }
+
+function prefillTuningModal(ruleId, ruleName, source) {
+    document.getElementById('tuneRuleId').value = ruleId;
+    document.getElementById('tuneRuleName').value = ruleName;
+    document.getElementById('tuneSourceSystem').value = source;
+    openAddTuningModal();
+}
+
+async function submitAddTuningRule(e) {
+    e.preventDefault();
+    const rule_id = document.getElementById('tuneRuleId').value.trim();
+    const rule_name = document.getElementById('tuneRuleName').value.trim();
+    const source_system = document.getElementById('tuneSourceSystem').value;
+    const suppression_type = document.getElementById('tuneSuppressionType').value;
+    const match_value = document.getElementById('tuneMatchValue').value.trim();
+    const reason = document.getElementById('tuneReason').value.trim();
+
+    try {
+        const res = await fetch('/api/v1/detection-rules/tuning', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ rule_id, rule_name, source_system, suppression_type, match_value, reason })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            showToast(data.message, 'success');
+            closeAddTuningModal();
+            loadDetectionRules();
+        } else {
+            showToast(data.detail || 'Gagal menambahkan aturan supresi', 'error');
+        }
+    } catch(e) {
+        showToast('Error: ' + e.message, 'error');
+    }
+}
+
+async function deleteTuningRule(id) {
+    if (!confirm('Hapus aturan supresi ini? Aturan deteksi akan kembali memicu alert secara penuh.')) return;
+    try {
+        const res = await fetch(`/api/v1/detection-rules/tuning/${id}`, {
+            method: 'DELETE'
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            showToast(data.message, 'success');
+            loadDetectionRules();
+        } else {
+            showToast(data.detail || 'Gagal menghapus aturan supresi', 'error');
+        }
+    } catch(e) {
+        showToast('Error: ' + e.message, 'error');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadDetectionRules();
+});
+</script>
+{% endblock %}

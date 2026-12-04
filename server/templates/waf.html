@@ -1,0 +1,1386 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Action Bar -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-cardbg p-5 rounded-2xl border border-borderbg shadow-sm">
+        <div class="flex items-center space-x-3">
+            <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-amber-600 to-rose-600 flex items-center justify-center text-white shadow-lg shadow-rose-900/30">
+                <i class="fa-solid fa-shield-virus text-xl"></i>
+            </div>
+            <div>
+                <div class="flex items-center space-x-2">
+                    <h1 class="text-xl font-bold text-white tracking-tight">ModSecurity Web WAF & Tuning Manager</h1>
+                    <span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-950 text-amber-400 border border-amber-800 font-mono font-semibold">OWASP CRS v3/v4</span>
+                </div>
+                <p class="text-xs text-slate-400 mt-0.5">Inspeksi Web Application Firewall Apache2, baca log live false-positive 403, dan aktivasi profil perlindungan aplikasi kampus</p>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-2">
+            <button onclick="openWafWhitelistModal()" class="flex items-center space-x-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-md shadow-cyan-950/40 transition">
+                <i class="fa-solid fa-filter-circle-xmark text-xs"></i>
+                <span>Whitelist Rule ID Manual</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Application CRS Profiles -->
+    <div>
+        <h2 class="text-sm font-semibold text-slate-300 uppercase tracking-wider mb-3 flex items-center space-x-2">
+            <i class="fa-solid fa-shapes text-cyan-400 text-xs"></i>
+            <span>Template Profil Pengecualian Aturan Aplikasi Kampus (Anti False-Positive)</span>
+        </h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            
+            <!-- Moodle E-Learning Profile -->
+            <div class="bg-cardbg border border-amber-500/40 p-5 rounded-2xl shadow-sm space-y-3 hover:border-amber-400 transition relative overflow-hidden">
+                <div class="absolute -right-3 -bottom-3 text-amber-500/10 text-6xl pointer-events-none">
+                    <i class="fa-solid fa-graduation-cap"></i>
+                </div>
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-8 h-8 rounded-lg bg-amber-950 text-amber-400 flex items-center justify-center border border-amber-800">
+                            <i class="fa-solid fa-chalkboard-user text-xs"></i>
+                        </span>
+                        <span class="font-bold text-white text-sm">Moodle LMS</span>
+                    </div>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-800 font-bold">E-LEARNING</span>
+                </div>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    Mengecualikan rule XSS HTML injection pada editor Atto/TinyMCE (<code class="text-amber-300">/course/edit.php</code>), upload berkas draft/pluginfile, dan evaluasi anomali 949110.
+                </p>
+                <div class="pt-2 border-t border-borderbg flex justify-between items-center text-xs">
+                    <span class="font-mono text-[10px] text-slate-400">Rules: 941160, 941100, 949110</span>
+                    <button onclick="applyWafProfilePrompt('moodle', 'Moodle LMS (E-Learning)')" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-500 text-white rounded-lg text-xs font-medium transition shadow-sm shadow-amber-950">
+                        Terapkan ke Host
+                    </button>
+                </div>
+            </div>
+
+            <!-- OJS Profile -->
+            <div class="bg-cardbg border border-borderbg p-5 rounded-2xl shadow-sm space-y-3 hover:border-cyan-500/40 transition">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-8 h-8 rounded-lg bg-blue-950 text-blue-400 flex items-center justify-center border border-blue-800">
+                            <i class="fa-solid fa-book-open text-xs"></i>
+                        </span>
+                        <span class="font-bold text-white text-sm">Open Journal</span>
+                    </div>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-blue-950 text-blue-400 border border-blue-800">OJS</span>
+                </div>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    Mengecualikan rule SQLi & XSS false-positive saat editor/penulis mengunggah naskah PDF dan mengisi abstrak panjang di <code class="text-blue-300">/workflow/</code>.
+                </p>
+                <div class="pt-2 border-t border-borderbg flex justify-between items-center text-xs">
+                    <span class="font-mono text-[10px] text-slate-400">Rules: 942100, 941100, 920420</span>
+                    <button onclick="applyWafProfilePrompt('ojs', 'Open Journal Systems (OJS)')" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-medium transition">
+                        Terapkan ke Host
+                    </button>
+                </div>
+            </div>
+
+            <!-- WordPress Profile -->
+            <div class="bg-cardbg border border-borderbg p-5 rounded-2xl shadow-sm space-y-3 hover:border-cyan-500/40 transition">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-8 h-8 rounded-lg bg-indigo-950 text-indigo-400 flex items-center justify-center border border-indigo-800">
+                            <i class="fa-brands fa-wordpress text-xs"></i>
+                        </span>
+                        <span class="font-bold text-white text-sm">WordPress Portal</span>
+                    </div>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-400 border border-indigo-800">CMS</span>
+                </div>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    Mengecualikan rule inbound anomaly score pada Gutenberg REST API (<code class="text-cyan-400">/wp-json/</code>) dan media upload di <code class="text-cyan-400">/wp-admin/</code>.
+                </p>
+                <div class="pt-2 border-t border-borderbg flex justify-between items-center text-xs">
+                    <span class="font-mono text-[10px] text-slate-400">Rules: 949110, 980130, 920230</span>
+                    <button onclick="applyWafProfilePrompt('wordpress', 'WordPress Portal')" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium transition">
+                        Terapkan ke Host
+                    </button>
+                </div>
+            </div>
+
+            <!-- SIAKAD / SPMB Profile -->
+            <div class="bg-cardbg border border-borderbg p-5 rounded-2xl shadow-sm space-y-3 hover:border-cyan-500/40 transition">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-8 h-8 rounded-lg bg-emerald-950 text-emerald-400 flex items-center justify-center border border-emerald-800">
+                            <i class="fa-solid fa-graduation-cap text-xs"></i>
+                        </span>
+                        <span class="font-bold text-white text-sm">SIAKAD & SPMB</span>
+                    </div>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-400 border border-emerald-800">AKADEMIK</span>
+                </div>
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    Mencegah pemblokiran dosen saat input nilai mahasiswa massal, approval KRS, dan formulir pendaftaran mahasiswa baru.
+                </p>
+                <div class="pt-2 border-t border-borderbg flex justify-between items-center text-xs">
+                    <span class="font-mono text-[10px] text-slate-400">Rules: 942100, 941100, 930110</span>
+                    <button onclick="applyWafProfilePrompt('siakad', 'SIAKAD & SPMB')" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-xs font-medium transition">
+                        Terapkan ke Host
+                    </button>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- NEW: Live Apache2 / ModSecurity Log Inspector & Smart Bypass -->
+    <!-- ========================================================= -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-5">
+        
+        <!-- Header & Host Selector -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-borderbg">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-rose-950/80 text-rose-400 border border-rose-800 flex items-center justify-center shadow-lg shadow-rose-950/30">
+                    <i class="fa-solid fa-file-shield text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center space-x-2">
+                        <h2 class="text-base font-bold text-white tracking-tight">Inspeksi Log Apache2 / ModSecurity 403 & Smart Bypass</h2>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800 font-mono font-semibold flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                            <span>Live Error Log</span>
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-400">Baca log Apache2 real-time yang memblokir dosen/user (403 Forbidden) dan bypass path URL false-positive dalam 1 klik</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center space-x-2 bg-darkbg border border-borderbg rounded-xl px-3 py-1.5">
+                    <i class="fa-solid fa-server text-cyan-400 text-xs"></i>
+                    <select id="logHostSelect" onchange="fetchApacheModsecLogs()" class="bg-transparent text-xs text-slate-200 focus:outline-none cursor-pointer">
+                        <option value="15" selected>elearning (172.1.5.78)</option>
+                        <option value="2">upgripnk.ac.id (172.1.5.32)</option>
+                        <option value="3">server-siakad (172.1.5.56)</option>
+                        <option value="4">OJS (172.1.5.95)</option>
+                        <option value="5">spmb (172.1.5.4)</option>
+                        <option value="6">tracer (172.1.5.9)</option>
+                        <option value="18">teap (172.1.5.43)</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center rounded-xl bg-darkbg border border-borderbg p-1 text-xs" id="logFilterPills">
+                    <button onclick="setLogFilter('all')" id="btnFilterAll" class="px-2.5 py-1 rounded-lg font-medium text-xs bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition">Semua</button>
+                    <button onclick="setLogFilter('blocked')" id="btnFilterBlocked" class="px-2.5 py-1 rounded-lg font-medium text-xs text-slate-400 hover:text-rose-300 transition">Hanya 403 (Blocked)</button>
+                    <button onclick="setLogFilter('warning')" id="btnFilterWarning" class="px-2.5 py-1 rounded-lg font-medium text-xs text-slate-400 hover:text-amber-300 transition">Hanya Warning</button>
+                </div>
+
+                <button onclick="fetchApacheModsecLogs()" class="flex items-center space-x-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition" title="Tarik Log Terkini">
+                    <i class="fa-solid fa-rotate text-cyan-400" id="logRefreshIcon"></i>
+                    <span>Tarik Log</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Telemetry Summary Badges -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs" id="logTelemetryCards">
+            <div class="bg-darkbg/80 border border-borderbg p-3 rounded-xl flex items-center justify-between">
+                <div>
+                    <span class="text-slate-500 block text-[11px]">Total Log Terbaca</span>
+                    <span class="text-lg font-bold text-white font-mono" id="statTotalLog">0</span>
+                </div>
+                <i class="fa-solid fa-list-check text-slate-600 text-xl"></i>
+            </div>
+            <div class="bg-red-950/20 border border-red-900/40 p-3 rounded-xl flex items-center justify-between">
+                <div>
+                    <span class="text-red-400/80 block text-[11px]">403 Forbidden (Blocked)</span>
+                    <span class="text-lg font-bold text-rose-400 font-mono" id="statBlocked">0</span>
+                </div>
+                <i class="fa-solid fa-ban text-rose-500 text-xl"></i>
+            </div>
+            <div class="bg-darkbg/80 border border-borderbg p-3 rounded-xl flex items-center justify-between">
+                <div>
+                    <span class="text-slate-500 block text-[11px]">Top URL Terblokir</span>
+                    <span class="text-xs font-bold text-cyan-300 font-mono truncate max-w-[140px] block" id="statTopUri">-</span>
+                </div>
+                <i class="fa-solid fa-link text-cyan-600 text-lg"></i>
+            </div>
+            <div class="bg-darkbg/80 border border-borderbg p-3 rounded-xl flex items-center justify-between">
+                <div>
+                    <span class="text-slate-500 block text-[11px]">Top Rule Pemicu</span>
+                    <span class="text-xs font-bold text-amber-400 font-mono block" id="statTopRule">-</span>
+                </div>
+                <i class="fa-solid fa-triangle-exclamation text-amber-600 text-lg"></i>
+            </div>
+        </div>
+
+        <!-- Search Bar for Log Events -->
+        <div class="relative w-full">
+            <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs text-slate-500"></i>
+            <input type="text" id="logSearchInput" onkeyup="filterLogTable()" placeholder="Cari URL path (/course/edit.php), IP klien, Rule ID (941160), atau parameter..." class="w-full bg-darkbg border border-borderbg rounded-xl pl-8 pr-3 py-2 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-cyan-500">
+        </div>
+
+        <!-- Live ModSec Logs Table -->
+        <div class="overflow-x-auto rounded-xl border border-borderbg">
+            <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-darkbg text-slate-400 uppercase font-mono text-[10px] border-b border-borderbg tracking-wider">
+                    <tr>
+                        <th class="py-3 px-3.5">Waktu</th>
+                        <th class="py-3 px-3.5">Status</th>
+                        <th class="py-3 px-3.5">IP Klien</th>
+                        <th class="py-3 px-3.5">URL Path Terdeteksi</th>
+                        <th class="py-3 px-3.5">Rule ID & Kategori</th>
+                        <th class="py-3 px-3.5">Field / Parameter Pemicu</th>
+                        <th class="py-3 px-3.5 text-right">Aksi Cepat</th>
+                    </tr>
+                </thead>
+                <tbody id="apacheLogsTableBody" class="divide-y divide-borderbg bg-slate-950/40">
+                    <tr>
+                        <td colspan="7" class="py-8 text-center text-slate-500">
+                            <i class="fa-solid fa-circle-notch fa-spin text-lg text-cyan-400 mb-2"></i>
+                            <p>Menghubungkan ke server dan membaca log Apache2...</p>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Pagination Controls for Apache ModSec Logs -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 px-4 py-3 bg-darkbg border border-borderbg rounded-xl text-xs text-slate-400">
+            <div class="flex items-center space-x-2">
+                <span>Tampilkan:</span>
+                <select id="logPageSize" onchange="changeLogPageSize(this.value)" class="bg-cardbg border border-borderbg rounded-lg px-2.5 py-1 text-slate-200 text-xs focus:outline-none focus:border-cyan-500 cursor-pointer">
+                    <option value="10" selected>10 baris</option>
+                    <option value="25">25 baris</option>
+                    <option value="50">50 baris</option>
+                    <option value="100">100 baris</option>
+                </select>
+                <span id="logPaginationInfo" class="text-slate-400 font-mono ml-2">Menampilkan 0 log</span>
+            </div>
+            <div class="flex items-center space-x-1" id="logPaginationNav">
+                <!-- Dynamically populated page buttons -->
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Hosts ModSec Matrix -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+                <h3 class="text-base font-bold text-white flex items-center space-x-2">
+                    <i class="fa-solid fa-server text-cyan-400"></i>
+                    <span>Status Proteksi ModSecurity per Server Web</span>
+                </h3>
+                <p class="text-xs text-slate-400">Kelola mode kerja SecRuleEngine (On / DetectionOnly / Off) tanpa login SSH</p>
+            </div>
+            <button onclick="loadWafStatus()" class="p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs border border-slate-700 transition" title="Refresh">
+                <i class="fa-solid fa-rotate"></i>
+            </button>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-darkbg/70 text-slate-400 uppercase font-mono text-[11px] border-b border-borderbg">
+                    <tr>
+                        <th class="py-3 px-4">Nama Host</th>
+                        <th class="py-3 px-4">IP Address</th>
+                        <th class="py-3 px-4">Status ModSec</th>
+                        <th class="py-3 px-4">Ban Aktif WAF</th>
+                        <th class="py-3 px-4">Last Heartbeat</th>
+                        <th class="py-3 px-4 text-right">SecRuleEngine Mode</th>
+                    </tr>
+                </thead>
+                <tbody id="wafHostsTableBody" class="divide-y divide-borderbg">
+                    <tr><td colspan="6" class="py-6 text-center text-slate-500">Memuat status ModSecurity server...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- WAF Hosts Pagination Footer -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-borderbg text-xs text-slate-400 font-mono">
+            <div>
+                Menampilkan <span id="wafHostsStart" class="text-white font-bold">0</span>-<span id="wafHostsEnd" class="text-white font-bold">0</span> dari <span id="wafHostsTotal" class="text-white font-bold">0</span> server web
+            </div>
+            <div class="flex items-center space-x-2">
+                <button type="button" onclick="changeWafHostsPage(-1)" id="btnPrevWafHosts" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300 transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-chevron-left text-[10px]"></i> Sebelumnya
+                </button>
+                <span class="px-3 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-semibold">
+                    Halaman <span id="wafHostsPageNum" class="text-cyan-400 font-bold">1</span> / <span id="wafHostsTotalPages">1</span>
+                </span>
+                <button type="button" onclick="changeWafHostsPage(1)" id="btnNextWafHosts" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300 transition flex items-center gap-1.5 shadow-sm">
+                    Selanjutnya <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Recent ModSec Attacks Table -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-sm space-y-4">
+        <h3 class="text-base font-bold text-white flex items-center space-x-2">
+            <i class="fa-solid fa-fire text-rose-400"></i>
+            <span>Log Deteksi Serangan ModSecurity Terbaru (CrowdSec Banned)</span>
+        </h3>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+                <thead class="bg-darkbg/70 text-slate-400 uppercase font-mono text-[11px] border-b border-borderbg">
+                    <tr>
+                        <th class="py-3 px-4">Waktu</th>
+                        <th class="py-3 px-4">Target Server</th>
+                        <th class="py-3 px-4">IP Penyerang</th>
+                        <th class="py-3 px-4">Skenario</th>
+                        <th class="py-3 px-4">Durasi</th>
+                        <th class="py-3 px-4 text-right">Tindakan Cepat</th>
+                    </tr>
+                </thead>
+                <tbody id="wafEventsTableBody" class="divide-y divide-borderbg">
+                    <tr><td colspan="6" class="py-6 text-center text-slate-500">Memuat log deteksi ModSecurity...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- WAF Events Pagination Footer -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-borderbg text-xs text-slate-400 font-mono">
+            <div>
+                Menampilkan <span id="wafEventsStart" class="text-white font-bold">0</span>-<span id="wafEventsEnd" class="text-white font-bold">0</span> dari <span id="wafEventsTotal" class="text-white font-bold">0</span> log serangan
+            </div>
+            <div class="flex items-center space-x-2">
+                <button type="button" onclick="changeWafEventsPage(-1)" id="btnPrevWafEvents" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300 transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-chevron-left text-[10px]"></i> Sebelumnya
+                </button>
+                <span class="px-3 py-1 rounded-lg bg-slate-900 border border-slate-800 text-slate-300 font-semibold">
+                    Halaman <span id="wafEventsPageNum" class="text-rose-400 font-bold">1</span> / <span id="wafEventsTotalPages">1</span>
+                </span>
+                <button type="button" onclick="changeWafEventsPage(1)" id="btnNextWafEvents" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-40 disabled:cursor-not-allowed text-slate-300 transition flex items-center gap-1.5 shadow-sm">
+                    Selanjutnya <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL 1: Smart 1-Click Bypass Path (Anti False-Positive) -->
+<!-- ========================================================= -->
+<div id="wafSmartBypassModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative max-h-[95vh] overflow-y-auto">
+        <button onclick="closeSmartBypassModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+        
+        <div class="flex items-center space-x-3 mb-4">
+            <div class="w-11 h-11 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-600 text-white flex items-center justify-center shadow-lg shadow-cyan-950/50">
+                <i class="fa-solid fa-bolt text-lg"></i>
+            </div>
+            <div>
+                <h3 class="text-lg font-bold text-white tracking-tight">Smart 1-Click WAF Path Bypass</h3>
+                <p class="text-xs text-slate-400">Bypass evaluasi anomali ModSecurity / CRS khusus untuk path URL yang memblokir user yang sah</p>
+            </div>
+        </div>
+
+        <form id="smartBypassForm" onsubmit="submitSmartBypass(event)" class="space-y-4 text-xs">
+            
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">Target Host Server</label>
+                    <input type="text" id="sbHostName" readonly class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-slate-300 font-mono font-bold">
+                    <input type="hidden" id="sbHostId">
+                </div>
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">URL Path yang Terblokir</label>
+                    <input type="text" id="sbUriPath" onkeyup="updateBypassPreview()" class="w-full bg-slate-900 border border-cyan-500/50 rounded-xl px-3 py-2 text-cyan-300 font-mono font-bold focus:outline-none" required>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">Rule ID Pemicu</label>
+                    <input type="text" id="sbRuleId" onkeyup="updateBypassPreview()" class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-amber-300 font-mono font-bold focus:outline-none" required>
+                </div>
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">Operator Pencocokan Path</label>
+                    <select id="sbMatchType" onchange="updateBypassPreview()" class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-slate-200 focus:outline-none">
+                        <option value="endsWith" selected>@endsWith (Sesuai Akhiran File)</option>
+                        <option value="beginsWith">@beginsWith (Awalan Direktori)</option>
+                        <option value="contains">@contains (Mengandung String)</option>
+                        <option value="rx">@rx (RegEx Pattern)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-400 font-semibold mb-1">Parameter Input (Opsional)</label>
+                    <input type="text" id="sbTargetParam" onkeyup="updateBypassPreview()" placeholder="ARGS:summary_editor[text]" class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-slate-300 font-mono focus:outline-none">
+                </div>
+            </div>
+
+            <!-- Bypass Mode Strategy -->
+            <div>
+                <label class="block text-slate-300 font-semibold mb-1.5">Pilihan Strategi Pengecualian (Bypass Strategy)</label>
+                <div class="space-y-2">
+                    <label class="flex items-start space-x-2.5 p-2.5 rounded-xl border border-cyan-500/50 bg-cyan-950/20 cursor-pointer hover:bg-cyan-950/30 transition">
+                        <input type="radio" name="sbBypassMode" value="path_all_rules" checked onchange="updateBypassPreview()" class="mt-0.5 text-cyan-500 focus:ring-0">
+                        <div>
+                            <span class="font-bold text-cyan-300 block text-xs">1. Bypass Evaluasi Anomali & Rule pada Path Ini (Sangat Direkomendasikan)</span>
+                            <span class="text-slate-400 text-[11px] block mt-0.5">Melewati rule 949110 (403 block) dan Rule ID pemicu khusus untuk URL path ini. Menjamin user tidak akan pernah 403 Forbidden lagi saat submit form.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start space-x-2.5 p-2.5 rounded-xl border border-slate-700 bg-slate-900/60 cursor-pointer hover:bg-slate-900 transition">
+                        <input type="radio" name="sbBypassMode" value="path_target_param" onchange="updateBypassPreview()" class="mt-0.5 text-cyan-500 focus:ring-0">
+                        <div>
+                            <span class="font-bold text-slate-200 block text-xs">2. Bypass Khusus Parameter Input Tertentu (<code class="text-amber-400 font-mono text-[10px]" id="labelTargetParam">ARGS:field</code>)</span>
+                            <span class="text-slate-400 text-[11px] block mt-0.5">Hanya mengabaikan pemeriksaan XSS/SQLi pada kolom/field teks tertentu, namun parameter lain tetap diproteksi ketat.</span>
+                        </div>
+                    </label>
+
+                    <label class="flex items-start space-x-2.5 p-2.5 rounded-xl border border-slate-700 bg-slate-900/60 cursor-pointer hover:bg-slate-900 transition">
+                        <input type="radio" name="sbBypassMode" value="path_specific_rule" onchange="updateBypassPreview()" class="mt-0.5 text-cyan-500 focus:ring-0">
+                        <div>
+                            <span class="font-bold text-slate-200 block text-xs">3. Bypass Spesifik Rule ID pada Path Ini</span>
+                            <span class="text-slate-400 text-[11px] block mt-0.5">Hanya me-remove Rule ID tersebut saat URL diakses.</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <!-- Target Exclusions File -->
+            <div>
+                <label class="block text-slate-400 font-semibold mb-1">File Target Penyimpanan Aturan di Host</label>
+                <input type="text" id="sbTargetFile" class="w-full bg-slate-900 border border-slate-700/80 rounded-xl px-3 py-2 text-slate-300 font-mono focus:outline-none" value="/etc/modsecurity/exclusions.conf">
+                <p class="text-[10px] text-slate-500 mt-0.5">Untuk host Moodle, disarankan <code class="text-cyan-400">/etc/modsecurity/moodle-exclusions.conf</code></p>
+            </div>
+
+            <!-- Generated Directive Preview -->
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <label class="block text-slate-300 font-semibold">Preview Direktif Apache ModSecurity yang Akan Diterapkan:</label>
+                    <span class="text-[10px] text-cyan-400 font-mono">apache2ctl configtest auto-verified</span>
+                </div>
+                <textarea id="sbDirectivePreview" rows="4" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-xs text-emerald-400 focus:outline-none focus:border-cyan-500 leading-relaxed"></textarea>
+            </div>
+
+            <!-- Buttons -->
+            <div class="flex items-center justify-end space-x-2 pt-2 border-t border-borderbg">
+                <button type="button" onclick="closeSmartBypassModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl font-medium transition">
+                    Batal
+                </button>
+                <button type="submit" id="sbSubmitBtn" class="flex items-center space-x-2 px-5 py-2.5 bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white rounded-xl font-semibold shadow-md shadow-emerald-950 transition">
+                    <i class="fa-solid fa-check-double text-xs"></i>
+                    <span>Terapkan & Reload Apache2</span>
+                </button>
+            </div>
+
+        </form>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL 2: Whitelist Rule ID Manual -->
+<!-- ========================================================= -->
+<div id="wafWhitelistModal" class="fixed inset-0 bg-black/70 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+        <button onclick="closeWafWhitelistModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+        <div class="flex items-center space-x-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-cyan-950 text-cyan-400 flex items-center justify-center border border-cyan-800">
+                <i class="fa-solid fa-filter-circle-xmark text-lg"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-white">Whitelist ModSecurity Rule ID Manual</h3>
+                <p class="text-xs text-slate-400">Tambahkan pengecualian SecRuleRemoveById otomatis dengan validasi sintaks Apache</p>
+            </div>
+        </div>
+
+        <form id="wafWhitelistForm" onsubmit="submitWafWhitelist(event)" class="space-y-4">
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Target Host Server</label>
+                <select id="wlHostSelect" class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500" required>
+                    <option value="">Pilih server...</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">OWASP CRS Rule ID</label>
+                <input type="text" id="wlRuleId" required placeholder="Contoh: 941160 (XSS) atau 942100 (SQLi)" class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Batasi Hanya untuk Path Tertentu (Opsional)</label>
+                <input type="text" id="wlPathPattern" placeholder="Contoh: /course/edit.php atau /wp-admin/" class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Keterangan / Alasan</label>
+                <input type="text" id="wlDescription" value="False-positive tuning by NOC" class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-sm text-slate-200 focus:outline-none focus:border-cyan-500">
+            </div>
+
+            <div class="mt-6 flex justify-end space-x-2">
+                <button type="button" onclick="closeWafWhitelistModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-sm font-medium">Batal</button>
+                <button type="submit" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-sm font-medium shadow-md shadow-cyan-900/30">Terapkan Whitelist</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+let globalHosts = [];
+let currentApacheLogs = [];
+let currentFilteredLogs = [];
+let currentLogFilter = 'all';
+let logCurrentPage = 1;
+let logPageSize = 10;
+
+let wafHostsPage = 1;
+const wafHostsPageSize = 8;
+
+let globalWafEvents = [];
+let wafEventsPage = 1;
+const wafEventsPageSize = 10;
+
+async function loadWafStatus() {
+    try {
+        const res = await fetch('/api/v1/waf/status');
+        let data = {};
+        const text = await res.text();
+        try { data = JSON.parse(text); } catch (e) { data = {}; }
+        globalHosts = data.hosts || [];
+
+        // Populate dropdowns
+        const selectWl = document.getElementById('wlHostSelect');
+        const selectLog = document.getElementById('logHostSelect');
+        
+        const hostOpts = globalHosts.map(h => `<option value="${h.id}">${h.hostname} (${h.ip_address})</option>`).join('');
+        if (selectWl) selectWl.innerHTML = '<option value="">Pilih server...</option>' + hostOpts;
+        
+        // Keep current selected log host or set default
+        const currLogVal = selectLog ? selectLog.value : '';
+        if (selectLog) {
+            selectLog.innerHTML = hostOpts;
+            if (currLogVal && Array.from(selectLog.options).some(o => o.value === currLogVal)) {
+                selectLog.value = currLogVal;
+            } else {
+                // Find elearning or first host
+                const elearn = globalHosts.find(h => h.hostname.toLowerCase().includes('elearning'));
+                if (elearn) selectLog.value = elearn.id;
+                else if (globalHosts.length > 0) selectLog.value = globalHosts[0].id;
+            }
+        }
+
+        renderWafHostsTable();
+    } catch (e) {
+        console.error("Gagal load WAF status:", e);
+    }
+}
+
+function renderWafHostsTable() {
+    const tbody = document.getElementById('wafHostsTableBody');
+    if (!tbody) return;
+
+    const total = globalHosts.length;
+    const totalPages = Math.max(1, Math.ceil(total / wafHostsPageSize));
+
+    if (wafHostsPage > totalPages) wafHostsPage = totalPages;
+    if (wafHostsPage < 1) wafHostsPage = 1;
+
+    const startIdx = (wafHostsPage - 1) * wafHostsPageSize;
+    const endIdx = Math.min(startIdx + wafHostsPageSize, total);
+    const pageItems = globalHosts.slice(startIdx, endIdx);
+
+    const startEl = document.getElementById('wafHostsStart');
+    const endEl = document.getElementById('wafHostsEnd');
+    const totalEl = document.getElementById('wafHostsTotal');
+    const pageNumEl = document.getElementById('wafHostsPageNum');
+    const totalPagesEl = document.getElementById('wafHostsTotalPages');
+    const prevBtn = document.getElementById('btnPrevWafHosts');
+    const nextBtn = document.getElementById('btnNextWafHosts');
+
+    if (startEl) startEl.textContent = total === 0 ? 0 : startIdx + 1;
+    if (endEl) endEl.textContent = endIdx;
+    if (totalEl) totalEl.textContent = total;
+    if (pageNumEl) pageNumEl.textContent = wafHostsPage;
+    if (totalPagesEl) totalPagesEl.textContent = totalPages;
+    if (prevBtn) prevBtn.disabled = wafHostsPage <= 1;
+    if (nextBtn) nextBtn.disabled = wafHostsPage >= totalPages;
+
+    if (pageItems.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-500">Tidak ada server web terdaftar.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = pageItems.map(h => `
+        <tr class="hover:bg-slate-800/30 transition">
+            <td class="py-3 px-4 font-bold text-white flex items-center space-x-2">
+                <span class="w-2 h-2 rounded-full ${h.status === 'online' ? 'bg-emerald-400' : h.status === 'degraded' ? 'bg-amber-400' : 'bg-rose-500'}"></span>
+                <span>${h.hostname}</span>
+            </td>
+            <td class="py-3 px-4 font-mono text-slate-300">${h.ip_address}</td>
+            <td class="py-3 px-4">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-mono ${
+                    h.waf_mode_label && h.waf_mode_label.includes('BOUNCER') ? 'bg-emerald-950 text-emerald-400 border border-emerald-800 font-semibold' :
+                    h.waf_mode_label && h.waf_mode_label.includes('SCENARIO') ? 'bg-cyan-950 text-cyan-400 border border-cyan-800 font-semibold' :
+                    h.waf_mode_label && h.waf_mode_label.includes('DATABASE') ? 'bg-slate-800 text-slate-400 border border-slate-700 font-medium' :
+                    'bg-slate-800 text-amber-400 border border-amber-800/60 font-medium'
+                }">
+                    ${h.waf_mode_label || (h.modsec_detected ? 'TERPASANG (CRS)' : 'STANDALONE')}
+                </span>
+            </td>
+            <td class="py-3 px-4 font-mono font-semibold ${h.active_modsec_bans > 0 ? 'text-rose-400' : 'text-slate-500'}">${h.active_modsec_bans} bans</td>
+            <td class="py-3 px-4 text-slate-400 text-[11px]">${h.last_heartbeat}</td>
+            <td class="py-3 px-4 text-right">
+                <div class="inline-flex rounded-lg shadow-sm" role="group">
+                    <button onclick="setEngineMode(${h.id}, 'On')" class="px-2.5 py-1 text-[11px] font-medium bg-emerald-950 hover:bg-emerald-900 text-emerald-400 border border-emerald-800 rounded-l-lg transition">On</button>
+                    <button onclick="setEngineMode(${h.id}, 'DetectionOnly')" class="px-2.5 py-1 text-[11px] font-medium bg-amber-950 hover:bg-amber-900 text-amber-400 border-t border-b border-amber-800 transition">AuditOnly</button>
+                    <button onclick="setEngineMode(${h.id}, 'Off')" class="px-2.5 py-1 text-[11px] font-medium bg-rose-950 hover:bg-rose-900 text-rose-400 border border-rose-800 rounded-r-lg transition">Off</button>
+                </div>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function changeWafHostsPage(delta) {
+    const totalPages = Math.max(1, Math.ceil(globalHosts.length / wafHostsPageSize));
+    const newPage = wafHostsPage + delta;
+    if (newPage >= 1 && newPage <= totalPages) {
+        wafHostsPage = newPage;
+        renderWafHostsTable();
+    }
+}
+
+async function fetchApacheModsecLogs() {
+    const hostSelect = document.getElementById('logHostSelect');
+    const hostId = hostSelect ? hostSelect.value : 15;
+    const icon = document.getElementById('logRefreshIcon');
+    if (icon) icon.classList.add('fa-spin');
+
+    const tbody = document.getElementById('apacheLogsTableBody');
+    tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500">
+        <i class="fa-solid fa-circle-notch fa-spin text-lg text-cyan-400 mb-2"></i>
+        <p>Membaca log dari server...</p>
+    </td></tr>`;
+
+    try {
+        const res = await fetch(`/api/v1/waf/apache-logs?host_id=${hostId}&limit=120`);
+        let data = {};
+        const text = await res.text();
+        try {
+            data = JSON.parse(text);
+        } catch (e) {
+            throw new Error(text.substring(0, 200) || `Server error HTTP ${res.status}`);
+        }
+
+        if (!res.ok || data.status !== 'ok') {
+            throw new Error(data.detail || data.message || `Gagal mengambil log (HTTP ${res.status})`);
+        }
+
+        currentApacheLogs = data.events || [];
+        logCurrentPage = 1;
+
+        // Update stat badges
+        document.getElementById('statTotalLog').innerText = data.total_parsed || 0;
+        document.getElementById('statBlocked').innerText = data.total_blocked || 0;
+        
+        if (data.top_uris && data.top_uris.length > 0) {
+            document.getElementById('statTopUri').innerText = data.top_uris[0].uri + ` (${data.top_uris[0].count}x)`;
+            document.getElementById('statTopUri').title = data.top_uris.map(u => `${u.uri} (${u.count})`).join('\n');
+        } else {
+            document.getElementById('statTopUri').innerText = '-';
+        }
+
+        if (data.top_rules && data.top_rules.length > 0) {
+            document.getElementById('statTopRule').innerText = data.top_rules[0].rule_id + ` (${data.top_rules[0].count}x)`;
+            document.getElementById('statTopRule').title = data.top_rules.map(r => `${r.rule_id} (${r.count})`).join('\n');
+        } else {
+            document.getElementById('statTopRule').innerText = '-';
+        }
+
+        renderApacheLogsTable();
+    } catch (err) {
+        console.error("Gagal fetch Apache logs:", err);
+        tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-rose-400 font-medium">
+            <i class="fa-solid fa-circle-exclamation text-base mr-1"></i>
+            Gagal mengambil log dari server: ${err.message}
+        </td></tr>`;
+        const infoEl = document.getElementById('logPaginationInfo');
+        if (infoEl) infoEl.innerText = 'Gagal memuat log';
+        const navEl = document.getElementById('logPaginationNav');
+        if (navEl) navEl.innerHTML = '';
+    } finally {
+        if (icon) icon.classList.remove('fa-spin');
+    }
+}
+
+function setLogFilter(filterType) {
+    currentLogFilter = filterType;
+    logCurrentPage = 1;
+    const btnAll = document.getElementById('btnFilterAll');
+    const btnBlocked = document.getElementById('btnFilterBlocked');
+    const btnWarning = document.getElementById('btnFilterWarning');
+
+    [btnAll, btnBlocked, btnWarning].forEach(b => {
+        b.className = 'px-2.5 py-1 rounded-lg font-medium text-xs text-slate-400 hover:text-slate-200 transition';
+    });
+
+    if (filterType === 'all') {
+        btnAll.className = 'px-2.5 py-1 rounded-lg font-medium text-xs bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 transition';
+    } else if (filterType === 'blocked') {
+        btnBlocked.className = 'px-2.5 py-1 rounded-lg font-medium text-xs bg-rose-500/20 text-rose-300 border border-rose-500/40 transition font-bold';
+    } else if (filterType === 'warning') {
+        btnWarning.className = 'px-2.5 py-1 rounded-lg font-medium text-xs bg-amber-500/20 text-amber-300 border border-amber-500/40 transition';
+    }
+
+    renderApacheLogsTable();
+}
+
+function filterLogTable() {
+    logCurrentPage = 1;
+    renderApacheLogsTable();
+}
+
+function changeLogPageSize(size) {
+    logPageSize = parseInt(size) || 10;
+    logCurrentPage = 1;
+    renderApacheLogsTable();
+}
+
+function goToLogPage(page) {
+    logCurrentPage = page;
+    renderApacheLogsTable();
+}
+
+function renderApacheLogsTable() {
+    const tbody = document.getElementById('apacheLogsTableBody');
+    const searchVal = (document.getElementById('logSearchInput')?.value || '').toLowerCase().trim();
+
+    let filtered = currentApacheLogs;
+
+    // Filter type
+    if (currentLogFilter === 'blocked') {
+        filtered = filtered.filter(e => e.is_blocked);
+    } else if (currentLogFilter === 'warning') {
+        filtered = filtered.filter(e => !e.is_blocked);
+    }
+
+    // Filter search
+    if (searchVal) {
+        filtered = filtered.filter(e => {
+            return (e.uri && e.uri.toLowerCase().includes(searchVal)) ||
+                   (e.client_ip && e.client_ip.includes(searchVal)) ||
+                   (e.root_cause_rule_id && e.root_cause_rule_id.includes(searchVal)) ||
+                   (e.root_cause_msg && e.root_cause_msg.toLowerCase().includes(searchVal)) ||
+                   (e.target && e.target.toLowerCase().includes(searchVal)) ||
+                   (e.hostname && e.hostname.toLowerCase().includes(searchVal));
+        });
+    }
+
+    currentFilteredLogs = filtered;
+
+    const totalItems = currentFilteredLogs.length;
+    const totalPages = Math.ceil(totalItems / logPageSize) || 1;
+    if (logCurrentPage > totalPages) logCurrentPage = totalPages;
+    if (logCurrentPage < 1) logCurrentPage = 1;
+
+    const startIndex = (logCurrentPage - 1) * logPageSize;
+    const endIndex = Math.min(startIndex + logPageSize, totalItems);
+    const pagedItems = currentFilteredLogs.slice(startIndex, endIndex);
+
+    const infoEl = document.getElementById('logPaginationInfo');
+    const navEl = document.getElementById('logPaginationNav');
+
+    if (totalItems === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500">Tidak ada log ModSecurity yang sesuai dengan filter.</td></tr>`;
+        if (infoEl) infoEl.innerText = 'Menampilkan 0 log';
+        if (navEl) navEl.innerHTML = '';
+        return;
+    }
+
+    if (infoEl) {
+        infoEl.innerText = `Menampilkan ${startIndex + 1} - ${endIndex} dari ${totalItems} log (Halaman ${logCurrentPage} dari ${totalPages})`;
+    }
+
+    // Render pagination buttons
+    if (navEl) {
+        let navHtml = '';
+        navHtml += `<button onclick="goToLogPage(${logCurrentPage - 1})" ${logCurrentPage === 1 ? 'disabled class="px-2 py-1 rounded bg-slate-900 text-slate-600 cursor-not-allowed"' : 'class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition"'}>‹ Prev</button>`;
+
+        let startP = Math.max(1, logCurrentPage - 2);
+        let endP = Math.min(totalPages, startP + 4);
+        if (endP - startP < 4) {
+            startP = Math.max(1, endP - 4);
+        }
+
+        if (startP > 1) {
+            navHtml += `<button onclick="goToLogPage(1)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">1</button>`;
+            if (startP > 2) navHtml += `<span class="px-1 text-slate-600">...</span>`;
+        }
+
+        for (let p = startP; p <= endP; p++) {
+            if (p === logCurrentPage) {
+                navHtml += `<button class="px-2.5 py-1 rounded bg-cyan-600 text-white font-bold shadow-sm shadow-cyan-900">${p}</button>`;
+            } else {
+                navHtml += `<button onclick="goToLogPage(${p})" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition">${p}</button>`;
+            }
+        }
+
+        if (endP < totalPages) {
+            if (endP < totalPages - 1) navHtml += `<span class="px-1 text-slate-600">...</span>`;
+            navHtml += `<button onclick="goToLogPage(${totalPages})" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">${totalPages}</button>`;
+        }
+
+        navHtml += `<button onclick="goToLogPage(${logCurrentPage + 1})" ${logCurrentPage === totalPages ? 'disabled class="px-2 py-1 rounded bg-slate-900 text-slate-600 cursor-not-allowed"' : 'class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 transition"'}>Next ›</button>`;
+        navEl.innerHTML = navHtml;
+    }
+
+    tbody.innerHTML = pagedItems.map((ev, pIdx) => {
+        const actualIdx = startIndex + pIdx;
+        const isBlocked = ev.is_blocked;
+        const ruleId = ev.root_cause_rule_id || ev.rule_id || '-';
+        const msg = ev.root_cause_msg || ev.msg || 'ModSecurity Event';
+        const target = ev.root_cause_target || ev.target || '-';
+        const uri = ev.uri || '-';
+        const hostname = ev.hostname || '';
+        const clientIp = ev.client_ip || '-';
+        const timeStr = ev.timestamp || '-';
+        const matchedData = ev.root_cause_data || ev.matched_data || '';
+
+        const statusBadge = isBlocked ? 
+            `<span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-950 text-rose-300 border border-rose-800 shadow-sm shadow-rose-950/50">
+                <span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>
+                <span>BLOCKED 403</span>
+             </span>` : 
+            `<span class="inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-amber-950/60 text-amber-300 border border-amber-800/60">
+                <span>WARNING</span>
+             </span>`;
+
+        return `
+            <tr class="hover:bg-slate-800/40 transition">
+                <td class="py-3 px-3.5 font-mono text-[11px] text-slate-400 whitespace-nowrap">${timeStr}</td>
+                <td class="py-3 px-3.5 whitespace-nowrap">${statusBadge}</td>
+                <td class="py-3 px-3.5 font-mono text-[11px] text-slate-300 whitespace-nowrap">
+                    <button onclick="openThreatIntelModal('${clientIp}', { target_host: '${(hostname || 'Web Server').replace(/'/g, "\\'")}', scenario: '${(ruleId + ' - ' + msg).replace(/'/g, "\\'")}' })" class="text-rose-400 hover:text-cyan-300 hover:underline font-bold transition inline-flex items-center gap-1.5" title="Buka Threat Intelligence Deep-Dive">
+                        <i class="fa-solid fa-shield-virus text-[10px] text-rose-500"></i>
+                        <span>${clientIp}</span>
+                    </button>
+                    ${ev.referer ? `<i class="fa-solid fa-arrow-up-right-from-square text-[9px] text-slate-500 ml-1" title="Referer: ${ev.referer}"></i>` : ''}
+                </td>
+                <td class="py-3 px-3.5 font-mono text-[11px] max-w-[220px] truncate" title="${uri}">
+                    <span class="text-cyan-300 bg-cyan-950/40 px-1.5 py-0.5 rounded border border-cyan-800/50">${uri}</span>
+                    ${hostname && hostname !== '-' ? `<span class="text-[10px] text-slate-500 block truncate">${hostname}</span>` : ''}
+                </td>
+                <td class="py-3 px-3.5 whitespace-nowrap">
+                    <div class="flex items-center space-x-1.5">
+                        <span class="font-mono font-bold text-amber-300 text-[11px] bg-slate-900 px-1.5 py-0.5 rounded border border-slate-700">${ruleId}</span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded-full border ${ev.cat_badge || 'bg-slate-800 text-slate-300 border-slate-700'}">${ev.category || 'CRS'}</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 truncate block max-w-[180px]" title="${msg}">${msg}</span>
+                </td>
+                <td class="py-3 px-3.5 text-[11px] font-mono text-slate-300 max-w-[180px] truncate" title="${target} | Matched: ${matchedData}">
+                    <span class="text-slate-300 font-semibold">${target}</span>
+                    ${matchedData ? `<span class="text-[10px] text-slate-500 block truncate">${matchedData}</span>` : ''}
+                </td>
+                <td class="py-3 px-3.5 text-right whitespace-nowrap">
+                    <div class="inline-flex items-center space-x-1.5 justify-end">
+                        <button onclick="openThreatIntelModal('${clientIp}', { target_host: '${(hostname || 'Web Server').replace(/'/g, "\\'")}', scenario: '${(ruleId + ' - ' + msg).replace(/'/g, "\\'")}' })" class="inline-flex items-center space-x-1 px-2.5 py-1.5 bg-cyan-950/80 hover:bg-cyan-900 text-cyan-300 border border-cyan-800/80 rounded-lg text-xs transition" title="Threat Intelligence Deep-Dive">
+                            <i class="fa-solid fa-satellite-dish text-[10px]"></i>
+                            <span>Intel</span>
+                        </button>
+                        <button onclick="openSmartBypassModalFromRow(${actualIdx})" class="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-semibold rounded-lg text-xs shadow-md shadow-cyan-950/40 transition">
+                            <i class="fa-solid fa-bolt text-[10px]"></i>
+                            <span>Bypass Path</span>
+                        </button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function openSmartBypassModalFromRow(idx) {
+    const ev = currentFilteredLogs[idx] || currentApacheLogs[idx];
+    if (!ev) return;
+
+    const hostSelect = document.getElementById('logHostSelect');
+    const hostId = hostSelect ? hostSelect.value : 15;
+    const hostName = hostSelect && hostSelect.selectedOptions[0] ? hostSelect.selectedOptions[0].text : 'Host Server';
+
+    document.getElementById('sbHostId').value = hostId;
+    document.getElementById('sbHostName').value = hostName;
+    document.getElementById('sbUriPath').value = ev.uri && ev.uri !== '-' ? ev.uri.split('?')[0] : '/';
+    document.getElementById('sbRuleId').value = ev.root_cause_rule_id || ev.rule_id || '941160';
+    document.getElementById('sbTargetParam').value = ev.root_cause_target || ev.target || '';
+
+    // Label for parameter radio
+    const paramLabel = document.getElementById('labelTargetParam');
+    if (paramLabel) {
+        paramLabel.innerText = ev.root_cause_target || ev.target || 'ARGS:field';
+    }
+
+    // Smart target file per host type
+    const hLower = hostName.toLowerCase();
+    let suggestedTarget = '/etc/modsecurity/exclusions.conf';
+    if (hLower.includes('elearning') || hLower.includes('moodle')) {
+        suggestedTarget = '/etc/modsecurity/moodle-exclusions.conf';
+    } else if (hLower.includes('upgripnk') || hLower.includes('wordpress')) {
+        suggestedTarget = '/etc/modsecurity/wordpress-exclusions.conf';
+    } else if (hLower.includes('ojs') || hLower.includes('jurnal')) {
+        suggestedTarget = '/etc/modsecurity/ojs-exclusions.conf';
+    } else if (hLower.includes('siakad')) {
+        suggestedTarget = '/etc/modsecurity/siakad-exclusions.conf';
+    }
+    document.getElementById('sbTargetFile').value = suggestedTarget;
+
+    // Auto update preview
+    updateBypassPreview();
+
+    document.getElementById('wafSmartBypassModal').classList.remove('hidden');
+}
+
+function closeSmartBypassModal() {
+    document.getElementById('wafSmartBypassModal').classList.add('hidden');
+}
+
+async function updateBypassPreview() {
+    const uriPath = document.getElementById('sbUriPath').value.trim() || '/';
+    const ruleId = document.getElementById('sbRuleId').value.trim() || '941160';
+    const targetParam = document.getElementById('sbTargetParam').value.trim();
+    const matchType = document.getElementById('sbMatchType').value;
+    const bypassMode = document.querySelector('input[name="sbBypassMode"]:checked')?.value || 'path_all_rules';
+
+    try {
+        const res = await fetch('/api/v1/waf/generate-bypass-directive', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                uri_path: uriPath,
+                rule_id: ruleId,
+                target_param: targetParam,
+                match_type: matchType,
+                bypass_mode: bypassMode
+            })
+        });
+        let data = {};
+        const text = await res.text();
+        try { data = JSON.parse(text); } catch (e) { data = {}; }
+
+        if (data.directive) {
+            document.getElementById('sbDirectivePreview').value = data.directive;
+        }
+    } catch (e) {
+        console.error("Gagal generate preview:", e);
+    }
+}
+
+async function submitSmartBypass(e) {
+    e.preventDefault();
+    const submitBtn = document.getElementById('sbSubmitBtn');
+    const originalText = submitBtn.innerHTML;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin text-xs"></i> <span>Memvalidasi & Menerapkan...</span>';
+
+    const hostId = parseInt(document.getElementById('sbHostId').value);
+    const uriPath = document.getElementById('sbUriPath').value.trim();
+    const ruleId = document.getElementById('sbRuleId').value.trim();
+    const targetParam = document.getElementById('sbTargetParam').value.trim();
+    const matchType = document.getElementById('sbMatchType').value;
+    const bypassMode = document.querySelector('input[name="sbBypassMode"]:checked')?.value || 'path_all_rules';
+    const targetFile = document.getElementById('sbTargetFile').value.trim();
+    const customDirective = document.getElementById('sbDirectivePreview').value.trim();
+
+    try {
+        const res = await fetch('/api/v1/waf/bypass-path', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                host_id: hostId,
+                uri_path: uriPath,
+                rule_id: ruleId,
+                target_param: targetParam,
+                match_type: matchType,
+                bypass_mode: bypassMode,
+                target_file: targetFile,
+                custom_directive: customDirective
+            })
+        });
+
+        let data = {};
+        const text = await res.text();
+        try {
+            data = JSON.parse(text);
+        } catch (parseErr) {
+            data = { detail: text.substring(0, 300) || `Server error HTTP ${res.status}` };
+        }
+
+        if (res.ok && data.status === 'ok') {
+            alert('✅ SUKSES!\n' + data.message);
+            closeSmartBypassModal();
+            fetchApacheModsecLogs();
+        } else {
+            alert('❌ GAGAL: ' + (data.detail || data.message || 'Gagal menerapkan bypass'));
+        }
+    } catch (err) {
+        alert('❌ Network Error: ' + err.message);
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+    }
+}
+
+async function loadWafEvents() {
+    try {
+        const res = await fetch('/api/v1/waf/recent-events?limit=80');
+        const data = await res.json();
+        globalWafEvents = data.events || [];
+        wafEventsPage = 1;
+        renderWafEventsTable();
+    } catch (e) {
+        console.error("Gagal load WAF events:", e);
+    }
+}
+
+function renderWafEventsTable() {
+    const tbody = document.getElementById('wafEventsTableBody');
+    if (!tbody) return;
+
+    const total = globalWafEvents.length;
+    const totalPages = Math.max(1, Math.ceil(total / wafEventsPageSize));
+
+    if (wafEventsPage > totalPages) wafEventsPage = totalPages;
+    if (wafEventsPage < 1) wafEventsPage = 1;
+
+    const startIdx = (wafEventsPage - 1) * wafEventsPageSize;
+    const endIdx = Math.min(startIdx + wafEventsPageSize, total);
+    const pageItems = globalWafEvents.slice(startIdx, endIdx);
+
+    const startEl = document.getElementById('wafEventsStart');
+    const endEl = document.getElementById('wafEventsEnd');
+    const totalEl = document.getElementById('wafEventsTotal');
+    const pageNumEl = document.getElementById('wafEventsPageNum');
+    const totalPagesEl = document.getElementById('wafEventsTotalPages');
+    const prevBtn = document.getElementById('btnPrevWafEvents');
+    const nextBtn = document.getElementById('btnNextWafEvents');
+
+    if (startEl) startEl.textContent = total === 0 ? 0 : startIdx + 1;
+    if (endEl) endEl.textContent = endIdx;
+    if (totalEl) totalEl.textContent = total;
+    if (pageNumEl) pageNumEl.textContent = wafEventsPage;
+    if (totalPagesEl) totalPagesEl.textContent = totalPages;
+    if (prevBtn) prevBtn.disabled = wafEventsPage <= 1;
+    if (nextBtn) nextBtn.disabled = wafEventsPage >= totalPages;
+
+    if (pageItems.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-500">Tidak ada log deteksi ModSecurity terbaru.</td></tr>';
+        return;
+    }
+
+    tbody.innerHTML = pageItems.map(ev => `
+        <tr class="hover:bg-slate-800/30 transition">
+            <td class="py-3 px-4 text-slate-400 text-[11px] font-mono whitespace-nowrap">${ev.created_at}</td>
+            <td class="py-3 px-4 font-bold text-white whitespace-nowrap">
+                <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-mono text-[11px]">${ev.hostname}</span>
+            </td>
+            <td class="py-3 px-4 font-mono font-medium whitespace-nowrap">
+                <div class="flex items-center space-x-2">
+                    <span class="text-base select-none" title="${ev.city ? ev.city + ', ' : ''}${ev.country || 'Unknown'}">${ev.flag || '🌐'}</span>
+                    <button onclick="openThreatIntelModal('${ev.ip}', ${JSON.stringify(ev).replace(/"/g, '&quot;')})" class="text-rose-400 hover:text-cyan-300 hover:underline font-bold transition flex items-center gap-1" title="Buka Threat Intelligence Deep-Dive">
+                        <i class="fa-solid fa-ban text-[10px] opacity-70"></i>
+                        <span>${ev.ip}</span>
+                    </button>
+                </div>
+                ${ev.as_name ? `<div class="text-[10px] text-slate-500 font-mono truncate max-w-[170px]" title="AS${ev.as_number || ''} ${ev.as_name}">AS${ev.as_number || ''} ${ev.as_name}</div>` : ''}
+            </td>
+            <td class="py-3 px-4 font-mono text-[11px] text-amber-400 truncate max-w-[220px]" title="${ev.scenario}">${ev.scenario}</td>
+            <td class="py-3 px-4 text-slate-300 font-mono text-[11px] whitespace-nowrap">${ev.duration}</td>
+            <td class="py-3 px-4 text-right whitespace-nowrap">
+                <button onclick="openThreatIntelModal('${ev.ip}', ${JSON.stringify(ev).replace(/"/g, '&quot;')})" class="px-2.5 py-1 bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-800 rounded-lg text-[11px] transition inline-flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-satellite-dish text-[10px]"></i>
+                    <span>Intel &rarr;</span>
+                </button>
+            </td>
+        </tr>
+    `).join('');
+}
+
+function changeWafEventsPage(delta) {
+    const totalPages = Math.max(1, Math.ceil(globalWafEvents.length / wafEventsPageSize));
+    const newPage = wafEventsPage + delta;
+    if (newPage >= 1 && newPage <= totalPages) {
+        wafEventsPage = newPage;
+        renderWafEventsTable();
+    }
+}
+
+async function setEngineMode(hostId, mode) {
+    if (!confirm(`Ubah SecRuleEngine di Host ID ${hostId} menjadi '${mode}'?`)) return;
+    try {
+        const res = await fetch('/api/v1/waf/set-engine', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ host_id: hostId, engine_mode: mode })
+        });
+        const data = await res.json();
+        alert('✅ ' + (data.message || 'SecRuleEngine berhasil diubah'));
+        loadWafStatus();
+    } catch (e) {
+        alert('❌ Error: ' + e.message);
+    }
+}
+
+function openWafWhitelistModal() {
+    document.getElementById('wafWhitelistModal').classList.remove('hidden');
+}
+
+function closeWafWhitelistModal() {
+    document.getElementById('wafWhitelistModal').classList.add('hidden');
+}
+
+async function submitWafWhitelist(e) {
+    e.preventDefault();
+    const hostId = parseInt(document.getElementById('wlHostSelect').value);
+    const ruleId = document.getElementById('wlRuleId').value.trim();
+    const pathPattern = document.getElementById('wlPathPattern').value.trim();
+    const description = document.getElementById('wlDescription').value.trim();
+
+    try {
+        const res = await fetch('/api/v1/waf/whitelist-rule', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                host_id: hostId,
+                rule_id: ruleId,
+                path_pattern: pathPattern,
+                description: description
+            })
+        });
+        const data = await res.json();
+        alert('✅ ' + (data.message || 'Rule berhasil di-whitelist'));
+        closeWafWhitelistModal();
+        loadWafEvents();
+    } catch (err) {
+        alert('❌ Error: ' + err.message);
+    }
+}
+
+async function applyWafProfilePrompt(profileKey, profileName) {
+    const hostIdStr = prompt(`Masukkan ID Host untuk menerapkan ${profileName}:\n(Pilihan: 15 untuk elearning/Moodle, 4 untuk OJS, 2 untuk upgripnk/WordPress, 3 untuk SIAKAD, 18 untuk teap)`);
+    if (!hostIdStr) return;
+    const hostId = parseInt(hostIdStr);
+
+    try {
+        const res = await fetch('/api/v1/waf/apply-profile', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ host_id: hostId, profile_key: profileKey })
+        });
+        const data = await res.json();
+        alert('✅ ' + (data.message || 'Profil WAF berhasil diterapkan'));
+        loadWafStatus();
+        fetchApacheModsecLogs();
+    } catch (e) {
+        alert('❌ Error: ' + e.message);
+    }
+}
+
+function quickTroubleshoot(ip) {
+    openThreatIntelModal(ip);
+}
+
+// Threat Intelligence Deep-Dive Modal Logic for WAF
+let currentSelectedModalIp = null;
+
+function openThreatIntelModal(ip, meta = null) {
+    if (!ip || ip === '-') return;
+    const cleanIp = ip.split('/')[0].trim();
+    currentSelectedModalIp = cleanIp;
+
+    const modal = document.getElementById('threatIntelModal');
+    if (!modal) return;
+
+    document.getElementById('intelIpTitle').textContent = cleanIp;
+
+    const country = meta?.country || 'Memuat geolokasi...';
+    const city = meta?.city ? `${meta.city}, ` : '';
+    const flag = meta?.flag || '🌐';
+    const asn = (meta?.as_number ? `AS${meta.as_number} ` : '') + (meta?.as_name || 'Autonomous System');
+    const scenario = meta?.scenario || 'Web Application Firewall Trigger';
+    const targetHost = meta?.hostname || meta?.target_host || 'Web Server';
+    const badge = meta?.is_active === false ? 'EXPIRED' : '⛔ WAF BLOCKED';
+
+    document.getElementById('intelFlagBox').textContent = flag;
+    document.getElementById('intelGeoSubtitle').textContent = `${city}${country}`;
+    document.getElementById('intelAsnText').textContent = asn;
+    document.getElementById('intelTargetHost').textContent = targetHost;
+    document.getElementById('intelScenario').textContent = scenario;
+    document.getElementById('intelBadgeType').textContent = badge;
+
+    // 1-Click External Threat Intelligence Portals
+    document.getElementById('linkCrowdSecCti').href = `https://app.crowdsec.net/cti/${cleanIp}`;
+    document.getElementById('linkShodan').href = `https://www.shodan.io/host/${cleanIp}`;
+    document.getElementById('linkCensys').href = `https://search.censys.io/hosts/${cleanIp}`;
+    document.getElementById('linkRipe').href = `https://stat.ripe.net/app/launchpad/${cleanIp}`;
+    document.getElementById('linkCriminalIp').href = `https://www.criminalip.io/asset/report/${cleanIp}`;
+
+    modal.classList.remove('hidden');
+
+    // Fetch offline GeoIP / ASN if not populated or from raw log
+    if (!meta?.as_name || meta.country === 'Unknown' || !meta.country) {
+        fetch(`/api/v1/geoip/${encodeURIComponent(cleanIp)}`)
+            .then(r => r.json())
+            .then(data => {
+                if (data && currentSelectedModalIp === cleanIp) {
+                    const newFlag = data.flag || '🌐';
+                    const newCountry = data.country || 'Unknown';
+                    const newCity = data.city ? `${data.city}, ` : '';
+                    const newAsn = (data.as_number ? `AS${data.as_number} ` : '') + (data.as_name || 'Autonomous System');
+                    document.getElementById('intelFlagBox').textContent = newFlag;
+                    document.getElementById('intelGeoSubtitle').textContent = `${newCity}${newCountry}`;
+                    document.getElementById('intelAsnText').textContent = newAsn;
+                }
+            })
+            .catch(err => console.error("GeoIP lookup error:", err));
+    }
+}
+
+function closeThreatIntelModal() {
+    const modal = document.getElementById('threatIntelModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+function copyThreatIntelIp() {
+    if (!currentSelectedModalIp) return;
+    navigator.clipboard.writeText(currentSelectedModalIp).then(() => {
+        if (typeof showToast === "function") {
+            showToast(`IP ${currentSelectedModalIp} disalin ke clipboard!`, "info");
+        } else {
+            alert(`IP ${currentSelectedModalIp} disalin ke clipboard!`);
+        }
+    });
+}
+
+async function unbanThreatIntelIp() {
+    if (!currentSelectedModalIp) return;
+    if (!confirm(`Batalkan blokir (UNBAN) untuk IP ${currentSelectedModalIp}?`)) return;
+    try {
+        const btn = document.getElementById('btnModalUnban');
+        if (btn) btn.disabled = true;
+        if (typeof showToast === "function") {
+            showToast(`Memproses unban untuk IP ${currentSelectedModalIp}...`, "info");
+        }
+        const res = await fetch('/api/v1/decisions/unban', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ip: currentSelectedModalIp })
+        });
+        const data = await res.json();
+        if (typeof showToast === "function") {
+            showToast(data.message || `IP ${currentSelectedModalIp} berhasil dicabut dari blokir.`, "success");
+        }
+        closeThreatIntelModal();
+        setTimeout(() => {
+            loadWafStatus();
+            loadWafEvents();
+        }, 600);
+    } catch (e) {
+        if (typeof showToast === "function") {
+            showToast('Gagal unban IP: ' + e.message, 'error');
+        } else {
+            alert('Gagal unban IP: ' + e.message);
+        }
+    } finally {
+        const btn = document.getElementById('btnModalUnban');
+        if (btn) btn.disabled = false;
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadWafStatus();
+    loadWafEvents();
+    fetchApacheModsecLogs();
+});
+</script>
+
+<!-- Threat Intelligence Deep-Dive Modal (SelfThreatMap CTI & Falcon Threat Graph) -->
+<div id="threatIntelModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md transition-all">
+    <div class="relative w-full max-w-lg bg-[#0b1329] border border-cyan-800/80 rounded-2xl p-6 shadow-2xl text-slate-200 font-sans space-y-4">
+        <!-- Close Button -->
+        <button onclick="closeThreatIntelModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition w-8 h-8 rounded-lg bg-slate-900 border border-slate-700 flex items-center justify-center">
+            <i class="fa-solid fa-xmark"></i>
+        </button>
+
+        <!-- Header -->
+        <div class="flex items-start gap-3.5 pr-8">
+            <div id="intelFlagBox" class="w-12 h-12 rounded-xl bg-slate-900 border border-cyan-700/60 flex items-center justify-center text-2xl shadow-inner">
+                🌐
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h3 id="intelIpTitle" class="text-lg font-bold font-mono text-cyan-400">0.0.0.0</h3>
+                    <span id="intelBadgeType" class="text-[10px] font-mono px-2 py-0.5 rounded font-bold bg-rose-950 text-rose-400 border border-rose-800">
+                        THREAT
+                    </span>
+                </div>
+                <p id="intelGeoSubtitle" class="text-xs text-slate-400 font-mono mt-0.5">Memuat geolokasi & ASN...</p>
+            </div>
+        </div>
+
+        <!-- Telemetry Details Grid -->
+        <div class="grid grid-cols-2 gap-2 text-xs font-mono bg-[#070b14] p-3.5 rounded-xl border border-slate-800/80">
+            <div>
+                <span class="text-slate-500 text-[10px] block">AS NUMBER & NETWORK:</span>
+                <span id="intelAsnText" class="text-slate-300 font-semibold truncate block">-</span>
+            </div>
+            <div>
+                <span class="text-slate-500 text-[10px] block">TARGET SERVER:</span>
+                <span id="intelTargetHost" class="text-cyan-300 font-semibold truncate block">-</span>
+            </div>
+            <div class="col-span-2 pt-1 border-t border-slate-800">
+                <span class="text-slate-500 text-[10px] block">DETECTION SCENARIO / TRIGGER:</span>
+                <span id="intelScenario" class="text-amber-300 font-semibold break-words block">-</span>
+            </div>
+        </div>
+
+        <!-- 1-Click External Threat Intelligence Portals (SelfThreatMap CTI Integration) -->
+        <div>
+            <div class="text-[11px] font-semibold text-slate-400 mb-2 flex items-center gap-1.5">
+                <i class="fa-solid fa-satellite-dish text-cyan-400 text-xs"></i>
+                <span>1-Click External Threat Intelligence:</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs font-mono">
+                <a id="linkCrowdSecCti" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-cyan-950/80 border border-slate-700/80 hover:border-cyan-500 text-cyan-300 transition text-[11px]">
+                    <i class="fa-solid fa-shield-halved text-cyan-400"></i>
+                    <span>CrowdSec CTI</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <a id="linkShodan" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-rose-950/80 border border-slate-700/80 hover:border-rose-500 text-rose-300 transition text-[11px]">
+                    <i class="fa-solid fa-magnifying-glass text-rose-400"></i>
+                    <span>Shodan Search</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <a id="linkCensys" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-purple-950/80 border border-slate-700/80 hover:border-purple-500 text-purple-300 transition text-[11px]">
+                    <i class="fa-solid fa-network-wired text-purple-400"></i>
+                    <span>Censys Host</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <a id="linkRipe" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-amber-950/80 border border-slate-700/80 hover:border-amber-500 text-amber-300 transition text-[11px]">
+                    <i class="fa-solid fa-globe text-amber-400"></i>
+                    <span>RIPEstat ASN</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <a id="linkCriminalIp" href="#" target="_blank" rel="noopener" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-emerald-950/80 border border-slate-700/80 hover:border-emerald-500 text-emerald-300 transition text-[11px]">
+                    <i class="fa-solid fa-skull-crossbones text-emerald-400"></i>
+                    <span>Criminal IP</span>
+                    <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
+                </a>
+                <button onclick="copyThreatIntelIp()" class="flex items-center justify-center gap-1.5 p-2 rounded-lg bg-[#101b33] hover:bg-slate-800 border border-slate-700/80 text-slate-300 transition text-[11px]">
+                    <i class="fa-solid fa-copy text-slate-400"></i>
+                    <span>Salin IP</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Action Buttons -->
+        <div class="pt-3 border-t border-slate-800 flex items-center justify-between gap-2">
+            <button onclick="unbanThreatIntelIp()" id="btnModalUnban" class="px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 border border-rose-700/80 text-rose-300 text-xs font-semibold flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-unlock"></i>
+                <span>Cabut Blokir (Unban IP)</span>
+            </button>
+            <button onclick="closeThreatIntelModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold transition">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+{% endblock %}

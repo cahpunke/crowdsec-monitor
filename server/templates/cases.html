@@ -1,0 +1,606 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header Banner: AiSOC Case Management -->
+    <div class="bg-gradient-to-r from-slate-900 via-indigo-950/30 to-slate-900 border border-indigo-500/30 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+        <div class="absolute -right-10 -bottom-10 w-64 h-64 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+            <div class="space-y-1">
+                <div class="flex items-center space-x-3">
+                    <div class="h-11 w-11 rounded-2xl bg-gradient-to-tr from-indigo-600 via-indigo-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-indigo-900/40 text-white">
+                        <i class="fa-solid fa-briefcase text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-xl font-bold text-white tracking-tight">Incident Response Cases & Queue</h1>
+                            <span class="px-2.5 py-0.5 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-700 text-[10px] font-mono font-bold">AiSOC LIFECYCLE</span>
+                        </div>
+                        <p class="text-xs text-slate-400">
+                            Antrean investigasi keamanan terpadu dengan forward-only state machine, deteksi sibling cases, dan audit trail pembukaan kembali kasus.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <button onclick="openCreateCaseModal()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white text-xs font-semibold font-mono transition flex items-center space-x-2 shadow-lg shadow-indigo-950/50">
+                    <i class="fa-solid fa-plus text-indigo-200"></i>
+                    <span>Buka Kasus Baru</span>
+                </button>
+                <button onclick="loadCases()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold font-mono transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                    <span>Refresh</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Stats Cards -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div class="bg-cardbg border border-borderbg rounded-xl p-4 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-xs text-slate-400 font-medium">Total Kasus</span>
+                <i class="fa-solid fa-folder-open text-slate-500 text-sm"></i>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span id="statTotalCases" class="text-2xl font-bold text-white font-mono">-</span>
+                <span class="text-xs text-slate-500">Kasus</span>
+            </div>
+        </div>
+
+        <div class="bg-cardbg border border-borderbg rounded-xl p-4 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-xs text-amber-400 font-medium">Dalam Investigasi</span>
+                <i class="fa-solid fa-magnifying-glass text-amber-500 text-sm"></i>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span id="statActiveCases" class="text-2xl font-bold text-amber-400 font-mono">-</span>
+                <span class="text-xs text-amber-500/80">Active</span>
+            </div>
+        </div>
+
+        <div class="bg-cardbg border border-borderbg rounded-xl p-4 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-xs text-cyan-400 font-medium">Terkontainerisasi</span>
+                <i class="fa-solid fa-shield-virus text-cyan-500 text-sm"></i>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span id="statContainedCases" class="text-2xl font-bold text-cyan-400 font-mono">-</span>
+                <span class="text-xs text-cyan-500/80">Contained</span>
+            </div>
+        </div>
+
+        <div class="bg-cardbg border border-borderbg rounded-xl p-4 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-xs text-emerald-400 font-medium">Kasus Selesai</span>
+                <i class="fa-solid fa-circle-check text-emerald-500 text-sm"></i>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span id="statClosedCases" class="text-2xl font-bold text-emerald-400 font-mono">-</span>
+                <span class="text-xs text-emerald-500/80">Closed</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Filter Bar & Search -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-4 shadow-sm flex flex-col md:flex-row items-center justify-between gap-4">
+        <!-- Status Tabs -->
+        <div class="flex items-center gap-1.5 flex-wrap w-full md:w-auto">
+            <button onclick="setCaseStatusFilter('all')" id="tabAll" class="px-3 py-1.5 rounded-lg text-xs font-semibold font-mono bg-indigo-950 text-indigo-300 border border-indigo-700 transition">Semua</button>
+            <button onclick="setCaseStatusFilter('open')" id="tabOpen" class="px-3 py-1.5 rounded-lg text-xs font-semibold font-mono bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition">Aktif</button>
+            <button onclick="setCaseStatusFilter('investigating')" id="tabInv" class="px-3 py-1.5 rounded-lg text-xs font-semibold font-mono bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition">Investigating</button>
+            <button onclick="setCaseStatusFilter('contained')" id="tabCont" class="px-3 py-1.5 rounded-lg text-xs font-semibold font-mono bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition">Contained</button>
+            <button onclick="setCaseStatusFilter('closed')" id="tabClosed" class="px-3 py-1.5 rounded-lg text-xs font-semibold font-mono bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition">Closed</button>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="flex items-center gap-2 w-full md:w-auto">
+            <div class="relative flex-1 md:w-64">
+                <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-slate-500 text-xs"></i>
+                <input type="text" id="caseSearchInput" onkeyup="handleSearchKey(event)" placeholder="Cari kasus, IP penyerang..." class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-8 pr-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 transition font-mono" />
+            </div>
+            <button onclick="loadCases()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono border border-slate-700 transition">
+                Cari
+            </button>
+        </div>
+    </div>
+
+    <!-- Cases Table Section -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl shadow-xl overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-900/90 text-slate-400 border-b border-slate-800 uppercase font-mono text-[11px]">
+                    <tr>
+                        <th class="py-3 px-4">Kasus #</th>
+                        <th class="py-3 px-4">Judul Kasus</th>
+                        <th class="py-3 px-4">Tingkat Ancaman</th>
+                        <th class="py-3 px-4">Status Siklus</th>
+                        <th class="py-3 px-4">Attacker / Host</th>
+                        <th class="py-3 px-4">Analis Bertugas</th>
+                        <th class="py-3 px-4">Waktu Buka</th>
+                        <th class="py-3 px-4 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="casesTableBody" class="divide-y divide-slate-800/60 text-slate-200 font-sans">
+                    <tr>
+                        <td colspan="8" class="py-12 text-center text-slate-500">
+                            <i class="fa-solid fa-spinner fa-spin text-indigo-400 mr-2 text-base"></i> Memuat antrean kasus insiden...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Modal: Detail Kasus (AiSOC Drawer View) -->
+<div id="caseDetailModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-indigo-500/40 rounded-2xl max-w-4xl w-full p-6 shadow-2xl relative space-y-5 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div class="flex items-center gap-3">
+                <div class="h-10 w-10 rounded-xl bg-indigo-500/20 border border-indigo-500/40 flex items-center justify-center text-indigo-400">
+                    <i class="fa-solid fa-folder-open text-base"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="modalCaseNumber" class="text-sm font-bold font-mono text-indigo-400">CASE-#</span>
+                        <span id="modalCaseStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full font-mono font-bold bg-indigo-950 text-indigo-300 border border-indigo-800">STATUS</span>
+                    </div>
+                    <h3 id="modalCaseTitle" class="text-base font-bold text-white mt-0.5">Judul Kasus</h3>
+                </div>
+            </div>
+            <button onclick="closeCaseDetailModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Info Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                <span class="text-[10px] text-slate-500 uppercase block font-mono">Attacker IP</span>
+                <span id="modalAttackerIp" class="font-mono font-bold text-rose-400">-</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                <span class="text-[10px] text-slate-500 uppercase block font-mono">Target Host</span>
+                <span id="modalTargetHost" class="font-mono font-bold text-cyan-400">-</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                <span class="text-[10px] text-slate-500 uppercase block font-mono">MITRE ATT&CK</span>
+                <span id="modalMitreTtp" class="font-mono font-bold text-purple-400">-</span>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                <span class="text-[10px] text-slate-500 uppercase block font-mono">Reopen Count</span>
+                <span id="modalReopenCount" class="font-mono font-bold text-amber-400">0</span>
+            </div>
+        </div>
+
+        <!-- Description Box -->
+        <div class="p-3.5 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1">
+            <span class="text-[10px] font-bold text-slate-400 uppercase font-mono block">Deskripsi & Catatan Kejadian</span>
+            <p id="modalCaseDescription" class="text-xs text-slate-300 leading-relaxed">-</p>
+        </div>
+
+        <!-- AiSOC Sibling Cases (Cases sharing same attacker) -->
+        <div id="siblingCasesBox" class="p-3.5 rounded-xl bg-indigo-950/30 border border-indigo-900/60 space-y-2 hidden">
+            <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-indigo-300 font-mono flex items-center gap-1.5">
+                    <i class="fa-solid fa-diagram-project text-indigo-400"></i> Sibling Investigations (Shared Observable)
+                </span>
+                <span class="text-[10px] text-slate-400 font-mono">Korelasi Serangan Terkait</span>
+            </div>
+            <div id="siblingCasesList" class="space-y-1.5 text-xs font-mono">
+                <!-- Sibling items -->
+            </div>
+        </div>
+
+        <!-- Action Control Bar -->
+        <div class="p-3.5 rounded-xl bg-slate-900 border border-cyan-500/30 flex items-center justify-between gap-3 flex-wrap">
+            <div class="flex items-center gap-2">
+                <span class="text-xs text-slate-400 font-mono">Ganti Status:</span>
+                <select id="updateStatusSelect" class="bg-slate-800 text-white border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-mono focus:outline-none focus:border-indigo-500">
+                    <option value="new">new</option>
+                    <option value="triaged">triaged</option>
+                    <option value="investigating">investigating</option>
+                    <option value="contained">contained</option>
+                    <option value="resolved">resolved</option>
+                    <option value="closed">closed</option>
+                </select>
+                <button onclick="submitStatusUpdate()" class="px-3 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-mono font-semibold transition">
+                    Update Status
+                </button>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button onclick="triggerPerimeterContainment()" id="btnContainPerimeter" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-mono font-semibold transition flex items-center gap-1.5 shadow-md">
+                    <i class="fa-solid fa-shield-virus"></i>
+                    <span>Contain Perimeter (MikroTik)</span>
+                </button>
+                <button onclick="openReopenPrompt()" id="btnReopenCase" class="px-3 py-1 rounded-lg bg-amber-600/30 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-600/50 text-xs font-mono font-semibold transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-arrow-rotate-left"></i>
+                    <span>Reopen Case</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Artifacts & Evidence Timeline -->
+        <div class="space-y-2.5">
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono flex items-center gap-2">
+                <i class="fa-solid fa-list-check text-indigo-400"></i>
+                Timeline Bukti & Catatan Analis (Artifacts)
+            </h4>
+
+            <div id="caseArtifactsList" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                <!-- Artifact cards -->
+            </div>
+
+            <!-- Form Tambah Catatan / Artefak -->
+            <form onsubmit="submitAddArtifact(event)" class="flex gap-2 pt-2 border-t border-slate-800">
+                <input type="text" id="newArtifactTitle" placeholder="Judul temuan / catatan..." class="w-1/3 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono" required />
+                <input type="text" id="newArtifactContent" placeholder="Detail catatan analisis..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500 font-mono" required />
+                <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-mono font-semibold transition shrink-0">
+                    Tambah
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Buka Kasus Baru -->
+<div id="createCaseModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-indigo-500/40 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-briefcase text-indigo-400"></i>
+                Buka Kasus Insiden Baru
+            </h3>
+            <button onclick="closeCreateCaseModal()" class="text-slate-400 hover:text-white">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <form onsubmit="submitCreateCase(event)" class="space-y-3.5 text-xs">
+            <div>
+                <label class="block text-slate-400 font-mono mb-1">Judul Kasus *</label>
+                <input type="text" id="newCaseTitle" placeholder="Contoh: Indikasi brute-force SSH pada SIAKAD" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-white focus:outline-none focus:border-indigo-500 font-mono" required />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-slate-400 font-mono mb-1">Tingkat Ancaman</label>
+                    <select id="newCaseSeverity" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono">
+                        <option value="critical">Critical</option>
+                        <option value="high" selected>High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-slate-400 font-mono mb-1">Attacker IP</label>
+                    <input type="text" id="newCaseAttackerIp" placeholder="185.x.x.x" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono" />
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-slate-400 font-mono mb-1">Target Host Armada</label>
+                <select id="newCaseHostId" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white font-mono">
+                    <option value="">-- Tanpa Spesifik Host --</option>
+                    {% for h in hosts %}
+                    <option value="{{ h.id }}">{{ h.hostname }} ({{ h.ip_address }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-slate-400 font-mono mb-1">Deskripsi Insiden</label>
+                <textarea id="newCaseDesc" rows="3" placeholder="Rangkuman investigasi awal..." class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white focus:outline-none focus:border-indigo-500 font-mono"></textarea>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <button type="button" onclick="closeCreateCaseModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium">Batal</button>
+                <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold font-mono shadow-md">Simpan Kasus</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+let currentStatusFilter = 'all';
+let activeCaseId = null;
+
+async function loadCases() {
+    const tbody = document.getElementById('casesTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="8" class="py-12 text-center text-slate-500"><i class="fa-solid fa-spinner fa-spin text-indigo-400 mr-2"></i> Memuat daftar kasus...</td></tr>';
+
+    const search = document.getElementById('caseSearchInput').value.trim();
+    let url = `/api/v1/cases?status=${currentStatusFilter}&limit=50`;
+    if (search) url += `&search=${encodeURIComponent(search)}`;
+
+    try {
+        const res = await fetch(url);
+        const data = await res.json();
+        if (data.status !== 'success' || !data.cases || data.cases.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="8" class="py-12 text-center text-slate-500">Tidak ada kasus insiden yang cocok dengan kriteria filter.</td></tr>';
+            updateStats(0, 0, 0, 0);
+            return;
+        }
+
+        let active = 0, contained = 0, closed = 0;
+        data.cases.forEach(c => {
+            if (['new', 'triaged', 'investigating'].includes(c.status)) active++;
+            if (c.status === 'contained') contained++;
+            if (['resolved', 'closed'].includes(c.status)) closed++;
+        });
+        updateStats(data.total, active, contained, closed);
+
+        tbody.innerHTML = data.cases.map(c => {
+            let sevBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-950 text-rose-300 border border-rose-800">CRITICAL</span>`;
+            if (c.severity === 'high') sevBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-orange-950 text-orange-300 border border-orange-800">HIGH</span>`;
+            if (c.severity === 'medium') sevBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-amber-950 text-amber-300 border border-amber-800">MEDIUM</span>`;
+            if (c.severity === 'low') sevBadge = `<span class="px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-800">LOW</span>`;
+
+            let statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-indigo-950 text-indigo-300 border border-indigo-800">${c.status.toUpperCase()}</span>`;
+            if (c.status === 'contained') statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-cyan-950 text-cyan-300 border border-cyan-800">CONTAINED</span>`;
+            if (['resolved', 'closed'].includes(c.status)) statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-emerald-950 text-emerald-300 border border-emerald-800">${c.status.toUpperCase()}</span>`;
+
+            const dt = c.created_at ? new Date(c.created_at).toLocaleString('id-ID', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '-';
+            const hostDisplay = c.target_host ? `${c.target_host.hostname}` : 'Multi-Endpoint';
+
+            return `
+                <tr class="hover:bg-slate-800/40 transition">
+                    <td class="py-3 px-4 font-mono font-bold text-indigo-400">
+                        ${c.case_number}
+                        ${c.reopen_count > 0 ? `<span class="ml-1 text-[9px] px-1 py-0.2 rounded bg-amber-950 text-amber-300 border border-amber-800" title="Reopened ${c.reopen_count} times">R${c.reopen_count}</span>` : ''}
+                    </td>
+                    <td class="py-3 px-4 font-medium text-white max-w-xs truncate" title="${c.title}">
+                        ${c.title}
+                    </td>
+                    <td class="py-3 px-4">${sevBadge}</td>
+                    <td class="py-3 px-4">${statusBadge}</td>
+                    <td class="py-3 px-4">
+                        <span class="font-mono text-rose-400 block">${c.attacker_ip || '-'}</span>
+                        <span class="text-[10px] text-slate-500 block truncate max-w-[140px]">${hostDisplay}</span>
+                    </td>
+                    <td class="py-3 px-4 text-slate-300 font-mono text-[11px]">${c.assigned_to || 'NOC Duty'}</td>
+                    <td class="py-3 px-4 text-slate-400 font-mono text-[11px] whitespace-nowrap">${dt}</td>
+                    <td class="py-3 px-4 text-right">
+                        <button onclick="viewCaseDetail(${c.id})" class="px-3 py-1 rounded-lg bg-indigo-950 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/60 font-mono text-[11px] transition">
+                            <i class="fa-solid fa-folder-open mr-1"></i>Detail
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    } catch(e) {
+        tbody.innerHTML = `<tr><td colspan="8" class="py-12 text-center text-rose-400">Gagal memuat kasus: ${e.message}</td></tr>`;
+    }
+}
+
+function updateStats(total, active, contained, closed) {
+    document.getElementById('statTotalCases').textContent = total;
+    document.getElementById('statActiveCases').textContent = active;
+    document.getElementById('statContainedCases').textContent = contained;
+    document.getElementById('statClosedCases').textContent = closed;
+}
+
+function setCaseStatusFilter(filter) {
+    currentStatusFilter = filter;
+    ['tabAll', 'tabOpen', 'tabInv', 'tabCont', 'tabClosed'].forEach(id => {
+        const btn = document.getElementById(id);
+        if (btn) {
+            btn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold font-mono bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition";
+        }
+    });
+    const map = { all: 'tabAll', open: 'tabOpen', investigating: 'tabInv', contained: 'tabCont', closed: 'tabClosed' };
+    const activeBtn = document.getElementById(map[filter]);
+    if (activeBtn) {
+        activeBtn.className = "px-3 py-1.5 rounded-lg text-xs font-semibold font-mono bg-indigo-950 text-indigo-300 border border-indigo-700 transition";
+    }
+    loadCases();
+}
+
+function handleSearchKey(e) {
+    if (e.key === 'Enter') loadCases();
+}
+
+async function viewCaseDetail(caseId) {
+    activeCaseId = caseId;
+    const modal = document.getElementById('caseDetailModal');
+    if (!modal) return;
+    modal.classList.remove('hidden');
+
+    try {
+        const res = await fetch(`/api/v1/cases/${caseId}`);
+        const data = await res.json();
+        if (data.status !== 'success') throw new Error(data.detail || 'Failed');
+        const c = data.case;
+
+        document.getElementById('modalCaseNumber').textContent = c.case_number;
+        document.getElementById('modalCaseTitle').textContent = c.title;
+        document.getElementById('modalCaseStatusBadge').textContent = c.status.toUpperCase();
+        document.getElementById('modalAttackerIp').textContent = c.attacker_ip || 'Internal / None';
+        document.getElementById('modalTargetHost').textContent = c.target_host ? `${c.target_host.hostname} (${c.target_host.ip})` : 'All Hosts';
+        document.getElementById('modalMitreTtp').textContent = `${c.mitre_ttp} (${c.mitre_category})`;
+        document.getElementById('modalReopenCount').textContent = c.reopen_count;
+        document.getElementById('modalCaseDescription').textContent = c.description || 'Tidak ada deskripsi rinci.';
+        document.getElementById('updateStatusSelect').value = c.status;
+
+        // Render Sibling Cases
+        const sibBox = document.getElementById('siblingCasesBox');
+        const sibList = document.getElementById('siblingCasesList');
+        if (c.sibling_cases && c.sibling_cases.length > 0) {
+            sibBox.classList.remove('hidden');
+            sibList.innerHTML = c.sibling_cases.map(s => `
+                <div class="flex items-center justify-between p-2 rounded-lg bg-slate-900 border border-indigo-900/40">
+                    <span class="text-indigo-400 font-bold">${s.case_number}: ${s.title}</span>
+                    <span class="px-1.5 py-0.2 rounded text-[10px] bg-slate-800 text-slate-300">${s.status.toUpperCase()}</span>
+                </div>
+            `).join('');
+        } else {
+            sibBox.classList.add('hidden');
+        }
+
+        // Render Artifacts
+        const artList = document.getElementById('caseArtifactsList');
+        if (c.artifacts && c.artifacts.length > 0) {
+            artList.innerHTML = c.artifacts.map(a => `
+                <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 space-y-1">
+                    <div class="flex items-center justify-between text-[11px] font-mono">
+                        <span class="font-bold text-cyan-400">${a.title}</span>
+                        <span class="text-slate-500">${a.created_by} · ${new Date(a.created_at).toLocaleTimeString('id-ID')}</span>
+                    </div>
+                    <pre class="text-xs text-slate-300 font-mono whitespace-pre-wrap">${a.content}</pre>
+                </div>
+            `).join('');
+        } else {
+            artList.innerHTML = '<p class="text-xs text-slate-500 italic py-2">Belum ada artefak bukti atau catatan.</p>';
+        }
+
+    } catch(e) {
+        showToast('Gagal memuat detail kasus: ' + e.message, 'error');
+        closeCaseDetailModal();
+    }
+}
+
+function closeCaseDetailModal() {
+    const modal = document.getElementById('caseDetailModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+async function submitStatusUpdate() {
+    if (!activeCaseId) return;
+    const newStatus = document.getElementById('updateStatusSelect').value;
+    try {
+        const res = await fetch(`/api/v1/cases/${activeCaseId}/status`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ status: newStatus })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            showToast(data.message, 'success');
+            viewCaseDetail(activeCaseId);
+            loadCases();
+        } else {
+            showToast(data.detail || 'Gagal update status', 'error');
+        }
+    } catch(e) {
+        showToast('Error: ' + e.message, 'error');
+    }
+}
+
+async function triggerPerimeterContainment() {
+    if (!activeCaseId) return;
+    const btn = document.getElementById('btnContainPerimeter');
+    const old = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Containing...';
+
+    try {
+        const res = await fetch(`/api/v1/cases/${activeCaseId}/contain-perimeter`, {
+            method: 'POST'
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            showToast(data.message, 'success');
+            viewCaseDetail(activeCaseId);
+            loadCases();
+        } else {
+            showToast(data.detail || 'Gagal eksekusi perimeter containment', 'error');
+        }
+    } catch(e) {
+        showToast('Error: ' + e.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = old;
+    }
+}
+
+async function openReopenPrompt() {
+    if (!activeCaseId) return;
+    const reason = prompt("Masukkan alasan pembukaan kembali kasus (AiSOC requirement):");
+    if (!reason || !reason.trim()) return;
+
+    try {
+        const res = await fetch(`/api/v1/cases/${activeCaseId}/reopen`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ reason: reason.trim() })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            showToast(data.message, 'success');
+            viewCaseDetail(activeCaseId);
+            loadCases();
+        } else {
+            showToast(data.detail || 'Gagal membuka kembali kasus', 'error');
+        }
+    } catch(e) {
+        showToast('Error: ' + e.message, 'error');
+    }
+}
+
+async function submitAddArtifact(e) {
+    e.preventDefault();
+    if (!activeCaseId) return;
+    const title = document.getElementById('newArtifactTitle').value.trim();
+    const content = document.getElementById('newArtifactContent').value.trim();
+    if (!title || !content) return;
+
+    try {
+        const res = await fetch(`/api/v1/cases/${activeCaseId}/artifact`, {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ title, content, artifact_type: 'note' })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            document.getElementById('newArtifactTitle').value = '';
+            document.getElementById('newArtifactContent').value = '';
+            viewCaseDetail(activeCaseId);
+            showToast('Artefak berhasil ditambahkan.', 'success');
+        }
+    } catch(e) {
+        showToast('Error: ' + e.message, 'error');
+    }
+}
+
+function openCreateCaseModal() { document.getElementById('createCaseModal').classList.remove('hidden'); }
+function closeCreateCaseModal() { document.getElementById('createCaseModal').classList.add('hidden'); }
+
+async function submitCreateCase(e) {
+    e.preventDefault();
+    const title = document.getElementById('newCaseTitle').value.trim();
+    const severity = document.getElementById('newCaseSeverity').value;
+    const attacker_ip = document.getElementById('newCaseAttackerIp').value.trim() || null;
+    const hostVal = document.getElementById('newCaseHostId').value;
+    const target_host_id = hostVal ? parseInt(hostVal) : null;
+    const description = document.getElementById('newCaseDesc').value.trim();
+
+    try {
+        const res = await fetch('/api/v1/cases', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ title, severity, attacker_ip, target_host_id, description })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            showToast(data.message, 'success');
+            closeCreateCaseModal();
+            loadCases();
+        } else {
+            showToast(data.detail || 'Gagal membuat kasus', 'error');
+        }
+    } catch(e) {
+        showToast('Error: ' + e.message, 'error');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadCases();
+});
+</script>
+{% endblock %}

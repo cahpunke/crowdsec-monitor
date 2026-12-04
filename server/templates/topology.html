@@ -1,0 +1,2519 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- D3 and TopoJSON Libraries for SelfThreatMap Cyber World Map -->
+<script src="/static/js/d3.min.js"></script>
+<script src="/static/js/topojson.min.js"></script>
+<script src="/static/js/threat-map.js?v=20261109_v4"></script>
+
+<div class="space-y-6">
+    <!-- View Switcher Tabs: Cyber World Threat Map (Default) vs Local Network Topology -->
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-borderbg pb-3">
+        <div class="flex items-center space-x-2">
+            <button onclick="switchTopologyTab('threatmap')" id="tabBtnThreatMap" class="flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-950/50 border border-cyan-500/40">
+                <i class="fa-solid fa-earth-americas text-sm text-cyan-200"></i>
+                <span>Global Cyber Threat Map (SelfThreatMap)</span>
+                <span class="px-2 py-0.5 rounded-full bg-cyan-950/80 text-cyan-300 border border-cyan-700 text-[10px] font-mono animate-pulse">60 FPS</span>
+            </button>
+            <button onclick="switchTopologyTab('localnet')" id="tabBtnLocalNet" class="flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-medium transition bg-cardbg hover:bg-slate-800 text-slate-400 hover:text-white border border-borderbg">
+                <i class="fa-solid fa-network-wired text-sm text-blue-400"></i>
+                <span>Topologi Jaringan Lokal (MikroTik & UniFi)</span>
+                <span class="px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 text-[10px] font-mono">3 Router & 18 Host</span>
+            </button>
+        </div>
+
+        <div class="flex items-center space-x-2 text-xs font-mono text-slate-400">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>AEGIS NOC TELEMETRY</span>
+        </div>
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- VIEW 1: GLOBAL CYBER THREAT MAP (SelfThreatMap CTI Engine)      -->
+    <!-- ============================================================== -->
+    <div id="viewThreatMap" class="space-y-6">
+        
+        <!-- Header Page & Controls -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-borderbg">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-emerald-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                    <i class="fa-solid fa-satellite-dish text-white text-lg"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold text-white tracking-tight flex items-center gap-2">
+                        <span>Global Cyber Threat Map</span>
+                        <span class="px-2 py-0.5 text-xs rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 font-mono flex items-center gap-1.5">
+                            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+                            <span>SELFTHREATMAP 60 FPS</span>
+                        </span>
+                    </h1>
+                    <p class="text-xs text-slate-400">Peta visualisasi lintasan ancaman siber global real-time menuju UPGRIPNK Central SOC</p>
+                </div>
+            </div>
+
+            <!-- Toolbar: Flight Path Styles & Zoom Controls -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Flight Path Style Selector -->
+                <div class="flex items-center bg-cardbg rounded-xl border border-borderbg px-2.5 py-1.5 text-xs">
+                    <i class="fa-solid fa-meteor text-cyan-400 text-xs mr-2"></i>
+                    <span class="text-slate-400 text-[11px] mr-1.5 font-semibold">Gaya Lintasan:</span>
+                    <select id="threatFlightStyleSelect" onchange="changeThreatFlightStyle(this.value)" class="bg-transparent text-xs text-cyan-300 font-mono focus:outline-none cursor-pointer">
+                        <option value="rakete" selected>🚀 Ballistic Rocket</option>
+                        <option value="hp64">🏹 Honeypot-64 Arc</option>
+                        <option value="laserpuls">⚡ Laser Pulse</option>
+                        <option value="plasma">🔮 Plasma Energy</option>
+                        <option value="blitz">⚡ Electric Blitz</option>
+                        <option value="komet">☄️ Cosmic Comet</option>
+                        <option value="tracer">🎯 Tracer Fire</option>
+                        <option value="paket">📦 Cyber Data Packet</option>
+                        <option value="sinus">〰️ Quantum Sinus</option>
+                        <option value="hologramm">🌐 Holographic Arc</option>
+                    </select>
+                </div>
+
+                <!-- Zoom Controls -->
+                <div class="flex items-center bg-cardbg rounded-xl border border-borderbg p-1 text-xs space-x-1">
+                    <button onclick="zoomThreatMap(1.3)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition font-mono font-bold" title="Zoom In">+</button>
+                    <button onclick="zoomThreatMap(0.7)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition font-mono font-bold" title="Zoom Out">-</button>
+                    <button onclick="resetThreatMapZoom()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-cyan-950 hover:text-cyan-300 text-slate-300 transition text-[11px] font-semibold flex items-center gap-1" title="Fokuskan ke Indonesia (Home)">
+                        <span>🇮🇩 Home</span>
+                    </button>
+                </div>
+
+                <!-- Animation Play/Pause -->
+                <button onclick="toggleThreatAnimation()" id="btnToggleThreatAnim" class="flex items-center space-x-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition" title="Jeda/Mulai Animasi">
+                    <i class="fa-solid fa-pause text-cyan-400" id="iconThreatAnim"></i>
+                    <span id="textThreatAnim">60 FPS</span>
+                </button>
+
+                <!-- Replay Button -->
+                <button onclick="replayRecentThreats()" class="flex items-center space-x-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition" title="Putar Ulang Serangan Terakhir">
+                    <i class="fa-solid fa-play text-cyan-400 text-xs"></i>
+                    <span>Replay</span>
+                </button>
+
+                <!-- Refresh Button -->
+                <button onclick="loadThreatMapData(true)" class="p-2 rounded-xl bg-cardbg hover:bg-slate-800 border border-borderbg text-slate-300 hover:text-white text-xs transition" title="Refresh Data Ancaman">
+                    <i class="fa-solid fa-arrows-rotate text-cyan-400" id="iconThreatRefresh"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Threat KPI Metrics Bar -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div class="bg-cardbg border border-borderbg p-3.5 rounded-xl flex items-center justify-between">
+                <div>
+                    <span class="text-slate-400 block text-[11px]">Total Vektor Terintercept</span>
+                    <span class="text-lg font-bold text-white font-mono" id="kpiThreatTotal">0</span>
+                    <span class="text-[10px] text-slate-500 font-mono block">Bans + WAF 403 / Wazuh</span>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-rose-950/60 border border-rose-800/80 flex items-center justify-center text-rose-400 text-lg">
+                    <i class="fa-solid fa-shield-halved"></i>
+                </div>
+            </div>
+
+            <div class="bg-cardbg border border-borderbg p-3.5 rounded-xl flex items-center justify-between">
+                <div>
+                    <span class="text-slate-400 block text-[11px]">Negara Asal Penyerang</span>
+                    <span class="text-lg font-bold text-cyan-300 font-mono" id="kpiThreatCountries">0</span>
+                    <span class="text-[10px] text-slate-500 font-mono block">Terpetakan Geografis</span>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-cyan-950/60 border border-cyan-800/80 flex items-center justify-center text-cyan-400 text-lg">
+                    <i class="fa-solid fa-earth-americas"></i>
+                </div>
+            </div>
+
+            <div class="bg-cardbg border border-borderbg p-3.5 rounded-xl flex items-center justify-between">
+                <div>
+                    <span class="text-slate-400 block text-[11px]">Target Home SOC</span>
+                    <span class="text-xs font-bold text-emerald-400 font-mono block truncate max-w-[140px]">🇮🇩 Pontianak, ID</span>
+                    <span class="text-[10px] text-slate-500 font-mono block">UPGRIPNK Core NOC</span>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-emerald-950/60 border border-emerald-800/80 flex items-center justify-center text-emerald-400 text-lg">
+                    <i class="fa-solid fa-location-dot"></i>
+                </div>
+            </div>
+
+            <div class="bg-cardbg border border-borderbg p-3.5 rounded-xl flex items-center justify-between">
+                <div>
+                    <span class="text-slate-400 block text-[11px]">Pertahanan Perimeter</span>
+                    <span class="text-xs font-bold text-amber-300 font-mono block">18 Host Protected</span>
+                    <span class="text-[10px] text-emerald-400 font-mono block">● Zero Trust Active</span>
+                </div>
+                <div class="w-10 h-10 rounded-lg bg-amber-950/60 border border-amber-800/80 flex items-center justify-center text-amber-400 text-lg">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Workspace: Cyber Map (8 Cols) + Telemetry & Live Feed (4 Cols) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            <!-- Left: Cyber Map Canvas (8 Cols) -->
+            <div class="lg:col-span-8 flex flex-col space-y-3">
+                <div id="threatMapWrapper" class="relative w-full h-[620px] bg-[#040915] rounded-2xl border border-slate-800 shadow-2xl overflow-hidden select-none">
+                    
+                    <!-- SVG Layer for D3 Natural Earth Base Map -->
+                    <svg id="threatMapSvg" class="w-full h-full block"></svg>
+
+                    <!-- Overlay Canvas for 60fps Ballistic Missiles -->
+                    <canvas id="threatMissilesCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+                    <!-- Map Floating Header Overlay -->
+                    <div class="absolute top-3 left-3 z-10 flex items-center gap-2 pointer-events-none">
+                        <span class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/80 text-[10px] font-mono text-cyan-300 backdrop-blur-md flex items-center gap-1.5 shadow-lg">
+                            <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                            <span>TARGET: UPGRIPNK CENTRAL SOC (172.1.0.0/16)</span>
+                        </span>
+                        <span id="threatMapStatusBadge" class="px-2.5 py-1 rounded-lg bg-emerald-950/90 border border-emerald-700/80 text-[10px] font-mono text-emerald-300 backdrop-blur-md flex items-center gap-1.5 shadow-lg transition duration-200">
+                            <span id="threatMapStatusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                            <span id="threatMapStatusText">STANDBY · MENUNGGU SERANGAN BARU</span>
+                        </span>
+                    </div>
+
+                    <!-- Map Floating Legend Overlay -->
+                    <div class="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-2 pointer-events-none text-[10px] font-mono">
+                        <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-800 text-rose-400 backdrop-blur-md flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-rose-500"></span> Attacker Origin
+                        </span>
+                        <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-800 text-cyan-300 backdrop-blur-md flex items-center gap-1">
+                            <span class="w-2 h-2 rounded-full bg-cyan-400"></span> 🇮🇩 Pontianak SOC
+                        </span>
+                        <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-800 text-amber-300 backdrop-blur-md flex items-center gap-1">
+                            <i class="fa-solid fa-arrow-trend-up text-[9px]"></i> Ballistic Trajectory
+                        </span>
+                    </div>
+
+                    <!-- Map Tooltip -->
+                    <div id="threatMapTooltip" class="absolute hidden z-20 pointer-events-none bg-slate-950/95 border border-cyan-800/80 text-slate-200 text-xs rounded-xl p-3 shadow-2xl backdrop-blur-md max-w-xs transition-opacity duration-150 font-mono">
+                        <div id="threatTooltipContent"></div>
+                    </div>
+                </div>
+
+                <!-- Footer under map -->
+                <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono px-2">
+                    <span>Proyeksi: D3 Natural Earth 1 · TopoJSON Global Vector Data (SelfThreatMap)</span>
+                    <span id="threatMapFpsLabel" class="text-cyan-500">Engine: 60 FPS Canvas</span>
+                </div>
+            </div>
+
+            <!-- Right: Telemetry & Live Threat Feed (4 Cols) -->
+            <div class="lg:col-span-4 flex flex-col space-y-4">
+                
+                <!-- Top Attacking Countries Panel -->
+                <div class="bg-cardbg border border-borderbg rounded-2xl p-4 shadow-xl flex flex-col">
+                    <div class="flex items-center justify-between pb-2 mb-3 border-b border-borderbg">
+                        <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                            <i class="fa-solid fa-trophy text-amber-400"></i>
+                            <span>Top Negara Penyerang</span>
+                        </h3>
+                        <span class="text-[10px] font-mono text-slate-400">DISTRIBUSI</span>
+                    </div>
+                    <div id="threatCountryList" class="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                        <div class="text-center py-6 text-slate-500 text-xs">Memuat data asal negara...</div>
+                    </div>
+                </div>
+
+                <!-- Live Attack Feed / Stream (SelfThreatMap Cyber Stream) -->
+                <div class="bg-cardbg border border-borderbg rounded-2xl p-4 shadow-xl flex flex-col flex-1 min-h-[340px]">
+                    <div class="flex items-center justify-between pb-2 mb-3 border-b border-borderbg">
+                        <div class="flex items-center space-x-2">
+                            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                            <h3 class="text-xs font-bold text-white uppercase tracking-wider">Live Security Stream</h3>
+                        </div>
+                        <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800">REALTIME</span>
+                    </div>
+                    <div id="threatLiveTicker" class="space-y-2 flex-1 overflow-y-auto pr-1 max-h-[320px]">
+                        <div class="text-center py-8 text-slate-500 text-xs">Menghubungkan ke stream keamanan...</div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ============================================================== -->
+    <!-- VIEW 2: TOPOLOGI JARINGAN LOKAL (MikroTik RouterOS & UniFi AP)  -->
+    <!-- ============================================================== -->
+    <div id="viewLocalNet" class="space-y-6 hidden">
+
+        <!-- Header Page & Live KPI Cards -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-borderbg">
+            <div>
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                        <i class="fa-solid fa-network-wired text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-xl font-bold text-white tracking-tight flex items-center gap-2">
+                            <span>Virtual Network & Pulse Topology</span>
+                            <span class="px-2 py-0.5 text-xs rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 font-mono flex items-center gap-1.5">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                                <span>60 FPS LIVE</span>
+                            </span>
+                        </h1>
+                        <p class="text-xs text-slate-400">Visualisasi Aliran Trafik MikroTik RouterOS, 18 Server CrowdSec v1.8.1, dan Wireless AP UniFi</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Toolbar & Quick Action Buttons -->
+            <div class="flex flex-wrap items-center gap-2">
+                <!-- Filter View Dropdown -->
+                <div class="flex items-center bg-cardbg rounded-lg border border-borderbg p-1 text-xs">
+                    <button onclick="setFilter('all')" id="btn-filter-all" class="px-3 py-1.5 rounded-md font-medium transition bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">Semua</button>
+                    <button onclick="setFilter('servers')" id="btn-filter-servers" class="px-3 py-1.5 rounded-md font-medium text-slate-400 hover:text-white transition">18 Server</button>
+                    <button onclick="setFilter('wifi')" id="btn-filter-wifi" class="px-3 py-1.5 rounded-md font-medium text-slate-400 hover:text-white transition">UniFi WiFi</button>
+                </div>
+
+                <!-- Pulse Speed -->
+                <div class="flex items-center bg-cardbg rounded-lg border border-borderbg p-1 text-xs">
+                    <span class="text-slate-400 px-2 text-[11px] font-mono"><i class="fa-solid fa-gauge-high mr-1"></i>Pulsa:</span>
+                    <button onclick="setPulseSpeed(1)" id="btn-speed-1" class="px-2 py-1 rounded font-mono bg-cyan-500/20 text-cyan-300">1x</button>
+                    <button onclick="setPulseSpeed(2)" id="btn-speed-2" class="px-2 py-1 rounded font-mono text-slate-400 hover:text-white">2x</button>
+                    <button onclick="setPulseSpeed(4)" id="btn-speed-4" class="px-2 py-1 rounded font-mono text-slate-400 hover:text-white">4x</button>
+                </div>
+
+                <!-- Simulasi Serangan & Mitigasi Button -->
+                <button onclick="triggerAttackSimulation()" id="btn-simulate-threat" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white font-semibold text-xs shadow-lg shadow-rose-950/40 border border-rose-500/40 transition active:scale-95" title="Simulasikan Serangan Masuk dan Proses Banning Otomatis">
+                    <i class="fa-solid fa-bolt-lightning text-amber-300"></i>
+                    <span>Simulasi Serangan</span>
+                </button>
+
+                <!-- Salin iFrame Embed Button -->
+                <button onclick="openEmbedModal()" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-cardbg hover:bg-slate-800 border border-cyan-500/40 text-cyan-300 hover:text-white text-xs font-medium transition shadow-sm" title="Dapatkan Kode iFrame untuk Disematkan ke Website Lain">
+                    <i class="fa-solid fa-code text-cyan-400"></i>
+                    <span class="hidden sm:inline">Salin iFrame</span>
+                </button>
+
+                <!-- Refresh Button -->
+                <button onclick="fetchTopologyData(true)" class="p-2 rounded-lg bg-cardbg hover:bg-slate-800 border border-borderbg text-slate-300 hover:text-white text-xs transition" title="Refresh Sekarang">
+                    <i class="fa-solid fa-arrows-rotate" id="refresh-icon"></i>
+                </button>
+            </div>
+        </div>
+
+    <!-- KPI Metrics Row -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <!-- WAN In/Out Card -->
+        <div class="glass-panel p-3.5 rounded-xl border border-borderbg flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 text-lg">
+                <i class="fa-solid fa-globe"></i>
+            </div>
+            <div>
+                <p class="text-[11px] font-medium text-slate-400">Throughput WAN</p>
+                <div class="text-base font-bold text-white font-mono flex items-center gap-1.5">
+                    <span class="text-cyan-400">↓ <span id="kpi-wan-down">--</span></span>
+                    <span class="text-slate-500">/</span>
+                    <span class="text-blue-400">↑ <span id="kpi-wan-up">--</span></span>
+                    <span class="text-[10px] text-slate-400 font-normal">Mbps</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 3 MikroTik Routers Status -->
+        <div class="glass-panel p-3.5 rounded-xl border border-borderbg flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-lg bg-indigo-500/10 border border-indigo-500/20 flex items-center justify-center text-indigo-400 text-lg">
+                <i class="fa-solid fa-server"></i>
+            </div>
+            <div>
+                <p class="text-[11px] font-medium text-slate-400">3 Router MikroTik</p>
+                <div class="text-sm font-bold text-white font-mono flex items-center gap-1.5">
+                    <span class="text-emerald-400 flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="kpi-router-name">3 Router</span>
+                    </span>
+                    <span class="text-[11px] text-slate-400 font-normal truncate" id="kpi-router-cpu">CPU --%</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Monitored Servers Health -->
+        <div class="glass-panel p-3.5 rounded-xl border border-borderbg flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 text-lg">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <div>
+                <p class="text-[11px] font-medium text-slate-400">Host CrowdSec v1.8.1</p>
+                <div class="text-base font-bold text-emerald-400 font-mono">
+                    <span id="kpi-servers-online">18</span> / <span id="kpi-servers-total">18</span>
+                    <span class="text-xs text-slate-400 font-normal ml-1">Online (100%)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- UniFi AP Clients -->
+        <div class="glass-panel p-3.5 rounded-xl border border-borderbg flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-lg bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-400 text-lg">
+                <i class="fa-solid fa-wifi"></i>
+            </div>
+            <div>
+                <p class="text-[11px] font-medium text-slate-400">UniFi APs & WiFi</p>
+                <div class="text-base font-bold text-teal-300 font-mono">
+                    <span id="kpi-wifi-clients">--</span>
+                    <span class="text-xs text-slate-400 font-normal">Clients (<span id="kpi-wifi-ap-count">14</span> APs)</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Blocked Threats -->
+        <div class="glass-panel p-3.5 rounded-xl border border-borderbg flex items-center space-x-3 col-span-2 sm:col-span-1">
+            <div class="w-10 h-10 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 text-lg">
+                <i class="fa-solid fa-hand"></i>
+            </div>
+            <div>
+                <p class="text-[11px] font-medium text-slate-400">Mitigasi Bouncer</p>
+                <div class="text-base font-bold text-rose-400 font-mono">
+                    <span id="kpi-active-bans">--</span>
+                    <span class="text-xs text-slate-400 font-normal">IP Blocked</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Workspace: Interactive SVG Map (Left) + Real-Time Events Feed (Right) -->
+    <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+        <!-- Topology Canvas Container (3 Columns on Large Screens) -->
+        <div class="lg:col-span-3 glass-panel rounded-2xl border border-borderbg p-4 flex flex-col relative overflow-hidden shadow-2xl">
+            <!-- Canvas Overlay Badge / Legend -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-2 border-b border-borderbg/60 text-xs">
+                <div class="flex items-center space-x-4">
+                    <span class="text-slate-400 font-semibold uppercase tracking-wider text-[11px]">Legenda Jalur:</span>
+                    <span class="flex items-center gap-1.5 text-cyan-400"><span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span> Trafik Normal</span>
+                    <span class="flex items-center gap-1.5 text-teal-400"><span class="w-2.5 h-2.5 rounded-full bg-teal-400"></span> WiFi Wireless</span>
+                    <span class="flex items-center gap-1.5 text-rose-400"><span class="w-2.5 h-2.5 rounded-full bg-rose-400 animate-pulse"></span> Serangan Masuk (Merah)</span>
+                    <span class="flex items-center gap-1.5 text-emerald-400"><span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span> Telah Diban (Jeda 10s)</span>
+                </div>
+                <div class="text-[11px] text-slate-400 font-mono flex items-center gap-2">
+                    <span id="topo-last-sync">Sync: Menghubungkan...</span>
+                </div>
+            </div>
+
+            <!-- The SVG Flow Canvas -->
+            <div class="relative w-full overflow-x-auto bg-[#070b14] rounded-xl border border-slate-800/80 p-2.5 min-h-[820px] flex items-center justify-center">
+                <!-- SVG Canvas where curves and animated pulse dashes are drawn -->
+                <svg id="topo-svg" class="w-full h-auto max-w-full block select-none" viewBox="0 0 1420 840" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <!-- Glow Filters -->
+                        <filter id="glow-cyan" x="-20%" y="-20%" width="140%" height="140%">
+                            <feGaussianBlur stdDeviation="3" result="blur" />
+                            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                        </filter>
+                        <filter id="glow-rose" x="-20%" y="-20%" width="140%" height="140%">
+                            <feGaussianBlur stdDeviation="4" result="blur" />
+                            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                        </filter>
+                        <filter id="glow-emerald" x="-20%" y="-20%" width="140%" height="140%">
+                            <feGaussianBlur stdDeviation="3.5" result="blur" />
+                            <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                        </filter>
+                        <linearGradient id="grad-cyan-blue" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#06b6d4" />
+                            <stop offset="100%" stop-color="#3b82f6" />
+                        </linearGradient>
+                        <linearGradient id="grad-threat" x1="0%" y1="0%" x2="100%" y2="0%">
+                            <stop offset="0%" stop-color="#f43f5e" />
+                            <stop offset="100%" stop-color="#e11d48" />
+                        </linearGradient>
+
+                        <!-- Directional Arrowhead Markers (Exact 90deg and straight alignment) -->
+                        <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#06b6d4" />
+                        </marker>
+                        <marker id="arrow-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#3b82f6" />
+                        </marker>
+                        <marker id="arrow-indigo" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#6366f1" />
+                        </marker>
+                        <marker id="arrow-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#8b5cf6" />
+                        </marker>
+                        <marker id="arrow-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#14b8a6" />
+                        </marker>
+                        <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#10b981" />
+                        </marker>
+                        <marker id="arrow-sky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#0ea5e9" />
+                        </marker>
+                        <marker id="arrow-rose" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                            <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#f43f5e" />
+                        </marker>
+                    </defs>
+
+                    <!-- Background Base Grid Lines -->
+                    <g id="svg-base-lines" stroke="#1e293b" stroke-width="1.5" fill="none"></g>
+
+                    <!-- Animated Pulse Flows (stroke-dashoffset modified dynamically at 60fps) -->
+                    <g id="svg-flow-lines" fill="none"></g>
+
+                    <!-- Defensive Shield Sparks (Particle Bursts at Bouncer Boundaries) -->
+                    <g id="svg-sparks"></g>
+
+                    <!-- Embedded Interactive SVG Nodes -->
+                    <g id="svg-nodes"></g>
+                </svg>
+
+                <!-- Floating Tooltip Card -->
+                <div id="topo-tooltip" class="absolute hidden z-50 pointer-events-none bg-slate-900/95 text-slate-200 border border-slate-700/80 rounded-xl p-3 shadow-2xl backdrop-blur-md text-xs max-w-xs transition-opacity duration-150">
+                    <div id="tooltip-content"></div>
+                </div>
+            </div>
+
+            <!-- Bottom Quick Summary of Server Farm & Router Infrastructure -->
+            <div class="mt-4 pt-3 border-t border-borderbg/60 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+                <div class="flex items-center space-x-2">
+                    <span class="text-white font-medium">Infrastruktur Terverifikasi:</span>
+                    <span>3 Router MikroTik (172.1.5.1, 172.1.5.100, 172.1.2.1) · 5 Switch UniFi (Server, Lt.1, Lt.2, Bridge Lt.2, Lt.3) + CRS328 · 18 Server CrowdSec · 14 AP UniFi</span>
+                </div>
+                <div class="flex items-center space-x-3 font-mono text-[11px]">
+                    <span class="text-emerald-400"><i class="fa-solid fa-check-circle mr-1"></i>CrowdSec Engine v1.8.1</span>
+                    <span class="text-cyan-400"><i class="fa-solid fa-fire mr-1"></i>iptables bouncer 0.0.36</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Side: Live Real-Time Events Feed (LanPulse Stream) -->
+        <div class="lg:col-span-1 glass-panel rounded-2xl border border-borderbg p-4 flex flex-col h-full min-h-[660px]">
+            <div class="flex items-center justify-between pb-3 mb-3 border-b border-borderbg">
+                <div class="flex items-center space-x-2">
+                    <div class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></div>
+                    <h2 class="text-sm font-bold text-white tracking-tight">Real-Time Event Stream</h2>
+                </div>
+                <span class="text-[10px] font-mono text-slate-400 px-2 py-0.5 rounded bg-slate-800">LIVE FEED</span>
+            </div>
+
+            <!-- Feed List -->
+            <div class="flex-1 overflow-y-auto space-y-2.5 pr-1 scrollbar-thin" id="event-feed-list">
+                <!-- Sample Skeleton -->
+                <div class="p-2.5 rounded-lg bg-slate-800/40 border border-slate-700/40 text-xs">
+                    <div class="flex items-center justify-between text-[10px] text-slate-400 mb-1">
+                        <span class="font-mono text-cyan-400">--:--:--</span>
+                        <span class="text-emerald-400">INIT</span>
+                    </div>
+                    <p class="text-slate-300">Menghubungkan ke server telemetri NOC...</p>
+                </div>
+            </div>
+
+            <!-- Threat Mitigation Quick Action Card -->
+            <div class="mt-4 pt-3 border-t border-borderbg">
+                <div class="p-3 rounded-xl bg-gradient-to-br from-rose-950/40 to-slate-900 border border-rose-900/40">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="text-xs font-bold text-rose-400 flex items-center gap-1.5">
+                            <i class="fa-solid fa-shield-virus"></i>
+                            <span>CrowdSec Active Defense</span>
+                        </span>
+                        <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-900/60 text-rose-300 font-mono">Bouncer</span>
+                    </div>
+                    <p class="text-[11px] text-slate-300 leading-relaxed">
+                        Trafik penyerang yang mencoba eksploitasi web & brute-force SSH otomatis dicegat oleh IPTables Bouncer sebelum membebani CPU server.
+                    </p>
+                    <a href="/decisions" class="mt-2.5 block text-center py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-rose-300 font-medium transition">
+                        Kelola IP yang Di-ban <i class="fa-solid fa-arrow-right ml-1"></i>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- UniFi Wireless Campus Fleet (14 Access Points Terpasang) -->
+    <div class="glass-panel rounded-2xl border border-borderbg p-5 shadow-2xl">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-borderbg">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center text-teal-400 text-lg">
+                    <i class="fa-solid fa-wifi"></i>
+                </div>
+                <div>
+                    <h2 class="text-base font-bold text-white tracking-tight flex items-center gap-2">
+                        <span>UniFi Campus Wireless Fleet</span>
+                        <span class="text-xs font-mono font-normal px-2.5 py-0.5 rounded-full bg-teal-950/80 text-teal-300 border border-teal-800">
+                            14 Access Point Terpasang
+                        </span>
+                    </h2>
+                    <p class="text-xs text-slate-400">Distribusi cakupan WiFi civitas akademika di seluruh fakultas & gedung rektorat UPGRIPNK</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-4">
+                <div class="text-right hidden sm:block">
+                    <span class="text-[11px] text-slate-400 block">Total Klien Terhubung</span>
+                    <span class="text-sm font-bold font-mono text-teal-300" id="fleet-total-clients">-- Devices</span>
+                </div>
+                <button onclick="setFilter('wifi')" class="px-3.5 py-1.5 rounded-xl bg-teal-950/60 hover:bg-teal-900 border border-teal-800/80 text-teal-300 text-xs font-medium transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-expand"></i> Fokus Tampilan WiFi
+                </button>
+            </div>
+        </div>
+
+        <!-- AP Cards Grid (14 APs) -->
+        <div id="unifi-fleet-grid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+            <!-- Dynamically populated by JS renderUniFiFleet() -->
+        </div>
+    </div>
+    </div> <!-- Close #viewLocalNet -->
+</div> <!-- Close outer container -->
+
+<!-- Modal Detail Interaktif untuk Node Server / Perangkat -->
+<div id="deviceModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-lg w-full p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-150">
+        <button onclick="closeDeviceModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+
+        <div class="flex items-center space-x-3 mb-4">
+            <div id="modal-icon" class="w-12 h-12 rounded-xl bg-cyan-600/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400 text-xl">
+                <i class="fa-solid fa-server"></i>
+            </div>
+            <div>
+                <h3 id="modal-title" class="text-lg font-bold text-white tracking-tight">Detail Host</h3>
+                <p id="modal-subtitle" class="text-xs text-slate-400 font-mono">IP: 172.1.5.x</p>
+            </div>
+        </div>
+
+        <div class="space-y-3 my-4 text-xs" id="modal-body">
+            <!-- Dynamic attributes inserted via JS -->
+        </div>
+
+        <div class="flex items-center justify-end space-x-2 pt-4 border-t border-borderbg" id="modal-actions">
+            <button onclick="closeDeviceModal()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition">Tutup</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Tab switching between Global Cyber Threat Map and Local Network Topology
+    function switchTopologyTab(tab) {
+        const threatView = document.getElementById('viewThreatMap');
+        const localView = document.getElementById('viewLocalNet');
+        const btnThreat = document.getElementById('tabBtnThreatMap');
+        const btnLocal = document.getElementById('tabBtnLocalNet');
+
+        if (tab === 'threatmap') {
+            if (threatView) threatView.classList.remove('hidden');
+            if (localView) localView.classList.add('hidden');
+            
+            if (btnThreat) {
+                btnThreat.className = "flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-950/50 border border-cyan-500/40";
+            }
+            if (btnLocal) {
+                btnLocal.className = "flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-medium transition bg-cardbg hover:bg-slate-800 text-slate-400 hover:text-white border border-borderbg";
+            }
+
+            // Initialize or resize threat map
+            if (window.initThreatMap) {
+                window.initThreatMap();
+                setTimeout(() => {
+                    const mapInst = window.getThreatMapInstance();
+                    if (mapInst) mapInst.resize();
+                }, 100);
+            }
+        } else {
+            if (threatView) threatView.classList.add('hidden');
+            if (localView) localView.classList.remove('hidden');
+
+            if (btnThreat) {
+                btnThreat.className = "flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-medium transition bg-cardbg hover:bg-slate-800 text-slate-400 hover:text-white border border-borderbg";
+            }
+            if (btnLocal) {
+                btnLocal.className = "flex items-center space-x-2 px-4 py-2.5 rounded-xl text-xs font-bold transition bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-950/50 border border-cyan-500/40";
+            }
+        }
+    }
+
+    // Global topology state and animation loop
+    let topoData = null;
+    let pulseSpeedMultiplier = 1.0;
+    let currentFilter = 'all';
+    let edgesList = [];
+    let animationFrameId = null;
+
+    // Per-host attack & ban state machine tracking:
+    // hostStateMap[hostDbId] = {
+    //     state: 'normal' | 'attack' | 'banned',
+    //     attackScenario: string,
+    //     attackerIp: string,
+    //     bannedCountdown: number,
+    //     bannedTotalSeconds: number,
+    //     timer: timeoutId,
+    //     countdownInterval: intervalId
+    // };
+    const hostStateMap = {};
+
+    function getHostState(hostDbId) {
+        if (!hostStateMap[hostDbId]) {
+            hostStateMap[hostDbId] = {
+                state: 'normal',
+                attackScenario: '',
+                attackerIp: '',
+                bannedCountdown: 0,
+                bannedTotalSeconds: 10,
+                timer: null,
+                countdownInterval: null
+            };
+        }
+        return hostStateMap[hostDbId];
+    }
+
+    // Node Positions Layout in 1420 x 840 Coordinate System - Spacious, No Clipping, With LAN 2 Clients & Compact Host Servers
+    const LAYOUT = {
+        // Row 1 (Top): Clouds & Threats
+        cloudDatek: { x: 55, y: 18, w: 90, h: 44, title: 'DATEK CLOUD', sub: '103.136.79.64/27' },
+        cloudIndosat: { x: 175, y: 18, w: 95, h: 44, title: 'INDOSAT CLOUD', sub: 'Broadband WAN' },
+        threats: { x: 300, y: 18, w: 100, h: 44, title: 'DEFENSE SHIELD', sub: 'Firewall Bouncer' },
+
+        // Row 2 (Middle-Upper): Converter, Modem, Core Switch, 172.1.5.100, Switch UniFi Server
+        converterDatek: { x: 55, y: 85, w: 90, h: 46, title: 'CONVERTER', sub: 'Fiber Transceiver' },
+        modemIndosat: { x: 175, y: 85, w: 95, h: 46, title: 'MODEM', sub: 'GW 192.168.50.1' },
+        coreSwitch: { x: 300, y: 85, w: 105, h: 46, title: 'SWITCH', sub: 'CRS328-24P-4S+' },
+        mikrotikHotspot: { x: 435, y: 76, w: 110, h: 62, title: '172.1.5.100', sub: 'RB4011 Hotspot' },
+        unifiServer: { x: 575, y: 85, w: 120, h: 46, title: 'SW UNIFI SERVER', sub: 'US-16-150W PoE+' },
+
+        // 4 UniFi Floor / Bridge Switches (Aligned column)
+        unifiLt1: { x: 725, y: 16, w: 120, h: 42, title: 'SW UNIFI LT.1', sub: 'USW-24-PoE Gen2' },
+        unifiLt2: { x: 725, y: 70, w: 120, h: 42, title: 'SW UNIFI LT.2', sub: 'USW-24-PoE Gen2' },
+        unifiBridgeLt2: { x: 725, y: 124, w: 120, h: 42, title: 'SW BRIDGE LT.2', sub: 'USW-16-PoE' },
+        unifiLt3: { x: 725, y: 178, w: 120, h: 42, title: 'SW UNIFI LT.3', sub: 'USW-24-PoE Gen2' },
+
+        // Row 3 (Middle): 172.1.5.1 (under Modem) & 172.1.2.1 (under Switch)
+        mikrotikCore: { x: 170, y: 174, w: 105, h: 64, title: '172.1.5.1', sub: 'MikroTik Core (ROS 7)' },
+        mikrotikLan2: { x: 300, y: 174, w: 105, h: 64, title: '172.1.2.1', sub: 'MikroTik LAN 2' },
+
+        // LAN 2 Clients Zone under 172.1.2.1
+        lan2Zone: { x: 270, y: 252, w: 450, h: 74, title: 'KLIEN MIKROTIK LAN 2 (172.1.2.0/24)' },
+        lan2Clients: [
+            { x: 280, y: 268, w: 98, h: 46 },
+            { x: 390, y: 268, w: 98, h: 46 },
+            { x: 500, y: 268, w: 98, h: 46 },
+            { x: 610, y: 268, w: 98, h: 46 }
+        ],
+
+        // Right Upper Zone: UniFi Campus Infrastructure Frame
+        unifiZone: { x: 560, y: 8, w: 800, h: 226, title: 'UNIFI CAMPUS NETWORK INFRASTRUCTURE (5 SWITCHES · 14 APs)' },
+
+        // Bottom Zone: 18 Server Farm Cluster (CrowdSec v1.8.1)
+        serverZone: { x: 55, y: 345, w: 1300, h: 465, title: 'Cluster 18 Server Produksi' }
+    };
+
+    // Helper to calculate smooth Bézier curve between points
+    function makeBezier(p1, p2, curvature = 0.5) {
+        const mx = p1.x + (p2.x - p1.x) * curvature;
+        return `M ${p1.x} ${p1.y} C ${mx} ${p1.y}, ${mx} ${p2.y}, ${p2.x} ${p2.y}`;
+    }
+
+    // Set filter view
+    function setFilter(mode) {
+        currentFilter = mode;
+        ['all', 'servers', 'wifi', 'threats'].forEach(m => {
+            const btn = document.getElementById(`btn-filter-${m}`);
+            if (btn) {
+                if (m === mode) {
+                    btn.className = 'px-3 py-1.5 rounded-md font-medium transition bg-cyan-500/20 text-cyan-300 border border-cyan-500/30';
+                } else {
+                    btn.className = 'px-3 py-1.5 rounded-md font-medium text-slate-400 hover:text-white transition';
+                }
+            }
+        });
+        renderTopology();
+        if (mode === 'wifi') {
+            const fleetGrid = document.getElementById('unifi-fleet-grid');
+            if (fleetGrid) {
+                fleetGrid.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+        }
+    }
+
+    // Set pulse animation speed
+    function setPulseSpeed(speed) {
+        pulseSpeedMultiplier = speed;
+        [1, 2, 4].forEach(s => {
+            const btn = document.getElementById(`btn-speed-${s}`);
+            if (btn) {
+                if (s === speed) {
+                    btn.className = 'px-2 py-1 rounded font-mono bg-cyan-500/20 text-cyan-300';
+                } else {
+                    btn.className = 'px-2 py-1 rounded font-mono text-slate-400 hover:text-white';
+                }
+            }
+        });
+    }
+
+    // Trigger attack state on a specific host
+    function triggerAttackOnHost(hostDbId, scenario = 'SSH Brute-Force / Web Exploit', ip = '185.220.101.45', attackDurationSec = 6, banCooldownSec = 10, skipFeed = false) {
+        const st = getHostState(hostDbId);
+        if (st.timer) clearTimeout(st.timer);
+        if (st.countdownInterval) clearInterval(st.countdownInterval);
+
+        st.state = 'attack';
+        st.attackScenario = scenario;
+        st.attackerIp = ip;
+        st.bannedCountdown = 0;
+
+        const srv = (topoData && topoData.servers) ? topoData.servers.find(s => s.db_id === hostDbId) : null;
+        const hostName = srv ? srv.hostname : `Host #${hostDbId}`;
+        const hostIp = srv ? srv.ip : '172.1.5.x';
+
+        showToast(`🚨 SERANGAN AKTIF: ${hostName} (${hostIp}) diserang ${scenario} dari IP ${ip}! Jalur & card host berubah MERAH.`);
+        
+        if (!skipFeed) {
+            const nowStr = new Date().toTimeString().slice(0, 8);
+            addEventFeed({
+                time: nowStr,
+                type: "threat_attack",
+                level: "bad",
+                host_id: hostDbId,
+                target_host: hostName,
+                ip: ip,
+                scenario: scenario,
+                text: `⚠️ [ATTACK DETECTED] ${hostName} (${hostIp}) mengalami serangan ${scenario} dari IP ${ip}!`
+            });
+        }
+
+        renderTopology();
+
+        // After attack phase (e.g. 6 seconds), automatically execute BAN with cooldown delay
+        st.timer = setTimeout(() => {
+            banAttackerOnHost(hostDbId, ip, scenario, banCooldownSec, skipFeed);
+        }, attackDurationSec * 1000);
+    }
+
+    // Trigger BANNED state with cooldown delay (jeda waktu berubah warna setelah diban agar nampak serangan & hasil mitigasi)
+    function banAttackerOnHost(hostDbId, ip, scenario, cooldownSec = 10, skipFeed = false) {
+        const st = getHostState(hostDbId);
+        if (st.timer) clearTimeout(st.timer);
+        if (st.countdownInterval) clearInterval(st.countdownInterval);
+
+        st.state = 'banned';
+        st.bannedCountdown = cooldownSec;
+        st.bannedTotalSeconds = cooldownSec;
+
+        const srv = (topoData && topoData.servers) ? topoData.servers.find(s => s.db_id === hostDbId) : null;
+        const hostName = srv ? srv.hostname : `Host #${hostDbId}`;
+
+        showToast(`🛡️ PENYERANG DIBAN: IP ${ip} berhasil dicegat & di-DROP oleh Firewall! Jeda hasil mitigasi aktif (${cooldownSec}s)...`);
+
+        if (!skipFeed) {
+            const nowStr = new Date().toTimeString().slice(0, 8);
+            addEventFeed({
+                time: nowStr,
+                type: "threat_ban",
+                level: "good",
+                host_id: hostDbId,
+                target_host: hostName,
+                ip: ip,
+                scenario: scenario,
+                text: `🛡️ [BANNED & DROPPED] IP ${ip} telah di-BAN oleh IPTables Bouncer pada ${hostName}! Menampilkan jeda mitigasi ${cooldownSec}s sebelum kembali normal.`
+            });
+        }
+
+        renderTopology();
+
+        // 1-second interval to update countdown
+        st.countdownInterval = setInterval(() => {
+            st.bannedCountdown -= 1;
+            if (st.bannedCountdown <= 0) {
+                clearInterval(st.countdownInterval);
+                st.countdownInterval = null;
+                st.state = 'normal';
+                st.attackScenario = '';
+                st.attackerIp = '';
+
+                showToast(`✅ KEMBALI NORMAL: Jeda selesai, ${hostName} dan line jaringan kembali normal.`);
+                if (!skipFeed) {
+                    const endStr = new Date().toTimeString().slice(0, 8);
+                    addEventFeed({
+                        time: endStr,
+                        type: "system_ok",
+                        level: "good",
+                        host_id: hostDbId,
+                        target_host: hostName,
+                        text: `🟢 [RESTORED] ${hostName} dan line jaringan kembali normal (mitigasi selesai).`
+                    });
+                }
+
+                renderTopology();
+            } else {
+                renderTopology();
+            }
+        }, 1000);
+    }
+
+    // Interactively focus and simulate event host from the Real-Time Event Stream
+    function focusAndSimulateEventHost(hostname, hostId, ip, scenario) {
+        if (!topoData || !topoData.servers) return;
+        let srv = null;
+        if (hostId) srv = topoData.servers.find(s => s.db_id === hostId);
+        if (!srv && hostname) srv = topoData.servers.find(s => s.hostname.toLowerCase() === hostname.toLowerCase());
+        if (!srv) {
+            showToast(`Host ${hostname || hostId} tidak ditemukan.`);
+            return;
+        }
+
+        showToast(`🎯 Menyorot ${srv.hostname} (${srv.ip}): Memvisualisasikan event serangan stream di topologi.`);
+        triggerAttackOnHost(srv.db_id, scenario || 'Exploit Detection', ip || '185.220.101.45', 6, 10, true);
+    }
+
+    // Interactive button: Simulate incoming attack with automatic ban and delay
+    function triggerAttackSimulation(specificHostId = null) {
+        if (!topoData || !topoData.servers || topoData.servers.length === 0) {
+            showToast("Memuat data server, mohon tunggu sebentar...");
+            return;
+        }
+
+        let target = null;
+        if (specificHostId) {
+            target = topoData.servers.find(s => s.db_id === specificHostId);
+        }
+
+        if (!target) {
+            const available = topoData.servers.filter(s => {
+                const st = getHostState(s.db_id);
+                return st.state === 'normal';
+            });
+            const pool = available.length > 0 ? available : topoData.servers;
+            target = pool[Math.floor(Math.random() * pool.length)];
+        }
+
+        if (!target) return;
+
+        const fakeIps = ['185.220.101.45', '194.26.29.112', '45.154.255.89', '91.240.118.234', '103.152.220.12'];
+        const fakeScenarios = [
+            'crowdsecurity/http-bad-user-agent',
+            'crowdsecurity/modsecurity-waf',
+            'crowdsecurity/ssh-bf',
+            'crowdsecurity/http-cve-2021-41773',
+            'crowdsecurity/http-probing'
+        ];
+        const chosenIp = fakeIps[Math.floor(Math.random() * fakeIps.length)];
+        const chosenScenario = fakeScenarios[Math.floor(Math.random() * fakeScenarios.length)];
+
+        triggerAttackOnHost(target.db_id, chosenScenario, chosenIp, 6, 10);
+    }
+
+    // Backwards-compatibility alias
+    function simulateThreatBurst() {
+        triggerAttackSimulation();
+    }
+
+    function showToast(msg) {
+        const div = document.createElement('div');
+        div.className = "fixed bottom-5 right-5 z-50 bg-slate-900/95 border border-cyan-500/40 text-cyan-200 text-xs px-4 py-2.5 rounded-xl shadow-2xl backdrop-blur-md animate-in slide-in-from-bottom duration-200 flex items-center gap-2";
+        div.innerHTML = `<i class="fa-solid fa-shield-halved text-cyan-400"></i><span>${msg}</span>`;
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 4500);
+    }
+
+    // Track processed threat event signatures to prevent infinite re-triggering while allowing live attacks
+    const seenThreatEventIds = new Set();
+    let initialEventSyncDone = false;
+
+    // Fetch live topology data from backend
+    async function fetchTopologyData(forceRefresh = false) {
+        const icon = document.getElementById('refresh-icon');
+        if (icon) icon.classList.add('animate-spin');
+
+        try {
+            const res = await fetch('/api/v1/network/topology');
+            if (res.ok) {
+                topoData = await res.json();
+                updateKPICards(topoData);
+
+                // Collect all threat events reported from telemetry (events, recent_bans, threat_actors)
+                const candidateThreats = [];
+
+                if (topoData.events && Array.isArray(topoData.events)) {
+                    topoData.events.forEach(ev => {
+                        if (ev.type === 'threat_ban' || ev.type === 'threat_attack') {
+                            candidateThreats.push({
+                                id: ev.id || `ev-${ev.target_host}-${ev.time}`,
+                                host_id: ev.host_id,
+                                target_host: ev.target_host,
+                                ip: ev.ip || '185.220.101.45',
+                                scenario: ev.scenario || 'Exploit Detection',
+                                seconds_ago: ev.seconds_ago !== undefined ? ev.seconds_ago : 0
+                            });
+                        }
+                    });
+                }
+
+                if (topoData.recent_bans && Array.isArray(topoData.recent_bans)) {
+                    topoData.recent_bans.forEach(rb => {
+                        candidateThreats.push({
+                            id: rb.id || `rb-${rb.host_id}-${rb.created_at}`,
+                            host_id: rb.host_id,
+                            target_host: rb.hostname,
+                            ip: rb.ip,
+                            scenario: rb.scenario,
+                            seconds_ago: rb.seconds_ago !== undefined ? rb.seconds_ago : 0
+                        });
+                    });
+                }
+
+                if (topoData.threat_actors && Array.isArray(topoData.threat_actors)) {
+                    topoData.threat_actors.forEach(ta => {
+                        candidateThreats.push({
+                            id: ta.id || `ta-${ta.host_id}-${ta.blocked_at}`,
+                            host_id: ta.host_id,
+                            target_host: ta.target_host,
+                            ip: ta.ip,
+                            scenario: ta.scenario,
+                            seconds_ago: ta.seconds_ago !== undefined ? ta.seconds_ago : 0
+                        });
+                    });
+                }
+
+                // Process candidate threats to mirror Real-Time Event Stream on SVG topology
+                candidateThreats.forEach(th => {
+                    let srv = null;
+                    if (th.host_id && topoData.servers) {
+                        srv = topoData.servers.find(s => s.db_id === th.host_id);
+                    }
+                    if (!srv && th.target_host && topoData.servers) {
+                        srv = topoData.servers.find(s => s.hostname.toLowerCase() === th.target_host.toLowerCase());
+                    }
+                    if (!srv) return;
+
+                    const st = getHostState(srv.db_id);
+                    const isNewEvent = !seenThreatEventIds.has(th.id);
+
+                    if (isNewEvent && st.state === 'normal') {
+                        seenThreatEventIds.add(th.id);
+
+                        if (th.seconds_ago <= 10) {
+                            // Active attack within 10s: Show full attack pulse (red line & red node) then ban cooldown
+                            triggerAttackOnHost(srv.db_id, th.scenario, th.ip, 6, 10, true);
+                        } else if (th.seconds_ago <= 40) {
+                            // Mitigated attack in cooldown: Show emerald shield with countdown
+                            const remaining = Math.max(3, 40 - Math.floor(th.seconds_ago));
+                            banAttackerOnHost(srv.db_id, th.ip, th.scenario, remaining, true);
+                        } else if (!initialEventSyncDone) {
+                            // First page load: Demonstrate the latest event so the topology immediately reflects the event feed
+                            triggerAttackOnHost(srv.db_id, th.scenario, th.ip, 5, 10, true);
+                        }
+                    }
+                });
+
+                initialEventSyncDone = true;
+
+                renderTopology();
+                renderUniFiFleet(topoData.unifi_aps || []);
+                renderEventFeed(topoData.events || []);
+                document.getElementById('topo-last-sync').textContent = `Sync: ${topoData.timestamp.split(' ')[1]} WIB`;
+            }
+        } catch (err) {
+            console.error("Gagal mengambil data topologi:", err);
+        } finally {
+            if (icon) icon.classList.remove('animate-spin');
+        }
+    }
+
+    // Update KPI counters
+    function updateKPICards(data) {
+        const s = data.summary;
+        const rCore = (data.routers && data.routers.core) ? data.routers.core : (data.mikrotik || {});
+        const rHotspot = (data.routers && data.routers.hotspot) ? data.routers.hotspot : {};
+        const rLan2 = (data.routers && data.routers.lan2) ? data.routers.lan2 : {};
+
+        document.getElementById('kpi-wan-down').textContent = s.wan_down_mbps.toFixed(1);
+        document.getElementById('kpi-wan-up').textContent = s.wan_up_mbps.toFixed(1);
+        
+        const coreDown = (rCore.down_mbps || 0).toFixed(1);
+        const hsDown = (rHotspot.down_mbps || 0).toFixed(1);
+        const l2Down = (rLan2.down_mbps || 0).toFixed(1);
+        
+        document.getElementById('kpi-router-name').textContent = `Core: ${coreDown}M | HS: ${hsDown}M`;
+        document.getElementById('kpi-router-cpu').textContent = `LAN2: ${l2Down}M (CPU ${rCore.cpu_usage || '--'}%)`;
+        document.getElementById('kpi-servers-online').textContent = s.online_servers;
+        document.getElementById('kpi-servers-total').textContent = s.total_servers;
+        document.getElementById('kpi-wifi-clients').textContent = s.total_wifi_clients;
+        if (document.getElementById('kpi-wifi-ap-count')) {
+            document.getElementById('kpi-wifi-ap-count').textContent = s.total_unifi_aps || 14;
+        }
+        if (document.getElementById('fleet-total-clients')) {
+            document.getElementById('fleet-total-clients').textContent = `${s.total_wifi_clients} Devices`;
+        }
+        document.getElementById('kpi-active-bans').textContent = s.total_active_bans;
+    }
+
+    // Render Event Feed with Interactive Host Click Action
+    function renderEventFeed(events) {
+        const container = document.getElementById('event-feed-list');
+        if (!container || !events) return;
+
+        container.innerHTML = events.map(e => {
+            let badgeBg = 'bg-slate-700/60 text-slate-300';
+            let dotColor = 'bg-cyan-400';
+            let isClickable = false;
+            let clickAttr = '';
+            
+            if (e.target_host || e.host_id) {
+                isClickable = true;
+                const safeHost = (e.target_host || '').replace(/'/g, "\\'");
+                const safeIp = (e.ip || '').replace(/'/g, "\\'");
+                const safeScen = (e.scenario || '').replace(/'/g, "\\'");
+                clickAttr = `onclick="focusAndSimulateEventHost('${safeHost}', ${e.host_id || 'null'}, '${safeIp}', '${safeScen}')"`;
+            }
+
+            if (e.level === 'bad') {
+                badgeBg = 'bg-rose-950/70 text-rose-300 border border-rose-800/60';
+                dotColor = 'bg-rose-400';
+            } else if (e.level === 'warn') {
+                badgeBg = 'bg-amber-950/70 text-amber-300 border border-amber-800/60';
+                dotColor = 'bg-amber-400';
+            } else if (e.level === 'good') {
+                badgeBg = 'bg-emerald-950/70 text-emerald-300 border border-emerald-800/60';
+                dotColor = 'bg-emerald-400';
+            }
+
+            return `
+                <div ${clickAttr} class="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 hover:border-cyan-500/60 hover:bg-slate-800/80 transition text-xs ${isClickable ? 'cursor-pointer group' : ''}">
+                    <div class="flex items-center justify-between text-[10px] mb-1">
+                        <span class="font-mono text-cyan-400 font-semibold">${e.time}</span>
+                        <div class="flex items-center gap-1.5">
+                            ${isClickable ? '<span class="text-[8px] text-cyan-400 opacity-0 group-hover:opacity-100 transition"><i class="fa-solid fa-crosshairs mr-0.5"></i>Lihat Host</span>' : ''}
+                            <span class="px-1.5 py-0.2 rounded ${badgeBg} font-mono uppercase text-[9px]">${e.type}</span>
+                        </div>
+                    </div>
+                    <div class="text-slate-300 leading-snug flex items-start gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full ${dotColor} mt-1.5 shrink-0"></span>
+                        <span>${e.text}</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function addEventFeed(ev) {
+        if (!topoData) return;
+        if (!topoData.events) topoData.events = [];
+        topoData.events.unshift(ev);
+        if (topoData.events.length > 25) topoData.events.pop();
+        renderEventFeed(topoData.events);
+
+        // If an attack or ban event is added to the feed, automatically trigger the host visual state!
+        if (ev.type === 'threat_attack' || ev.type === 'threat_ban') {
+            const targetName = ev.target_host;
+            const targetId = ev.host_id;
+            let srv = null;
+            if (targetId && topoData.servers) {
+                srv = topoData.servers.find(s => s.db_id === targetId);
+            }
+            if (!srv && targetName && topoData.servers) {
+                srv = topoData.servers.find(s => s.hostname.toLowerCase() === targetName.toLowerCase());
+            }
+            if (srv) {
+                const st = getHostState(srv.db_id);
+                if (st.state === 'normal') {
+                    if (ev.type === 'threat_attack') {
+                        triggerAttackOnHost(srv.db_id, ev.scenario || 'Exploit Attack', ev.ip || '185.220.101.45', 6, 10, true);
+                    } else if (ev.type === 'threat_ban') {
+                        triggerAttackOnHost(srv.db_id, ev.scenario || 'Probing / Port Scan', ev.ip || '109.160.32.112', 3, 10, true);
+                    }
+                }
+            }
+        }
+    }
+
+    // Render SVG Map, Nodes, and Paths
+    function renderTopology() {
+        if (!topoData) return;
+
+        const baseGroup = document.getElementById('svg-base-lines');
+        const flowGroup = document.getElementById('svg-flow-lines');
+        const sparkGroup = document.getElementById('svg-sparks');
+        const nodeGroup = document.getElementById('svg-nodes');
+
+        baseGroup.innerHTML = '';
+        flowGroup.innerHTML = '';
+        sparkGroup.innerHTML = '';
+        nodeGroup.innerHTML = '';
+        edgesList = [];
+
+        const { 
+            cloudDatek, converterDatek, cloudIndosat, modemIndosat, threats, 
+            mikrotikCore, coreSwitch, mikrotikLan2, mikrotikHotspot,
+            unifiServer, unifiLt1, unifiLt2, unifiBridgeLt2, unifiLt3,
+            unifiZone, serverZone 
+        } = LAYOUT;
+
+        // Draw Zone Frames in Background
+        const srvZoneRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        srvZoneRect.setAttribute('x', serverZone.x.toString());
+        srvZoneRect.setAttribute('y', serverZone.y.toString());
+        srvZoneRect.setAttribute('width', serverZone.w.toString());
+        srvZoneRect.setAttribute('height', serverZone.h.toString());
+        srvZoneRect.setAttribute('rx', '14');
+        srvZoneRect.setAttribute('fill', '#070d1d');
+        srvZoneRect.setAttribute('fill-opacity', '0.5');
+        srvZoneRect.setAttribute('stroke', '#1e293b');
+        srvZoneRect.setAttribute('stroke-width', '1.2');
+        srvZoneRect.setAttribute('stroke-dasharray', '4 4');
+        baseGroup.appendChild(srvZoneRect);
+
+        const srvZoneText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        srvZoneText.setAttribute('x', (serverZone.x + 15).toString());
+        srvZoneText.setAttribute('y', (serverZone.y + 17).toString());
+        srvZoneText.setAttribute('fill', '#64748b');
+        srvZoneText.setAttribute('font-size', '10.5');
+        srvZoneText.setAttribute('font-weight', '700');
+        srvZoneText.setAttribute('font-family', 'ui-monospace, monospace');
+        srvZoneText.textContent = 'HOST SERVERS CLUSTER (18 SERVERS LINKED DIRECTLY TO MIKROTIK ROUTER 172.1.5.1)';
+        baseGroup.appendChild(srvZoneText);
+
+        const unifiZoneRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        unifiZoneRect.setAttribute('x', unifiZone.x.toString());
+        unifiZoneRect.setAttribute('y', unifiZone.y.toString());
+        unifiZoneRect.setAttribute('width', unifiZone.w.toString());
+        unifiZoneRect.setAttribute('height', unifiZone.h.toString());
+        unifiZoneRect.setAttribute('rx', '14');
+        unifiZoneRect.setAttribute('fill', '#04171d');
+        unifiZoneRect.setAttribute('fill-opacity', '0.4');
+        unifiZoneRect.setAttribute('stroke', '#14b8a6');
+        unifiZoneRect.setAttribute('stroke-opacity', '0.35');
+        unifiZoneRect.setAttribute('stroke-width', '1.2');
+        unifiZoneRect.setAttribute('stroke-dasharray', '4 4');
+        baseGroup.appendChild(unifiZoneRect);
+
+        const unifiZoneText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        unifiZoneText.setAttribute('x', (unifiZone.x + 15).toString());
+        unifiZoneText.setAttribute('y', (unifiZone.y + 19).toString());
+        unifiZoneText.setAttribute('fill', '#2dd4bf');
+        unifiZoneText.setAttribute('font-size', '10.5');
+        unifiZoneText.setAttribute('font-weight', '700');
+        unifiZoneText.setAttribute('font-family', 'ui-monospace, monospace');
+        unifiZoneText.textContent = `UNIFI CAMPUS WIRELESS ECOSYSTEM (5 SWITCHES · ${topoData.summary.total_unifi_aps || 19} APs - ${topoData.summary.total_wifi_clients} CLIENTS)`;
+        baseGroup.appendChild(unifiZoneText);
+
+        // Draw LAN 2 Zone Frame in Background
+        const lan2ZoneRect = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+        lan2ZoneRect.setAttribute('x', LAYOUT.lan2Zone.x.toString());
+        lan2ZoneRect.setAttribute('y', LAYOUT.lan2Zone.y.toString());
+        lan2ZoneRect.setAttribute('width', LAYOUT.lan2Zone.w.toString());
+        lan2ZoneRect.setAttribute('height', LAYOUT.lan2Zone.h.toString());
+        lan2ZoneRect.setAttribute('rx', '10');
+        lan2ZoneRect.setAttribute('fill', '#1a1033');
+        lan2ZoneRect.setAttribute('fill-opacity', '0.4');
+        lan2ZoneRect.setAttribute('stroke', '#8b5cf6');
+        lan2ZoneRect.setAttribute('stroke-opacity', '0.35');
+        lan2ZoneRect.setAttribute('stroke-width', '1.2');
+        lan2ZoneRect.setAttribute('stroke-dasharray', '4 4');
+        baseGroup.appendChild(lan2ZoneRect);
+
+        const lan2ZoneText = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+        lan2ZoneText.setAttribute('x', (LAYOUT.lan2Zone.x + 12).toString());
+        lan2ZoneText.setAttribute('y', (LAYOUT.lan2Zone.y + 15).toString());
+        lan2ZoneText.setAttribute('fill', '#c084fc');
+        lan2ZoneText.setAttribute('font-size', '9.5');
+        lan2ZoneText.setAttribute('font-weight', '700');
+        lan2ZoneText.setAttribute('font-family', 'ui-monospace, monospace');
+        lan2ZoneText.textContent = 'KLIEN MIKROTIK LAN 2 (172.1.2.0/24)';
+        baseGroup.appendChild(lan2ZoneText);
+
+        // 1. Line: Cloud Datek -> Converter Datek (Straight Down into Converter)
+        registerEdge('c1-conv', 'M 100 62 L 100 85', null, '#06b6d4', 2.5, topoData.summary.wan_down_mbps, 0.5, false, 'cyan');
+
+        // 2. Line: Converter Datek -> MikroTik 172.1.5.1 (Straight Down, then 90deg Right into Left Port of 172.1.5.1)
+        registerEdge('conv-core', 'M 100 131 L 100 206 L 170 206', null, '#06b6d4', 3.2, topoData.summary.wan_down_mbps, 0.5, false, 'cyan');
+
+        // 3. Line: Cloud Indosat -> Modem (Straight Down into Modem)
+        registerEdge('c2-modem', 'M 222.5 62 L 222.5 85', null, '#6366f1', 2.5, 20.0, 0.5, false, 'indigo');
+
+        // 4. Line: Modem -> MikroTik 172.1.5.1 (Straight Down into Top Port of 172.1.5.1)
+        registerEdge('modem-core', 'M 222.5 131 L 222.5 180', null, '#6366f1', 3.0, 15.0, 0.5, false, 'indigo');
+
+        // 5. Line: Modem -> Core Switch (Straight Right into Left Port of Switch)
+        registerEdge('modem-switch', 'M 270 108 L 300 108', null, '#6366f1', 2.8, 12.0, 0.5, false, 'indigo');
+
+        // 6. Line: Core Switch -> MikroTik 172.1.5.1 (Down, 90deg Left, 90deg Down into Top of 172.1.5.1)
+        registerEdge('switch-core', 'M 325 131 L 325 155 L 250 155 L 250 180', null, '#3b82f6', 3.5, topoData.summary.wan_down_mbps, 0.5, false, 'blue');
+
+        // 7. Line: Core Switch -> MikroTik 172.1.2.1 (Straight Down into Top Port of 172.1.2.1)
+        registerEdge('switch-lan2', 'M 352.5 131 L 352.5 180', null, '#8b5cf6', 3.0, 8.5, 0.5, false, 'purple');
+
+        // 8. Line: Core Switch -> MikroTik 172.1.5.100 (Straight Right into Left Port of 172.1.5.100)
+        registerEdge('switch-hotspot', 'M 405 108 L 435 108', null, '#14b8a6', 3.5, 35.0, 0.5, false, 'teal');
+
+        // 9. Line: MikroTik 172.1.5.100 -> Switch UniFi Server (Straight Right into Left Port of UniFi Server Switch)
+        registerEdge('hotspot-unifiserver', 'M 545 108 L 575 108', null, '#0ea5e9', 3.8, 35.0, 0.5, false, 'sky');
+
+        // 10. Lines: Switch UniFi Server -> 4 Floor/Bridge Switches (Clean 90° Stepped Fiber/Gigabit Trunks)
+        registerEdge('unifi-trunk-lt1', 'M 695 108 L 710 108 L 710 37 L 725 37', null, '#14b8a6', 2.8, 25.0, 0.5, false, 'teal');
+        registerEdge('unifi-trunk-lt2', 'M 695 108 L 710 108 L 710 91 L 725 91', null, '#14b8a6', 2.5, 20.0, 0.5, false, 'teal');
+        registerEdge('unifi-trunk-bridge', 'M 695 108 L 710 108 L 710 145 L 725 145', null, '#06b6d4', 2.5, 18.0, 0.5, false, 'cyan');
+        registerEdge('unifi-trunk-lt3', 'M 695 108 L 710 108 L 710 199 L 725 199', null, '#14b8a6', 2.5, 18.0, 0.5, false, 'teal');
+
+        // 11. Line: Threat Actors -> MikroTik 172.1.5.1 (ONLY rendered when active attack is ongoing!)
+        const anyAttackActive = Object.values(hostStateMap).some(s => s.state === 'attack');
+        const anyBannedActive = Object.values(hostStateMap).some(s => s.state === 'banned');
+        const isAttackActive = anyAttackActive || Boolean(topoData.active_attack && topoData.active_attack.host_id);
+        if (isAttackActive) {
+            registerEdge('threat', 'M 350 62 C 335 105, 260 135, 240 180', null, '#f43f5e', 3.2, 28.0, 0.5, true, 'rose');
+        }
+
+        // 12. Lines & Nodes: MikroTik LAN 2 (172.1.2.1) -> 4 Clients
+        const lan2Clients = topoData.lan2_clients || [
+            { id: "lan2-pc-rektorat", name: "PC Admin Rektorat", ip: "172.1.2.15", mac: "b4:2e:99:11:42:01", type: "pc", down_mbps: 3.8, up_mbps: 1.2, zone: "Gedung Rektorat" },
+            { id: "lan2-pc-keuangan", name: "PC BAAK / Keuangan", ip: "172.1.2.22", mac: "b4:2e:99:11:42:02", type: "pc", down_mbps: 4.5, up_mbps: 1.8, zone: "Bagian Keuangan" },
+            { id: "lan2-pc-kepegawaian", name: "PC Kepegawaian", ip: "172.1.2.35", mac: "b4:2e:99:11:42:03", type: "pc", down_mbps: 2.6, up_mbps: 0.8, zone: "Subbag Kepegawaian" },
+            { id: "lan2-printer-net", name: "Printer Jaringan LAN", ip: "172.1.2.50", mac: "b4:2e:99:11:42:04", type: "printer", down_mbps: 0.4, up_mbps: 0.2, zone: "Ruang Tata Usaha" }
+        ];
+
+        const ptLan2Down = { x: mikrotikLan2.x + mikrotikLan2.w / 2, y: mikrotikLan2.y + mikrotikLan2.h };
+        registerEdge('lan2-trunk-down', `M ${ptLan2Down.x} ${ptLan2Down.y} L ${ptLan2Down.x} 252`, null, '#8b5cf6', 2.8, 10.0, 0.5, false, 'purple');
+
+        LAYOUT.lan2Clients.forEach((pos, idx) => {
+            const client = lan2Clients[idx] || lan2Clients[0];
+            const targetPt = { x: pos.x + pos.w / 2, y: pos.y };
+            registerEdge(`lan2-cli-${client.id}`, { x: ptLan2Down.x, y: 252 }, targetPt, '#8b5cf6', 1.6, client.down_mbps, 0.35, false, 'purple');
+            renderLan2ClientNode(nodeGroup, client, pos);
+        });
+
+        // 13. Lines & Nodes: 4 UniFi Switches -> 14 Access Points (Grouped Neatly beside each Floor Switch)
+        if (currentFilter === 'all' || currentFilter === 'wifi') {
+            const aps = topoData.unifi_aps || [];
+
+            const apBySwitch = {
+                'unifi_lt1': [],
+                'unifi_lt2': [],
+                'unifi_bridge_lt2': [],
+                'unifi_lt3': []
+            };
+
+            aps.forEach(ap => {
+                const swId = ap.switch_id || 'unifi_lt1';
+                if (!apBySwitch[swId]) apBySwitch[swId] = [];
+                apBySwitch[swId].push(ap);
+            });
+
+            // Helper to render APs dynamically spaced per floor switch
+            const renderRowAPs = (swId, swOut, posY, color, marker) => {
+                const rowAPs = apBySwitch[swId] || [];
+                const n = rowAPs.length;
+                if (n === 0) return;
+                const totalW = 460;
+                const gap = 6;
+                const itemW = Math.max(56, Math.min(135, Math.floor((totalW - (n - 1) * gap) / n)));
+                const step = itemW + gap;
+                rowAPs.forEach((ap, idx) => {
+                    const posX = 870 + idx * step;
+                    registerEdge(`ap-${ap.id}`, swOut, { x: posX, y: posY + 21 }, color, 1.8, ap.down_mbps, 0.25, false, marker);
+                    renderUniFiNode(nodeGroup, ap, { x: posX, y: posY, w: itemW, h: 42 });
+                });
+            };
+
+            // Row 1: Switch UniFi Lt.1
+            const sw1Out = { x: unifiLt1.x + unifiLt1.w, y: unifiLt1.y + unifiLt1.h / 2 };
+            renderRowAPs('unifi_lt1', sw1Out, 16, '#14b8a6', 'teal');
+
+            // Row 2: Switch UniFi Lt.2
+            const sw2Out = { x: unifiLt2.x + unifiLt2.w, y: unifiLt2.y + unifiLt2.h / 2 };
+            renderRowAPs('unifi_lt2', sw2Out, 70, '#14b8a6', 'teal');
+
+            // Row 3: Switch Bridge Lt.2
+            const swBridgeOut = { x: unifiBridgeLt2.x + unifiBridgeLt2.w, y: unifiBridgeLt2.y + unifiBridgeLt2.h / 2 };
+            renderRowAPs('unifi_bridge_lt2', swBridgeOut, 124, '#06b6d4', 'cyan');
+
+            // Row 4: Switch UniFi Lt.3
+            const sw3Out = { x: unifiLt3.x + unifiLt3.w, y: unifiLt3.y + unifiLt3.h / 2 };
+            renderRowAPs('unifi_lt3', sw3Out, 178, '#14b8a6', 'teal');
+        }
+
+        // 14. Lines & Nodes: DIRECT LINK FROM MIKROTIK ROUTER 172.1.5.1 -> 18 HOST SERVERS
+        if (currentFilter === 'all' || currentFilter === 'servers' || currentFilter === 'threats') {
+            const servers = topoData.servers || [];
+            // Direct Link from bottom center of Router 172.1.5.1 to Host Servers!
+            const ptCoreDown = { x: 222.5, y: 345 };
+
+            // Feeder trunk entering Server Zone
+            const trunkColor = anyAttackActive ? '#f43f5e' : (anyBannedActive ? '#10b981' : '#06b6d4');
+            const trunkMarker = anyAttackActive ? 'rose' : (anyBannedActive ? 'emerald' : 'cyan');
+            registerEdge('core-trunk-down', 'M 222.5 232 L 222.5 345', null, trunkColor, anyAttackActive ? 4.0 : 3.8, topoData.summary.wan_down_mbps, 0.5, anyAttackActive, trunkMarker);
+
+            servers.forEach((srv, idx) => {
+                const col = idx % 3;
+                const row = Math.floor(idx / 3);
+                const srvX = 75 + col * 435;
+                const srvY = 372 + row * 64;
+
+                const st = getHostState(srv.db_id);
+                let edgeColor = '#06b6d4';
+                let markerColor = 'cyan';
+                let strokeWidth = 1.4;
+                let rate = srv.down_mbps || 3.0;
+                let isThreat = false;
+
+                if (st.state === 'attack') {
+                    edgeColor = '#f43f5e';
+                    markerColor = 'rose';
+                    strokeWidth = 3.0;
+                    rate = 32.0;
+                    isThreat = true;
+                } else if (st.state === 'banned') {
+                    edgeColor = '#10b981';
+                    markerColor = 'emerald';
+                    strokeWidth = 2.0;
+                    rate = 4.0;
+                    isThreat = false;
+                } else {
+                    edgeColor = '#06b6d4';
+                    markerColor = 'cyan';
+                    strokeWidth = 1.4;
+                    rate = srv.down_mbps || 3.0;
+                    isThreat = false;
+                }
+
+                registerEdge(`srv-${srv.db_id}`, ptCoreDown, { x: srvX + 185, y: srvY }, edgeColor, strokeWidth, rate, 0.4, isThreat, markerColor);
+                renderServerNode(nodeGroup, srv, srvX, srvY, st);
+            });
+        }
+
+        // Render Static Main Nodes (Clouds, Converter, Modem, 3 MikroTiks, 1 Core Switch + 5 UniFi Switches)
+        renderStaticNodes(nodeGroup);
+    }
+
+    // Register a connecting edge and draw both base path and moving dashed flow path with optional arrowhead marker
+    function registerEdge(id, p1OrPathD, p2OrOpt, color, strokeWidth = 2.5, rateMbps = 5.0, curvature = 0.5, isThreat = false, markerColor = null) {
+        const baseGroup = document.getElementById('svg-base-lines');
+        const flowGroup = document.getElementById('svg-flow-lines');
+        
+        let d = '';
+        if (typeof p1OrPathD === 'string') {
+            d = p1OrPathD;
+        } else {
+            d = makeBezier(p1OrPathD, p2OrOpt, curvature);
+        }
+
+        // 1. Base Underlay Path (Translucent Guide with Directional Arrowhead)
+        const basePath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        basePath.setAttribute('d', d);
+        basePath.setAttribute('stroke', isThreat ? '#881337' : (color === '#10b981' ? '#064e3b' : '#1e293b'));
+        basePath.setAttribute('stroke-width', (strokeWidth + 2).toString());
+        basePath.setAttribute('fill', 'none');
+        basePath.setAttribute('opacity', '0.65');
+        if (markerColor) {
+            basePath.setAttribute('marker-end', `url(#arrow-${markerColor})`);
+        }
+        baseGroup.appendChild(basePath);
+
+        // 2. Animated Flow Path (Moving Dashes)
+        const flowPath = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        flowPath.setAttribute('d', d);
+        flowPath.setAttribute('stroke', color);
+        flowPath.setAttribute('stroke-width', strokeWidth.toString());
+        flowPath.setAttribute('stroke-dasharray', isThreat ? '5 8' : (color === '#10b981' ? '6 8' : '6 12'));
+        flowPath.setAttribute('stroke-linecap', 'round');
+        flowPath.setAttribute('fill', 'none');
+        if (isThreat) {
+            flowPath.setAttribute('filter', 'url(#glow-rose)');
+        } else if (color === '#10b981') {
+            flowPath.setAttribute('filter', 'url(#glow-emerald)');
+        } else {
+            flowPath.setAttribute('filter', 'url(#glow-cyan)');
+        }
+        flowGroup.appendChild(flowPath);
+
+        // Push to edges animation collection
+        edgesList.push({
+            id: id,
+            pathEl: flowPath,
+            rate: rateMbps || 1.0,
+            offset: 0,
+            isThreat: isThreat
+        });
+    }
+
+    // Render Static System Nodes (Clouds, Converter, Modem, 3 MikroTiks, 1 Core Switch, 5 UniFi Switches)
+    function renderStaticNodes(container) {
+        const { 
+            cloudDatek, converterDatek, cloudIndosat, modemIndosat, threats, 
+            mikrotikCore, coreSwitch, mikrotikLan2, mikrotikHotspot,
+            unifiServer, unifiLt1, unifiLt2, unifiBridgeLt2, unifiLt3 
+        } = LAYOUT;
+        const rCore = (topoData.routers && topoData.routers.core) ? topoData.routers.core : (topoData.mikrotik || {});
+        const rHotspot = (topoData.routers && topoData.routers.hotspot) ? topoData.routers.hotspot : {};
+        const rLan2 = (topoData.routers && topoData.routers.lan2) ? topoData.routers.lan2 : {};
+        const swCore = (topoData.switches && topoData.switches.core) ? topoData.switches.core : {};
+        const swServer = (topoData.switches && topoData.switches.unifi_server) ? topoData.switches.unifi_server : {};
+        const swLt1 = (topoData.switches && topoData.switches.unifi_lt1) ? topoData.switches.unifi_lt1 : {};
+        const swLt2 = (topoData.switches && topoData.switches.unifi_lt2) ? topoData.switches.unifi_lt2 : {};
+        const swBridge = (topoData.switches && topoData.switches.unifi_bridge_lt2) ? topoData.switches.unifi_bridge_lt2 : {};
+        const swLt3 = (topoData.switches && topoData.switches.unifi_lt3) ? topoData.switches.unifi_lt3 : {};
+
+        // 1. Cloud Datek BGP
+        createNodeBox(container, {
+            x: cloudDatek.x, y: cloudDatek.y, w: cloudDatek.w, h: cloudDatek.h,
+            id: 'node-cloud-datek',
+            title: 'DATEK CLOUD',
+            sub: '103.136.79.64/27',
+            icon: 'fa-cloud',
+            color: '#06b6d4',
+            badge: 'BGP ISP 1',
+            badgeColor: '#06b6d4',
+            onClick: () => openModalDetail('Internet Datek BGP (UPGRIPNK)', 'ISP Provider 1', {
+                'Provider': 'Datek UPGRIPNK',
+                'IP Subnet': '103.136.79.64/27',
+                'Routing': 'BGP Multi-homing',
+                'Koneksi Fisik': 'Fiber Optic Media Converter',
+                'Status': 'Connected (1 Gbps Full Duplex)'
+            })
+        });
+
+        // 2. Converter Datek
+        createNodeBox(container, {
+            x: converterDatek.x, y: converterDatek.y, w: converterDatek.w, h: converterDatek.h,
+            id: 'node-converter-datek',
+            title: 'CONVERTER',
+            sub: 'Fiber Transceiver',
+            icon: 'fa-arrows-left-right',
+            color: '#06b6d4',
+            badge: 'Media Conv',
+            badgeColor: '#06b6d4',
+            onClick: () => openModalDetail('Fiber Media Converter Datek', 'Perangkat Fisik Media Converter', {
+                'Tipe': 'Fiber Optic to Copper Gigabit Converter',
+                'Input': 'Kabel Fiber Optic Drop Core Datek',
+                'Output': 'Kabel UTP Cat6 -> ether5 MikroTik 172.1.5.1',
+                'Status': 'Link Up 1000M'
+            })
+        });
+
+        // 3. Cloud Indosat
+        createNodeBox(container, {
+            x: cloudIndosat.x, y: cloudIndosat.y, w: cloudIndosat.w, h: cloudIndosat.h,
+            id: 'node-cloud-indosat',
+            title: 'INDOSAT CLOUD',
+            sub: 'Broadband WAN',
+            icon: 'fa-cloud',
+            color: '#6366f1',
+            badge: 'ISP 2',
+            badgeColor: '#6366f1',
+            onClick: () => openModalDetail('Internet Indosat Business', 'ISP Provider 2', {
+                'Provider': 'Indosat Ooredoo',
+                'Gateway IP': '192.168.50.1/24',
+                'Koneksi': 'Broadband Dedicated',
+                'Status': 'Connected'
+            })
+        });
+
+        // 4. Modem Indosat
+        createNodeBox(container, {
+            x: modemIndosat.x, y: modemIndosat.y, w: modemIndosat.w, h: modemIndosat.h,
+            id: 'node-modem-indosat',
+            title: 'MODEM',
+            sub: 'GW 192.168.50.1',
+            icon: 'fa-tower-broadcast',
+            color: '#6366f1',
+            badge: 'DHCP GW',
+            badgeColor: '#6366f1',
+            onClick: () => openModalDetail('Modem Indosat Gateway', 'Perangkat Modem Broadband Indosat', {
+                'IP Gateway': '192.168.50.1/24',
+                'Distribusi 1': 'Kabel UTP -> MikroTik 172.1.5.1',
+                'Distribusi 2': 'Kabel UTP -> Core Switch',
+                'Status': 'Online (DHCP Server Active)'
+            })
+        });
+
+        // 5. Threat Defense Node (Shows clean green shield when idle, flashes red only when attack occurs)
+        const anyAttackActiveNode = Object.values(hostStateMap).some(s => s.state === 'attack');
+        const anyBannedActiveNode = Object.values(hostStateMap).some(s => s.state === 'banned');
+        const isThreatActive = anyAttackActiveNode || Boolean(topoData.active_attack && topoData.active_attack.host_id);
+        
+        let threatTitle = 'DEFENSE SHIELD';
+        let threatSub = `${topoData.summary.total_active_bans} IP Blocked`;
+        let threatIcon = 'fa-shield-halved';
+        let threatColor = '#10b981';
+        let threatBadge = 'Zero Trust Active';
+        let threatBadgeColor = '#059669';
+
+        if (isThreatActive) {
+            threatTitle = 'THREAT INTERCEPT';
+            threatSub = 'Mencegat Serangan...';
+            threatIcon = 'fa-skull-crossbones';
+            threatColor = '#f43f5e';
+            threatBadge = 'Firewall Drop';
+            threatBadgeColor = '#e11d48';
+        } else if (anyBannedActiveNode) {
+            threatTitle = 'DEFENSE SHIELD';
+            threatSub = 'IP Telah Di-Ban & Di-Drop';
+            threatIcon = 'fa-shield-virus';
+            threatColor = '#10b981';
+            threatBadge = 'Attack Mitigated';
+            threatBadgeColor = '#047857';
+        }
+
+        createNodeBox(container, {
+            x: threats.x, y: threats.y, w: threats.w, h: threats.h,
+            id: 'node-threats',
+            title: threatTitle,
+            sub: threatSub,
+            icon: threatIcon,
+            color: threatColor,
+            badge: threatBadge,
+            badgeColor: threatBadgeColor,
+            pulse: isThreatActive,
+            onClick: () => openModalDetail('Threat Defense', 'Status Pertahanan Firewall & CrowdSec', {
+                'IP Penyerang Terblokir': topoData.threat_actors.map(t => `${t.ip} (${t.scenario})`).join(', ') || 'N/A',
+                'Status Proteksi': '100% Intercepted at Firewall Bouncer',
+                'Zero Trust': 'Automated Ban via CrowdSec LAPI'
+            })
+        });
+
+        // 6. Core Switch Distribution (CRS328-24P-4S+)
+        createNodeBox(container, {
+            x: coreSwitch.x, y: coreSwitch.y, w: coreSwitch.w, h: coreSwitch.h,
+            id: 'node-coreswitch',
+            title: 'SWITCH',
+            sub: 'CRS328-24P-4S+',
+            icon: 'fa-cubes-stacked',
+            color: '#64748b',
+            badge: 'Distribution',
+            badgeColor: '#94a3b8',
+            onClick: () => openModalDetail(swCore.name || 'Core Switch Distribution', `IP: ${swCore.ip || '172.1.5.2'}`, {
+                'Model': swCore.model || 'MikroTik CRS328-24P-4S+RM Gigabit PoE & SFP+ 10G',
+                'Uplink': swCore.uplink || 'Dari Modem Indosat & MikroTik 172.1.5.1',
+                'Downlink': 'MikroTik 172.1.5.100 & MikroTik 172.1.2.1',
+                'Port Aktif': `${swCore.active_ports || 22} Ports Active (Non-blocking Wire Speed)`
+            })
+        });
+
+        // 7. MikroTik Hotspot (172.1.5.100)
+        createNodeBox(container, {
+            x: mikrotikHotspot.x, y: mikrotikHotspot.y, w: mikrotikHotspot.w, h: mikrotikHotspot.h,
+            id: 'node-mikrotik-hotspot',
+            isRouter: true,
+            title: '172.1.5.100',
+            sub: 'RB4011 Hotspot',
+            icon: 'fa-microchip',
+            color: '#14b8a6',
+            badge: `CPU ${rHotspot.cpu_usage}%`,
+            badgeColor: '#14b8a6',
+            bandwidth: { down: rHotspot.down_mbps, up: rHotspot.up_mbps },
+            onClick: () => openModalDetail(rHotspot.name, `RouterOS ${rHotspot.ros_version} (IP: ${rHotspot.ip})`, {
+                'Model Hardware': rHotspot.model,
+                'Uptime': rHotspot.uptime,
+                'CPU Load': `${rHotspot.cpu_usage}% (4-Core ARM Cortex-A15)`,
+                'Live Bandwidth': `↓ ${rHotspot.down_mbps} Mbps / ↑ ${rHotspot.up_mbps} Mbps`,
+                'Uplink Port': rHotspot.uplink_interface,
+                'Downlink Port': rHotspot.downlink_interface,
+                'DHCP Pool': 'hs-pool-11 (192.168.0.0/20, 340+ active leases)',
+                'Perangkat Hilir': 'Switch UniFi Server + 4 Switch Cabang + 14 APs'
+            })
+        });
+
+        // 8. Switch UniFi Server (192.168.0.101) - Master PoE Rack Switch
+        createNodeBox(container, {
+            x: unifiServer.x, y: unifiServer.y, w: unifiServer.w, h: unifiServer.h,
+            id: 'node-unifi-server',
+            title: 'SW UNIFI SERVER',
+            sub: 'US-16-150W PoE+',
+            icon: 'fa-server',
+            color: '#0ea5e9',
+            badge: 'PoE 150W',
+            badgeColor: '#0ea5e9',
+            onClick: () => openModalDetail(swServer.name || 'Switch UniFi Server', `IP: ${swServer.ip || '192.168.0.101'}`, {
+                'Model Hardware': swServer.model || 'Ubiquiti UniFi Switch 16 PoE 150W',
+                'IP Address': `${swServer.ip || '192.168.0.101'}/20`,
+                'Uplink Port': swServer.uplink || 'MikroTik Hotspot RB4011 (172.1.5.100 ether10)',
+                'Downlink Trunk': '4 Switch Distribusi (Lt.1, Lt.2, Bridge Lt.2, Lt.3)',
+                'PoE Power Budget': '150W (802.3at/af Auto-Sensing)',
+                'Status': 'Online (Trunk SFP & Gigabit Active)'
+            })
+        });
+
+        // 9. Switch UniFi Lt.1 (192.168.0.102) - 5 APs
+        createNodeBox(container, {
+            x: unifiLt1.x, y: unifiLt1.y, w: unifiLt1.w, h: unifiLt1.h,
+            id: 'node-unifi-lt1',
+            title: 'SW UNIFI LT.1',
+            sub: 'USW-24-PoE Gen2',
+            icon: 'fa-layer-group',
+            color: '#14b8a6',
+            badge: '5 APs',
+            badgeColor: '#14b8a6',
+            onClick: () => openModalDetail(swLt1.name || 'Switch UniFi Lt.1', `IP: ${swLt1.ip || '192.168.0.102'}`, {
+                'Model Hardware': swLt1.model || 'Ubiquiti UniFi USW-24-PoE Gen2',
+                'IP Address': `${swLt1.ip || '192.168.0.102'}/20`,
+                'Uplink': swLt1.uplink || 'Switch UniFi Server (Port SFP1)',
+                'Downlink APs': '5 APs (AP Rektorat Lt.1, MIPATEK Lt.1, FPOK JSA Lt.1, Perpus Lt.1, SPMB)',
+                'Port Aktif': `${swLt1.ports_up || 18} Port Gigabit PoE+`,
+                'Status': 'Online / Healthy'
+            })
+        });
+
+        // 10. Switch UniFi Lt.2 (192.168.0.103) - 3 APs
+        createNodeBox(container, {
+            x: unifiLt2.x, y: unifiLt2.y, w: unifiLt2.w, h: unifiLt2.h,
+            id: 'node-unifi-lt2',
+            title: 'SW UNIFI LT.2',
+            sub: 'USW-24-PoE Gen2',
+            icon: 'fa-layer-group',
+            color: '#14b8a6',
+            badge: '3 APs',
+            badgeColor: '#14b8a6',
+            onClick: () => openModalDetail(swLt2.name || 'Switch UniFi Lt.2', `IP: ${swLt2.ip || '192.168.0.103'}`, {
+                'Model Hardware': swLt2.model || 'Ubiquiti UniFi USW-24-PoE Gen2',
+                'IP Address': `${swLt2.ip || '192.168.0.103'}/20`,
+                'Uplink': swLt2.uplink || 'Switch UniFi Server (Port SFP2)',
+                'Downlink APs': '3 APs (AP Rektorat Lt.2, MIPATEK Lt.2, Perpus Lt.2)',
+                'Port Aktif': `${swLt2.ports_up || 16} Port Gigabit PoE+`,
+                'Status': 'Online / Healthy'
+            })
+        });
+
+        // 11. Switch Bridge Lt.2 (192.168.0.104) - 3 APs
+        createNodeBox(container, {
+            x: unifiBridgeLt2.x, y: unifiBridgeLt2.y, w: unifiBridgeLt2.w, h: unifiBridgeLt2.h,
+            id: 'node-unifi-bridge-lt2',
+            title: 'SW BRIDGE LT.2',
+            sub: 'USW-16-PoE',
+            icon: 'fa-bridge',
+            color: '#06b6d4',
+            badge: '3 APs',
+            badgeColor: '#06b6d4',
+            onClick: () => openModalDetail(swBridge.name || 'Switch Bridge Lt.2', `IP: ${swBridge.ip || '192.168.0.104'}`, {
+                'Model Hardware': swBridge.model || 'Ubiquiti UniFi USW-16-PoE',
+                'IP Address': `${swBridge.ip || '192.168.0.104'}/20`,
+                'Uplink': swBridge.uplink || 'Switch UniFi Server (Trunk SFP)',
+                'Downlink APs': '3 APs (AP Lab CBT, AP FPPIS Gedung A, AP FPPIS Gedung B)',
+                'Lokasi Fisik': 'Jembatan Penghubung Gedung Rektorat & Gedung Perkuliahan',
+                'Status': 'Online / Healthy'
+            })
+        });
+
+        // 12. Switch UniFi Lt.3 (192.168.0.105) - 3 APs
+        createNodeBox(container, {
+            x: unifiLt3.x, y: unifiLt3.y, w: unifiLt3.w, h: unifiLt3.h,
+            id: 'node-unifi-lt3',
+            title: 'SW UNIFI LT.3',
+            sub: 'USW-24-PoE Gen2',
+            icon: 'fa-layer-group',
+            color: '#14b8a6',
+            badge: '3 APs',
+            badgeColor: '#14b8a6',
+            onClick: () => openModalDetail(swLt3.name || 'Switch UniFi Lt.3', `IP: ${swLt3.ip || '192.168.0.105'}`, {
+                'Model Hardware': swLt3.model || 'Ubiquiti UniFi USW-24-PoE Gen2',
+                'IP Address': `${swLt3.ip || '192.168.0.105'}/20`,
+                'Uplink': swLt3.uplink || 'Switch UniFi Server (Port 16 Gigabit)',
+                'Downlink APs': '3 APs (AP Rektorat Lt.3 Senat, AP GOR Olahraga, AP Auditorium Utama)',
+                'Port Aktif': `${swLt3.ports_up || 14} Port Gigabit PoE+`,
+                'Status': 'Online / Healthy'
+            })
+        });
+
+        // 13. MikroTik Core Router (172.1.5.1) - Primary Host Gateway
+        createNodeBox(container, {
+            x: mikrotikCore.x, y: mikrotikCore.y, w: mikrotikCore.w, h: mikrotikCore.h,
+            id: 'node-mikrotik-core',
+            isRouter: true,
+            title: '172.1.5.1',
+            sub: 'MikroTik Core (ROS 7)',
+            icon: 'fa-server',
+            color: '#3b82f6',
+            badge: `CPU ${rCore.cpu_usage}%`,
+            badgeColor: '#10b981',
+            bandwidth: { down: rCore.down_mbps, up: rCore.up_mbps },
+            onClick: () => openModalDetail(rCore.name, `RouterOS ${rCore.ros_version} (IP: ${rCore.ip})`, {
+                'Model Hardware': rCore.model,
+                'Uptime': rCore.uptime,
+                'CPU Load': `${rCore.cpu_usage}%`,
+                'Live Bandwidth': `↓ ${rCore.down_mbps} Mbps / ↑ ${rCore.up_mbps} Mbps`,
+                'WAN Port': rCore.wan_interface,
+                'LAN Bridge': rCore.lan_interface,
+                'Bouncer Status': `${rCore.active_bouncers} Server Hosts Synced`,
+                'Fungsi Gateway': 'Gateway Utama & Proteksi Bouncer 18 Host Server'
+            })
+        });
+
+        // 14. MikroTik LAN 2 Router (172.1.2.1 / 172.1.5.3)
+        createNodeBox(container, {
+            x: mikrotikLan2.x, y: mikrotikLan2.y, w: mikrotikLan2.w, h: mikrotikLan2.h,
+            id: 'node-mikrotik-lan2',
+            isRouter: true,
+            title: '172.1.2.1',
+            sub: 'MikroTik LAN 2',
+            icon: 'fa-network-wired',
+            color: '#8b5cf6',
+            badge: 'ROS v6.44',
+            badgeColor: '#8b5cf6',
+            bandwidth: { down: rLan2.down_mbps, up: rLan2.up_mbps },
+            onClick: () => openModalDetail(rLan2.name, `RouterOS ${rLan2.ros_version} (IP: ${rLan2.ip})`, {
+                'Model Hardware': rLan2.model,
+                'Uptime': rLan2.uptime,
+                'CPU Load': `${rLan2.cpu_usage}%`,
+                'Live Bandwidth': `↓ ${rLan2.down_mbps} Mbps / ↑ ${rLan2.up_mbps} Mbps`,
+                'WAN Interface': rLan2.wan_interface,
+                'Private Link': rLan2.private_link,
+                'LAN Interface': rLan2.lan_interface,
+                'Fungsi': 'Distribusi Jaringan Lokal Gedung Rektorat 172.1.2.0/24'
+            })
+        });
+    }
+
+    // Render UniFi AP Node (Compact 4x4 Grid in 'all' view)
+    function renderUniFiNode(container, ap, pos) {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'cursor-pointer group');
+        g.onclick = () => openModalDetail(ap.name, `${ap.model} (IP: ${ap.ip})`, {
+            'Lokasi / Zona': ap.zone,
+            'Model Hardware': ap.model,
+            'MAC Address': ap.mac,
+            'Wireless Clients': `${ap.clients} Devices Connected`,
+            'Kanal 2.4 GHz': `CH ${ap.channel_2g} (20 MHz)`,
+            'Kanal 5 GHz': `CH ${ap.channel_5g} (80 MHz)`,
+            'Radio Utilization': `${ap.utilization}% Airtime Load`,
+            'Traffic Rate': `${ap.down_mbps} Mbps Down / ${ap.up_mbps} Mbps Up`,
+            'Status': 'Online (Gigabit PoE)'
+        });
+
+        const fo = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
+        fo.setAttribute('x', pos.x.toString());
+        fo.setAttribute('y', pos.y.toString());
+        fo.setAttribute('width', (pos.w || 92).toString());
+        fo.setAttribute('height', (pos.h || 44).toString());
+
+        const shortName = ap.name.replace('AP ', '');
+
+        fo.innerHTML = `
+            <div xmlns="http://www.w3.org/1999/xhtml" 
+                 style="border-color: #14b8a660; background: rgba(13, 21, 39, 0.95);"
+                 class="w-full h-full rounded-lg border p-1.5 flex flex-col justify-between shadow-md transition-all duration-200 hover:scale-105 hover:border-teal-400 hover:bg-slate-800">
+                <div class="flex items-center justify-between text-[8.5px] font-mono text-teal-400">
+                    <span class="flex items-center gap-1"><i class="fa-solid fa-wifi text-[8px]"></i><span class="text-white font-bold">${ap.clients} <span class="text-[7.5px] text-teal-300 font-normal">cli</span></span></span>
+                    <span class="text-[8px] text-teal-300 font-mono font-medium">${ap.down_mbps}M</span>
+                </div>
+                <div class="text-[8px] font-semibold text-slate-200 truncate w-full leading-tight" title="${ap.name} (${ap.zone})">
+                    ${shortName}
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-1 overflow-hidden">
+                    <div class="bg-teal-400 h-full rounded-full" style="width: ${ap.utilization}%"></div>
+                </div>
+            </div>
+        `;
+        g.appendChild(fo);
+        container.appendChild(g);
+    }
+
+    // Render Expanded UniFi AP Node when in WiFi filter mode
+    function renderUniFiNodeExpanded(container, ap, pos) {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'cursor-pointer group');
+        g.onclick = () => openModalDetail(ap.name, `${ap.model} (IP: ${ap.ip})`, {
+            'Lokasi / Zona': ap.zone,
+            'Model Hardware': ap.model,
+            'MAC Address': ap.mac,
+            'Wireless Clients': `${ap.clients} Devices Connected`,
+            'Kanal 2.4 GHz': `CH ${ap.channel_2g} (20 MHz)`,
+            'Kanal 5 GHz': `CH ${ap.channel_5g} (80 MHz)`,
+            'Radio Utilization': `${ap.utilization}% Airtime Load`,
+            'Traffic Rate': `${ap.down_mbps} Mbps Down / ${ap.up_mbps} Mbps Up`,
+            'Status': 'Online (Gigabit PoE)'
+        });
+
+        // Radiating pulse ring
+        const circlePulse = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circlePulse.setAttribute('cx', pos.x + 70);
+        circlePulse.setAttribute('cy', pos.y + 48);
+        circlePulse.setAttribute('r', '40');
+        circlePulse.setAttribute('fill', 'none');
+        circlePulse.setAttribute('stroke', '#14b8a6');
+        circlePulse.setAttribute('stroke-width', '1.5');
+        circlePulse.setAttribute('opacity', '0.4');
+        g.appendChild(circlePulse);
+
+        // ForeignObject Card
+        const fo = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
+        fo.setAttribute('x', pos.x);
+        fo.setAttribute('y', pos.y);
+        fo.setAttribute('width', '140');
+        fo.setAttribute('height', '100');
+
+        fo.innerHTML = `
+            <div xmlns="http://www.w3.org/1999/xhtml" class="w-full h-full rounded-2xl bg-slate-900/95 border border-teal-500/50 p-2 flex flex-col justify-between shadow-xl hover:border-teal-400 hover:bg-slate-800 transition hover:scale-105 border">
+                <div class="flex items-center justify-between">
+                    <span class="text-[10px] font-bold text-white truncate max-w-[85px]" title="${ap.name}">${ap.name}</span>
+                    <span class="px-1.5 py-0.2 rounded bg-teal-950 text-teal-300 font-mono text-[8.5px] border border-teal-800 font-bold">${ap.clients} Klien</span>
+                </div>
+                <div class="text-[9px] text-slate-400 truncate">${ap.zone}</div>
+                <div class="flex items-center justify-between text-[8.5px] font-mono text-slate-400">
+                    <span>2.4G:${ap.channel_2g} · 5G:${ap.channel_5g}</span>
+                    <span class="text-teal-300 font-semibold">${ap.down_mbps}M</span>
+                </div>
+                <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                    <div class="bg-teal-400 h-full rounded-full" style="width: ${ap.utilization}%"></div>
+                </div>
+            </div>
+        `;
+        g.appendChild(fo);
+        container.appendChild(g);
+    }
+
+    // Render Individual LAN 2 Client Node (172.1.2.0/24)
+    function renderLan2ClientNode(container, client, pos) {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'cursor-pointer group');
+        g.onclick = () => openModalDetail(client.name, `IP: ${client.ip} (DHCP MikroTik LAN 2)`, {
+            'Tipe Perangkat': client.type === 'printer' ? 'Network Laser Printer' : 'Workstation PC Client',
+            'IP Address': client.ip,
+            'MAC Address': client.mac,
+            'Gateway Router': 'MikroTik LAN 2 (172.1.2.1)',
+            'Subnet': '172.1.2.0/24',
+            'Lokasi / Unit': client.zone,
+            'Throughput': `↓ ${client.down_mbps} Mbps / ↑ ${client.up_mbps} Mbps`,
+            'Status': 'Online (Static DHCP Lease)'
+        });
+
+        const fo = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
+        fo.setAttribute('x', pos.x.toString());
+        fo.setAttribute('y', pos.y.toString());
+        fo.setAttribute('width', pos.w.toString());
+        fo.setAttribute('height', pos.h.toString());
+
+        const iconClass = client.type === 'printer' ? 'fa-print' : 'fa-desktop';
+
+        fo.innerHTML = `
+            <div xmlns="http://www.w3.org/1999/xhtml" 
+                 style="border-color: #8b5cf660; background: rgba(26, 16, 51, 0.92);"
+                 class="w-full h-full rounded-lg border p-1.5 flex flex-col justify-between shadow-md transition-all duration-200 hover:scale-105 hover:border-purple-400 hover:bg-slate-900">
+                <div class="flex items-center justify-between text-[8px] font-mono text-purple-300">
+                    <span class="flex items-center gap-1"><i class="fa-solid ${iconClass} text-[8px]"></i> <span class="font-bold text-white">${client.ip.split('.').slice(2).join('.')}</span></span>
+                    <span class="text-purple-400 font-semibold">${client.down_mbps}M</span>
+                </div>
+                <div class="text-[8px] font-semibold text-slate-200 truncate leading-tight" title="${client.name}">
+                    ${client.name}
+                </div>
+                <div class="flex items-center justify-between text-[7px] text-slate-400">
+                    <span class="truncate max-w-[65px]">${client.zone}</span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+                </div>
+            </div>
+        `;
+        g.appendChild(fo);
+        container.appendChild(g);
+    }
+
+    // Render Individual Server Card Node (Linked to 172.1.5.1 - Responsive to Attack & Ban Cooldown)
+    function renderServerNode(container, srv, x, y, st) {
+        if (!st) st = getHostState(srv.db_id);
+
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'cursor-pointer group');
+        g.onclick = () => openModalDetail(srv.hostname, `IP: ${srv.ip} | CrowdSec ${srv.version}`, {
+            'Hostname': srv.hostname,
+            'IP Address': srv.ip,
+            'Status Visual': st.state === 'attack' ? 'SEDANG DISERANG (ATTACKING)' : (st.state === 'banned' ? `BANNED (Jeda ${st.bannedCountdown}s)` : 'NORMAL / SECURE'),
+            'Gateway Router': 'MikroTik Core (172.1.5.1)',
+            'CrowdSec Engine': srv.version,
+            'Status Host': srv.status.toUpperCase(),
+            'Total Active Bans': `${srv.active_bans} IP blocked`,
+            'Throughput': `↓ ${srv.down_mbps} Mbps / ↑ ${srv.up_mbps} Mbps`,
+            'CPU & RAM': `CPU ${srv.cpu_usage}% | RAM ${srv.memory_usage}%`,
+            'Sistem Operasi': srv.os_info || 'Ubuntu Linux'
+        }, srv.db_id);
+
+        const fo = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
+        fo.setAttribute('x', x);
+        fo.setAttribute('y', y);
+        fo.setAttribute('width', '370');
+        fo.setAttribute('height', '38');
+
+        let borderStyle = '';
+        let banBadge = '';
+        let iconHtml = '';
+        let trafficHtml = '';
+
+        if (st.state === 'attack') {
+            // STATE SERANGAN: MERAH BERBAHAYA DENGAN GLOW TEGAS
+            borderStyle = 'border-color: #f43f5e; background: rgba(136, 19, 55, 0.85); box-shadow: 0 0 18px rgba(244, 63, 94, 0.65);';
+            iconHtml = `
+                <div class="w-6 h-6 rounded bg-rose-900 border border-rose-500 flex items-center justify-center text-rose-200 text-[10px] shrink-0 animate-pulse">
+                    <i class="fa-solid fa-triangle-exclamation"></i>
+                </div>
+            `;
+            trafficHtml = `
+                <div class="text-right">
+                    <span class="text-[7.5px] text-rose-300 block font-mono leading-none">Traffic Spike</span>
+                    <span class="text-[9px] font-mono font-bold text-rose-200 leading-tight">↓ 32.5M</span>
+                </div>
+            `;
+            banBadge = `
+                <span class="px-1.5 py-0.5 rounded bg-rose-600 text-white font-mono text-[8px] font-bold border border-rose-400 animate-pulse flex items-center gap-1 shadow-[0_0_8px_rgba(244,63,94,0.7)]">
+                    <i class="fa-solid fa-skull text-[7.5px] animate-bounce"></i> ATTACKING!
+                </span>
+            `;
+        } else if (st.state === 'banned') {
+            // STATE TELAH DIBAN: HIJAU PERISAI DENGAN HITUNG MUNDUR JEDA (COOLDOWN)
+            borderStyle = 'border-color: #10b981; background: rgba(6, 78, 59, 0.72); box-shadow: 0 0 15px rgba(16, 185, 129, 0.55);';
+            iconHtml = `
+                <div class="w-6 h-6 rounded bg-emerald-900 border border-emerald-400 flex items-center justify-center text-emerald-200 text-[10px] shrink-0">
+                    <i class="fa-solid fa-shield-halved animate-pulse"></i>
+                </div>
+            `;
+            trafficHtml = `
+                <div class="text-right">
+                    <span class="text-[7.5px] text-emerald-300 block font-mono leading-none">Mitigated</span>
+                    <span class="text-[9px] font-mono font-bold text-emerald-300 leading-tight">↓ ${srv.down_mbps}M</span>
+                </div>
+            `;
+            banBadge = `
+                <span class="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-200 font-mono text-[8px] font-bold border border-emerald-400 flex items-center gap-1 shadow-[0_0_8px_rgba(16,185,129,0.45)]">
+                    <i class="fa-solid fa-shield-halved text-emerald-400"></i> BANNED (${st.bannedCountdown}s)
+                </span>
+            `;
+        } else {
+            // STATE NORMAL: TENANG, DARK SLATE DENGAN AKSEN CYAN/SLATE
+            borderStyle = 'border-color: #1e293b; background: rgba(13, 21, 39, 0.90);';
+            iconHtml = `
+                <div class="w-6 h-6 rounded bg-slate-800/90 border border-slate-700 flex items-center justify-center text-slate-300 text-[10px] shrink-0">
+                    <i class="fa-solid fa-server"></i>
+                </div>
+            `;
+            trafficHtml = `
+                <div class="text-right">
+                    <span class="text-[7.5px] text-slate-400 block font-mono leading-none">Traffic</span>
+                    <span class="text-[9px] font-mono font-semibold text-cyan-400 leading-tight">↓ ${srv.down_mbps}M</span>
+                </div>
+            `;
+            banBadge = srv.active_bans > 0 
+                ? `<span class="px-1.5 py-0.5 rounded bg-slate-800/90 text-slate-300 font-mono text-[8px] border border-slate-700 font-semibold flex items-center gap-1"><i class="fa-solid fa-shield text-emerald-400/90 text-[7.5px]"></i> ${srv.active_bans} BANS</span>`
+                : `<span class="px-1.5 py-0.5 rounded bg-emerald-950/80 text-emerald-400 font-mono text-[8px] border border-emerald-800 flex items-center gap-1"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> v1.8.1</span>`;
+        }
+
+        fo.innerHTML = `
+            <div xmlns="http://www.w3.org/1999/xhtml" 
+                 style="${borderStyle}"
+                 class="w-full h-full rounded-lg border px-2 py-1 flex items-center justify-between shadow-sm transition-all duration-300 hover:scale-[1.02] hover:border-cyan-500/70 hover:bg-slate-900">
+                <div class="flex items-center space-x-2 min-w-0">
+                    ${iconHtml}
+                    <div class="min-w-0">
+                        <div class="text-[10px] font-bold text-white truncate max-w-[145px] leading-tight">${srv.hostname}</div>
+                        <div class="text-[8.5px] font-mono text-slate-400 leading-none">${srv.ip} <span class="text-[7.5px] text-slate-500">→ 172.1.5.1</span></div>
+                    </div>
+                </div>
+                <div class="flex items-center space-x-2.5 shrink-0">
+                    ${trafficHtml}
+                    ${banBadge}
+                </div>
+            </div>
+        `;
+        g.appendChild(fo);
+        container.appendChild(g);
+    }
+
+    // Render 14 UniFi Campus Fleet Cards below SVG Canvas
+    function renderUniFiFleet(aps) {
+        const grid = document.getElementById('unifi-fleet-grid');
+        if (!grid || !aps) return;
+
+        const switchGroups = [
+            { id: 'unifi_lt1', name: 'Switch UniFi Lt.1', model: 'US-16-150W PoE+', ip: '192.168.0.104', color: 'teal', icon: 'fa-layer-group' },
+            { id: 'unifi_lt2', name: 'SWITCHLT2 (UniFi Lt.2)', model: 'UniFi PoE Switch', ip: '192.168.5.39', color: 'teal', icon: 'fa-layer-group' },
+            { id: 'unifi_bridge_lt2', name: 'Switch Bridge & Server', model: 'US-16-150W / USW-16-PoE', ip: '192.168.0.112', color: 'cyan', icon: 'fa-bridge' },
+            { id: 'unifi_lt3', name: 'Switch UniFi Lt.3 & Lt.4', model: 'US-16-150W PoE+', ip: '192.168.5.36', color: 'teal', icon: 'fa-layer-group' }
+        ];
+
+        let html = '';
+        switchGroups.forEach(sw => {
+            const swAps = aps.filter(a => a.switch_id === sw.id);
+            if (swAps.length === 0) return;
+
+            html += `
+                <div class="col-span-full mt-3 mb-1 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center space-x-2.5">
+                        <span class="w-2.5 h-2.5 rounded-full ${sw.color === 'cyan' ? 'bg-cyan-400' : 'bg-teal-400'}"></span>
+                        <span class="font-bold text-white tracking-wide">${sw.name}</span>
+                        <span class="font-mono text-[10.5px] text-slate-300 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">${sw.ip}</span>
+                        <span class="text-[10px] text-slate-400 font-mono">${sw.model}</span>
+                    </div>
+                    <span class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-800/80 text-teal-300 border border-teal-900">${swAps.length} Access Points Terhubung</span>
+                </div>
+            `;
+
+            swAps.forEach(ap => {
+                html += `
+                    <div onclick="openModalDetail('${ap.name}', '${ap.model} (${ap.ip})', {
+                        'Lokasi / Zona': '${ap.zone}',
+                        'Switch Distribusi': '${sw.name} (${sw.ip})',
+                        'Model Hardware': '${ap.model}',
+                        'IP Address': '${ap.ip}',
+                        'MAC Address': '${ap.mac}',
+                        'Klien Terhubung': '${ap.clients} Devices',
+                        'Kanal Radio': '2.4G CH ${ap.channel_2g} | 5G CH ${ap.channel_5g}',
+                        'Radio Utilization': '${ap.utilization}% Airtime',
+                        'Traffic Throughput': '${ap.down_mbps} Mbps Down / ${ap.up_mbps} Mbps Up',
+                        'Status': 'Online (Gigabit PoE)'
+                    })" class="group cursor-pointer p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 hover:border-teal-500/50 hover:bg-slate-800/60 transition shadow-lg flex flex-col justify-between">
+                        <div class="flex items-start justify-between mb-2">
+                            <div class="flex items-center space-x-2.5">
+                                <div class="w-8 h-8 rounded-lg bg-teal-500/10 border border-teal-500/30 flex items-center justify-center text-teal-400 text-sm group-hover:scale-110 transition">
+                                    <i class="fa-solid fa-wifi"></i>
+                                </div>
+                                <div>
+                                    <h4 class="text-xs font-bold text-white group-hover:text-teal-300 transition leading-tight">${ap.name}</h4>
+                                    <span class="text-[10px] text-slate-400 font-mono">${ap.ip}</span>
+                                </div>
+                            </div>
+                            <span class="inline-flex items-center gap-1 text-[9px] px-1.5 py-0.5 rounded-full bg-emerald-950/80 text-emerald-400 border border-emerald-800 font-mono">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Online
+                            </span>
+                        </div>
+
+                        <div class="space-y-1.5 text-[11px] my-1">
+                            <div class="flex items-center justify-between text-slate-400">
+                                <span>Zona</span>
+                                <span class="text-slate-200 font-medium truncate max-w-[130px]">${ap.zone}</span>
+                            </div>
+                            <div class="flex items-center justify-between text-slate-400">
+                                <span>Model</span>
+                                <span class="text-teal-400 font-mono text-[10px]">${ap.model.replace('UniFi ', '')}</span>
+                            </div>
+                            <div class="flex items-center justify-between text-slate-400">
+                                <span>Radio CH</span>
+                                <span class="text-slate-300 font-mono text-[10px]">2.4G:${ap.channel_2g} · 5G:${ap.channel_5g}</span>
+                            </div>
+                            <div class="flex items-center justify-between text-slate-400 pt-1">
+                                <span>Beban Klien</span>
+                                <span class="text-white font-bold font-mono">${ap.clients} <span class="text-[10px] text-slate-400 font-normal">user</span></span>
+                            </div>
+                            <div class="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                                <div class="bg-teal-400 h-full rounded-full transition-all duration-500" style="width: ${ap.utilization}%"></div>
+                            </div>
+                            <div class="flex items-center justify-between text-[10px] text-slate-500 font-mono">
+                                <span>Airtime ${ap.utilization}%</span>
+                                <span class="text-teal-400 font-semibold">↓ ${ap.down_mbps} Mbps</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+        });
+
+        grid.innerHTML = html;
+    }
+
+    // Generic Node Box Creator (for Router, Internet, Switch)
+    function createNodeBox(container, opt) {
+        const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+        g.setAttribute('class', 'cursor-pointer group');
+        g.onclick = opt.onClick;
+
+        const fo = document.createElementNS('http://www.w3.org/2000/svg', 'foreignObject');
+        fo.setAttribute('x', opt.x);
+        fo.setAttribute('y', opt.y);
+        fo.setAttribute('width', opt.w);
+        fo.setAttribute('height', opt.h);
+
+        const bwSection = (opt.bandwidth) ? `
+            <div class="mt-1 pt-0.5 border-t border-slate-800/80 flex items-center justify-between text-[9px] font-mono leading-none">
+                <span class="text-cyan-400 font-semibold flex items-center gap-0.5" title="Download: ${opt.bandwidth.down || 0} Mbps">
+                    <span class="text-[8px] text-cyan-300">↓</span>${opt.bandwidth.down || 0}<span class="text-[7.5px] text-slate-400 font-normal">M</span>
+                </span>
+                <span class="text-slate-600 font-normal">|</span>
+                <span class="text-blue-400 font-semibold flex items-center gap-0.5" title="Upload: ${opt.bandwidth.up || 0} Mbps">
+                    <span class="text-[8px] text-blue-300">↑</span>${opt.bandwidth.up || 0}<span class="text-[7.5px] text-slate-400 font-normal">M</span>
+                </span>
+            </div>
+        ` : '';
+
+        fo.innerHTML = `
+            <div xmlns="http://www.w3.org/1999/xhtml" class="w-full h-full rounded-2xl bg-slate-900/95 border border-[${opt.color}]/50 p-1.5 flex flex-col justify-between shadow-xl hover:border-[${opt.color}] transition hover:scale-105">
+                <div class="flex items-center justify-between">
+                    <div class="w-5 h-5 rounded-md bg-[${opt.color}]/20 flex items-center justify-center text-[${opt.color}] text-[10px]">
+                        <i class="fa-solid ${opt.icon}"></i>
+                    </div>
+                    <span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-slate-800 text-[${opt.badgeColor || opt.color}] border border-slate-700">
+                        ${opt.badge}
+                    </span>
+                </div>
+                <div>
+                    <div class="text-[10px] font-bold text-white leading-tight">${opt.title}</div>
+                    <div class="text-[8.5px] text-slate-400 truncate">${opt.sub}</div>
+                    ${bwSection}
+                </div>
+            </div>
+        `;
+        g.appendChild(fo);
+        container.appendChild(g);
+    }
+
+    // 60 FPS Continuous Traffic Pulse Animation Loop
+    let lastTime = performance.now();
+    function animatePulseLoop(currentTime) {
+        const dt = (currentTime - lastTime) / 1000;
+        lastTime = currentTime;
+
+        // Loop over every registered path edge
+        edgesList.forEach(edge => {
+            const speed = (6 + Math.log10(1 + edge.rate) * 22) * pulseSpeedMultiplier;
+            edge.offset -= dt * speed;
+            edge.pathEl.setAttribute('stroke-dashoffset', edge.offset.toFixed(1));
+        });
+
+        animationFrameId = requestAnimationFrame(animatePulseLoop);
+    }
+
+    // Open detail modal with quick action links
+    function openModalDetail(title, subtitle, attributes, hostId = null) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-subtitle').textContent = subtitle;
+
+        const body = document.getElementById('modal-body');
+        body.innerHTML = Object.entries(attributes).map(([k, v]) => `
+            <div class="flex items-center justify-between py-1.5 border-b border-slate-800/80">
+                <span class="text-slate-400 font-medium">${k}:</span>
+                <span class="text-white font-mono font-semibold text-right">${v}</span>
+            </div>
+        `).join('');
+
+        const actions = document.getElementById('modal-actions');
+        if (hostId) {
+            actions.innerHTML = `
+                <button onclick="triggerAttackSimulation(${hostId}); closeDeviceModal();" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-medium transition flex items-center gap-1.5 shadow-md shadow-red-950/40" title="Uji coba simulasi serangan ke host ini">
+                    <i class="fa-solid fa-bolt-lightning text-amber-300"></i> Tes Serang Host
+                </button>
+                <a href="/decisions" class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-medium transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-shield-virus"></i> Lihat Bans
+                </a>
+                <a href="/ai-investigator?host_id=${hostId}" class="px-3 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-medium transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-robot"></i> Tanya AI
+                </a>
+                <button onclick="closeDeviceModal()" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition">Tutup</button>
+            `;
+        } else {
+            actions.innerHTML = `
+                <button onclick="closeDeviceModal()" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition">Tutup</button>
+            `;
+        }
+
+        document.getElementById('deviceModal').classList.remove('hidden');
+    }
+
+    function closeDeviceModal() {
+        document.getElementById('deviceModal').classList.add('hidden');
+    }
+
+    // Threat Intel Modal logic for Cyber Threat Map
+    let currentModalIp = '';
+
+    window.openThreatIntelModal = function(ip, country, scenario, host) {
+        if (!ip || ip === 'Unknown' || ip === '?') return;
+        currentModalIp = ip;
+        
+        const ipEl = document.getElementById('modalThreatIp');
+        if (ipEl) ipEl.textContent = ip;
+        const countryEl = document.getElementById('modalThreatCountry');
+        if (countryEl) countryEl.textContent = country ? `🌐 ${country}` : '🌐 Asal Luar';
+        const scenEl = document.getElementById('modalThreatScenario');
+        if (scenEl) scenEl.textContent = scenario || 'Eksploitasi Jaringan';
+        
+        // Populate external links
+        const csLink = document.getElementById('linkCrowdSecCti');
+        if (csLink) csLink.href = `https://app.crowdsec.net/cti/${encodeURIComponent(ip)}`;
+        const shoLink = document.getElementById('linkShodan');
+        if (shoLink) shoLink.href = `https://www.shodan.io/host/${encodeURIComponent(ip)}`;
+        const cenLink = document.getElementById('linkCensys');
+        if (cenLink) cenLink.href = `https://search.censys.io/hosts/${encodeURIComponent(ip)}`;
+        const ripeLink = document.getElementById('linkRipestat');
+        if (ripeLink) ripeLink.href = `https://stat.ripe.net/${encodeURIComponent(ip)}`;
+        const crimLink = document.getElementById('linkCriminalIp');
+        if (crimLink) crimLink.href = `https://www.criminalip.io/asset/report/${encodeURIComponent(ip)}`;
+
+        const modal = document.getElementById('threatIntelModal');
+        if (modal) modal.classList.remove('hidden');
+    };
+
+    window.closeThreatIntelModal = function() {
+        const modal = document.getElementById('threatIntelModal');
+        if (modal) modal.classList.add('hidden');
+    };
+
+    window.copyModalThreatIp = function() {
+        if (!currentModalIp) return;
+        navigator.clipboard.writeText(currentModalIp).then(() => {
+            showToast(`✅ IP ${currentModalIp} berhasil disalin ke clipboard!`);
+        }).catch(() => {
+            showToast(`✅ IP ${currentModalIp} disalin!`);
+        });
+    };
+
+    window.unbanModalThreatIp = async function() {
+        if (!currentModalIp) return;
+        if (!confirm(`Konfirmasi: Apakah Anda yakin ingin mencabut sanksi ban untuk IP ${currentModalIp}?`)) {
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/v1/decisions/delete?ip=${encodeURIComponent(currentModalIp)}`, {
+                method: 'POST'
+            });
+            if (res.ok) {
+                showToast(`✅ Sanksi ban untuk ${currentModalIp} berhasil dicabut.`);
+                closeThreatIntelModal();
+                if (window.loadThreatMapData) window.loadThreatMapData(true);
+            } else {
+                showToast(`⚠️ Gagal mencabut ban IP ${currentModalIp}.`);
+            }
+        } catch (e) {
+            console.error('Error unbanning IP:', e);
+            showToast(`⚠️ Error saat mencabut ban: ${e.message}`);
+        }
+    };
+
+    // Auto-refresh interval (polling every 3 seconds for live rates)
+    let autoRefreshTimer = null;
+
+    window.addEventListener('DOMContentLoaded', () => {
+        fetchTopologyData();
+        animationFrameId = requestAnimationFrame(animatePulseLoop);
+
+        autoRefreshTimer = setInterval(() => {
+            fetchTopologyData();
+        }, 3000);
+
+        const urlParams = new URLSearchParams(window.location.search);
+        if (urlParams.get('tab') === 'localnet') {
+            switchTopologyTab('localnet');
+        } else {
+            switchTopologyTab('threatmap');
+        }
+    });
+
+    // Embed Code Generator Modal Helpers
+    function openEmbedModal() {
+        updateEmbedSnippet();
+        document.getElementById('embedModal').classList.remove('hidden');
+    }
+    function closeEmbedModal() {
+        document.getElementById('embedModal').classList.add('hidden');
+    }
+    function updateEmbedSnippet() {
+        const origin = window.location.origin;
+        const mode = document.querySelector('input[name="embedMode"]:checked')?.value || 'full';
+        let targetUrl = `${origin}/embed/topology`;
+        let height = 920;
+        let iframeCode = '';
+        
+        if (mode === 'wp_full') {
+            targetUrl += '?full=1';
+            iframeCode = `<!-- UPGRIPNK Network Topology Full-Width Breakout for WordPress -->
+<div style="width: 100vw; position: relative; left: 50%; right: 50%; margin-left: -50vw; margin-right: -50vw; padding: 0; max-width: 100vw; overflow-x: hidden;">
+    <iframe src="${targetUrl}" width="100%" height="950" frameborder="0" allowfullscreen style="border:0; width: 100%; min-height: 900px; display: block;"></iframe>
+</div>`;
+        } else {
+            if (mode === 'nofeed') {
+                targetUrl += '?hideFeed=1';
+                height = 840;
+            } else if (mode === 'compact') {
+                targetUrl += '?hideFeed=1&hideKPI=1';
+                height = 740;
+            }
+            iframeCode = `<iframe src="${targetUrl}" width="100%" height="${height}" frameborder="0" allowfullscreen style="border:0; border-radius: 12px; overflow: hidden; width: 100%;"></iframe>`;
+        }
+        
+        const area = document.getElementById('embedCodeArea');
+        if (area) area.value = iframeCode;
+        const openBtn = document.getElementById('embedOpenBtn');
+        if (openBtn) openBtn.href = targetUrl;
+    }
+    function copyEmbedCode() {
+        const area = document.getElementById('embedCodeArea');
+        if (!area) return;
+        navigator.clipboard.writeText(area.value).then(() => {
+            showToast('✅ Kode iFrame berhasil disalin ke clipboard!');
+        }).catch(() => {
+            area.select();
+            document.execCommand('copy');
+            showToast('✅ Kode iFrame disalin!');
+        });
+    }
+</script>
+
+<!-- Embed Code Generator Modal -->
+<div id="embedModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-cyan-500/30 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4">
+        <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div class="flex items-center space-x-2.5">
+                <div class="w-8 h-8 rounded-lg bg-cyan-500/20 border border-cyan-500/30 flex items-center justify-center text-cyan-400">
+                    <i class="fa-solid fa-code"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-white tracking-tight">Embed Topologi ke Website Lain</h3>
+                    <p class="text-[11px] text-slate-400">Salin kode iFrame di bawah untuk disematkan di web atau dashboard Anda</p>
+                </div>
+            </div>
+            <button onclick="closeEmbedModal()" class="text-slate-400 hover:text-white"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <!-- Option Selectors -->
+        <div class="space-y-2 text-xs">
+            <label class="text-slate-300 font-semibold block">Pilih Mode Tampilan iFrame:</label>
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2">
+                <label class="p-2.5 rounded-xl border border-slate-700 bg-slate-800/60 hover:border-cyan-500 cursor-pointer flex flex-col justify-between transition">
+                    <div class="flex items-center gap-2 mb-1">
+                        <input type="radio" name="embedMode" value="full" checked onchange="updateEmbedSnippet()" class="text-cyan-500">
+                        <span class="font-bold text-white">Standar Lengkap</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 leading-tight">Diagram + Event Stream Real-Time</span>
+                </label>
+                <label class="p-2.5 rounded-xl border border-cyan-500/40 bg-cyan-950/20 hover:border-cyan-400 cursor-pointer flex flex-col justify-between transition">
+                    <div class="flex items-center gap-2 mb-1">
+                        <input type="radio" name="embedMode" value="wp_full" onchange="updateEmbedSnippet()" class="text-cyan-400">
+                        <span class="font-bold text-cyan-300">WordPress Full Width</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 leading-tight">Selebar Layar (Breakout 100vw untuk Post WP)</span>
+                </label>
+                <label class="p-2.5 rounded-xl border border-slate-700 bg-slate-800/60 hover:border-cyan-500 cursor-pointer flex flex-col justify-between transition">
+                    <div class="flex items-center gap-2 mb-1">
+                        <input type="radio" name="embedMode" value="nofeed" onchange="updateEmbedSnippet()" class="text-cyan-500">
+                        <span class="font-bold text-white">Lebar Penuh</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 leading-tight">Hanya Diagram SVG (Tanpa Event Feed)</span>
+                </label>
+                <label class="p-2.5 rounded-xl border border-slate-700 bg-slate-800/60 hover:border-cyan-500 cursor-pointer flex flex-col justify-between transition">
+                    <div class="flex items-center gap-2 mb-1">
+                        <input type="radio" name="embedMode" value="compact" onchange="updateEmbedSnippet()" class="text-cyan-500">
+                        <span class="font-bold text-white">Ultra Ringkas</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 leading-tight">Diagram saja, tanpa KPI Bar & Feed</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- Embed Code Textarea -->
+        <div>
+            <label class="text-slate-300 font-semibold text-xs block mb-1">Kode HTML iFrame:</label>
+            <textarea id="embedCodeArea" readonly rows="3" class="w-full font-mono text-[11px] p-3 rounded-xl bg-slate-950 border border-slate-700 text-cyan-300 focus:outline-none focus:border-cyan-500 select-all"></textarea>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800 text-xs">
+            <a id="embedOpenBtn" href="/embed/topology" target="_blank" class="text-cyan-400 hover:text-cyan-300 flex items-center gap-1.5 transition">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> Buka di Tab Baru
+            </a>
+            <div class="flex items-center gap-2">
+                <button onclick="closeEmbedModal()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition">Tutup</button>
+                <button onclick="copyEmbedCode()" class="px-4 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold transition flex items-center gap-1.5 shadow-lg shadow-cyan-950/50">
+                    <i class="fa-solid fa-copy"></i> Salin Kode
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================== -->
+<!-- THREAT INTELLIGENCE DEEP-DIVE MODAL (CTI PORTAL)                -->
+<!-- ============================================================== -->
+<div id="threatIntelModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0b1329] border border-cyan-500/40 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4 text-xs font-sans">
+        
+        <!-- Modal Header -->
+        <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 text-base">
+                    <i class="fa-solid fa-satellite-dish"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-white tracking-tight flex items-center gap-2">
+                        <span>Threat Intelligence Deep-Dive</span>
+                        <span class="px-2 py-0.2 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 text-[10px] font-mono">CTI PORTAL</span>
+                    </h3>
+                    <p class="text-[11px] text-slate-400">Analisis reputasi ancaman eksternal dan telemetri global penyerang</p>
+                </div>
+            </div>
+            <button onclick="closeThreatIntelModal()" class="text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+
+        <!-- Target IP Card -->
+        <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-700/80 flex items-center justify-between">
+            <div class="space-y-1">
+                <span class="text-[10px] text-slate-400 uppercase font-mono block">Alamat IP Penyerang</span>
+                <span id="modalThreatIp" class="text-base font-bold font-mono text-cyan-300 select-all tracking-wider">--</span>
+                <div class="flex items-center gap-2 text-[11px] text-slate-300">
+                    <span id="modalThreatCountry">🌐 Global Network</span> · 
+                    <span id="modalThreatScenario" class="text-rose-400 font-mono">Skenario Deteksi</span>
+                </div>
+            </div>
+            <div class="flex flex-col gap-1.5 shrink-0">
+                <button onclick="copyModalThreatIp()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-mono transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-copy"></i>
+                    <span>Salin IP</span>
+                </button>
+                <button onclick="unbanModalThreatIp()" class="px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 text-xs font-mono transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-unlock"></i>
+                    <span>Cabut Ban</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- External CTI Portals Grid -->
+        <div class="space-y-2">
+            <label class="text-[11px] font-semibold text-slate-300 uppercase tracking-wider block">Buka Portal Intelijen Eksternal:</label>
+            <div class="grid grid-cols-2 gap-2 font-mono">
+                <!-- CrowdSec CTI -->
+                <a id="linkCrowdSecCti" href="#" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-slate-900/60 hover:bg-cyan-950/40 border border-slate-800 hover:border-cyan-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-cyan-950 flex items-center justify-center text-cyan-400 shrink-0">
+                        <i class="fa-solid fa-shield-halved text-xs"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-xs text-white truncate">CrowdSec CTI</div>
+                        <div class="text-[10px] text-slate-400 truncate">Reputasi Global Community</div>
+                    </div>
+                </a>
+
+                <!-- Shodan Search -->
+                <a id="linkShodan" href="#" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-slate-900/60 hover:bg-red-950/40 border border-slate-800 hover:border-red-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-red-950 flex items-center justify-center text-red-400 shrink-0">
+                        <i class="fa-solid fa-radar text-xs"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-xs text-white truncate">Shodan Search</div>
+                        <div class="text-[10px] text-slate-400 truncate">Open Ports & Services</div>
+                    </div>
+                </a>
+
+                <!-- Censys Host -->
+                <a id="linkCensys" href="#" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-slate-900/60 hover:bg-blue-950/40 border border-slate-800 hover:border-blue-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-blue-950 flex items-center justify-center text-blue-400 shrink-0">
+                        <i class="fa-solid fa-network-wired text-xs"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-xs text-white truncate">Censys Host</div>
+                        <div class="text-[10px] text-slate-400 truncate">TLS & Certificate Fingerprint</div>
+                    </div>
+                </a>
+
+                <!-- RIPEstat ASN -->
+                <a id="linkRipestat" href="#" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-slate-900/60 hover:bg-emerald-950/40 border border-slate-800 hover:border-emerald-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-emerald-950 flex items-center justify-center text-emerald-400 shrink-0">
+                        <i class="fa-solid fa-globe text-xs"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-xs text-white truncate">RIPEstat Routing</div>
+                        <div class="text-[10px] text-slate-400 truncate">BGP Route & Prefix Owner</div>
+                    </div>
+                </a>
+
+                <!-- Criminal IP -->
+                <a id="linkCriminalIp" href="#" target="_blank" rel="noopener noreferrer" class="col-span-2 p-2.5 rounded-xl bg-slate-900/60 hover:bg-purple-950/40 border border-slate-800 hover:border-purple-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-purple-950 flex items-center justify-center text-purple-400 shrink-0">
+                        <i class="fa-solid fa-user-secret text-xs"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-xs text-white truncate">Criminal IP Scanner</div>
+                        <div class="text-[10px] text-slate-400 truncate">Scoring Risiko Malware, VPN, Proxy & Scanner Abuse</div>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+            <span class="text-[10px] text-slate-500 font-mono">SOC Aegis Threat Intel Engine</span>
+            <button onclick="closeThreatIntelModal()" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs transition">
+                Tutup
+            </button>
+        </div>
+
+    </div>
+</div>
+{% endblock %}

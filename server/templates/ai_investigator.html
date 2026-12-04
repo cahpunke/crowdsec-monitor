@@ -1,0 +1,2737 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Banner & Status Header -->
+    <div class="bg-gradient-to-r from-slate-900 via-amber-950/20 to-slate-900 border border-amber-500/20 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+        <div class="absolute -right-10 -bottom-10 w-64 h-64 bg-amber-500/5 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+            <div class="space-y-1">
+                <div class="flex items-center space-x-3">
+                    <div class="h-10 w-10 rounded-xl bg-gradient-to-tr from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-900/40">
+                        <i class="fa-solid fa-robot text-white text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+                            Bot AI Security Investigator
+                            <span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-mono font-normal">Gemini 3.8 Flash</span>
+                        </h1>
+                        <p class="text-sm text-slate-400">
+                            Asisten respons insiden keamanan & analisis forensik remote server terintegrasi Google Gemini AI.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <!-- Gemini API Status Badge -->
+                <div class="flex items-center space-x-2 px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/80 text-xs">
+                    <span class="relative flex h-2.5 w-2.5">
+                        {% if has_gemini %}
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+                        {% else %}
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500"></span>
+                        {% endif %}
+                    </span>
+                    <span class="text-slate-300 font-medium">Gemini AI:</span>
+                    <span class="{% if has_gemini %}text-emerald-400 font-semibold{% else %}text-amber-400 font-semibold{% endif %}">
+                        {% if has_gemini %}Connected ({{ gemini_model }}){% else %}Key Belum Diisi{% endif %}
+                    </span>
+                    <button onclick="openGeminiConfigModal()" class="ml-1 text-slate-400 hover:text-white transition" title="Konfigurasi API Key">
+                        <i class="fa-solid fa-gear"></i>
+                    </button>
+                </div>
+
+                <!-- Host Status Badge -->
+                <div class="flex items-center space-x-2 px-3 py-2 rounded-xl bg-slate-800/80 border border-slate-700/80 text-xs">
+                    <span class="relative flex h-2.5 w-2.5">
+                        <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+                        <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500"></span>
+                    </span>
+                    <span class="text-cyan-400 font-semibold font-mono">{{ stats.ready_hosts }} Host OK</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Aegis Agentic Autonomous Defense Control & AiSOC Investigation Hub -->
+    <div class="bg-gradient-to-r from-cyan-950/40 via-slate-900 to-indigo-950/30 border border-cyan-500/30 rounded-2xl p-4 shadow-xl flex flex-col md:flex-row items-center justify-between gap-4">
+        <div class="flex items-center space-x-3.5">
+            <div class="h-10 w-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 text-lg">
+                <i class="fa-solid fa-microchip animate-pulse"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                    <span class="text-xs font-bold tracking-wider uppercase text-cyan-400 font-mono">AiSOC Multi-Agent Defense Engine</span>
+                    <span id="agenticStatusPill" class="text-[10px] px-2 py-0.5 rounded-full font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5">
+                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping"></span>
+                        AUTOPILOT: ACTIVE
+                    </span>
+                    <!-- Autonomy Level Selector -->
+                    <div class="relative inline-flex items-center">
+                        <span class="text-[10px] text-slate-400 mr-1.5 font-mono">Autonomy:</span>
+                        <select id="autonomyLevelSelect" onchange="changeAutonomyLevel(this.value)" class="bg-slate-800/90 hover:bg-slate-700/90 text-cyan-300 border border-cyan-500/40 rounded-lg px-2 py-0.5 text-[11px] font-mono font-semibold focus:outline-none focus:ring-1 focus:ring-cyan-400 cursor-pointer transition">
+                            <option value="L0">L0 - Advisory (Manual Approval)</option>
+                            <option value="L1">L1 - Co-Pilot (Quick Suggestions)</option>
+                            <option value="L2" selected>L2 - Auto-Perimeter (IP Ban & MikroTik)</option>
+                            <option value="L3">L3 - Auto-Host (Isolate & Quarantine)</option>
+                            <option value="L4">L4 - Auto-Heal (Full Autonomy)</option>
+                        </select>
+                    </div>
+                </div>
+                <p class="text-xs text-slate-300 mt-1">
+                    Pipeline 4 Agen (Detect, Triage, Respond, Hunt) dengan audit trail kriptografis SHA-256 dan perlindungan Safety Circuit Breaker.
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 flex-wrap justify-end">
+            <button onclick="openLedgerModal()" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex items-center gap-1.5 transition shadow-sm">
+                <i class="fa-solid fa-link text-cyan-400"></i>
+                <span>Investigation Ledger</span>
+            </button>
+            <button onclick="triggerImmediateDefenseCycle()" id="triggerCycleBtn" class="px-3.5 py-2 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 text-xs font-semibold flex items-center gap-2 transition">
+                <i class="fa-solid fa-bolt-lightning text-cyan-400"></i>
+                <span>Jalankan Siklus Otonom</span>
+            </button>
+            <a href="/threat-hunting" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-2 transition shadow-lg shadow-indigo-900/30">
+                <i class="fa-solid fa-radar text-indigo-200"></i>
+                <span>Falcon Threat Hunting</span>
+            </a>
+            <button onclick="toggleAgenticAutopilotState()" id="autopilotToggleBtn" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold flex items-center gap-2 transition">
+                <i class="fa-solid fa-power-off text-emerald-400"></i>
+                <span id="autopilotBtnText">Pause Autopilot</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Quick Stats Grid -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+        <div class="bg-cardbg border border-borderbg rounded-xl p-4 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-xs text-slate-400 font-medium">Total Investigasi</span>
+                <i class="fa-solid fa-magnifying-glass text-slate-500 text-sm"></i>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-bold text-white font-mono">{{ stats.total }}</span>
+                <span class="text-xs text-slate-500">Sesi</span>
+            </div>
+        </div>
+
+        <div class="bg-cardbg border border-borderbg rounded-xl p-4 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-xs text-rose-400 font-medium">Ancaman Kritis (Critical)</span>
+                <i class="fa-solid fa-triangle-exclamation text-rose-500 text-sm"></i>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-bold text-rose-400 font-mono">{{ stats.critical }}</span>
+                <span class="text-xs text-rose-500/80">Kasus</span>
+            </div>
+        </div>
+
+        <div class="bg-cardbg border border-borderbg rounded-xl p-4 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-xs text-emerald-400 font-medium">Kasus Terselesaikan</span>
+                <i class="fa-solid fa-circle-check text-emerald-500 text-sm"></i>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-bold text-emerald-400 font-mono">{{ stats.solved }}</span>
+                <span class="text-xs text-emerald-500/80">Solved</span>
+            </div>
+        </div>
+
+        <div class="bg-cardbg border border-borderbg rounded-xl p-4 shadow-sm">
+            <div class="flex items-center justify-between">
+                <span class="text-xs text-cyan-400 font-medium">Host Terverifikasi</span>
+                <i class="fa-solid fa-server text-cyan-500 text-sm"></i>
+            </div>
+            <div class="mt-2 flex items-baseline gap-2">
+                <span class="text-2xl font-bold text-cyan-400 font-mono">100%</span>
+                <span class="text-xs text-cyan-500/80">17 Host Siap</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Workspace (Grid 2 Kolom) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Kolom Kiri: Action Control Panel (5 Kolom) -->
+        <div class="lg:col-span-5 space-y-6">
+
+            <!-- Panel Aksi Investigasi -->
+            <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-lg space-y-5">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-crosshairs text-amber-400"></i>
+                        Target & Tindakan Investigasi
+                    </h3>
+                    <span class="text-[11px] text-slate-400">Manual Triggers</span>
+                </div>
+
+                <!-- Host Selector -->
+                <div class="space-y-1.5">
+                    <label class="text-xs font-medium text-slate-300">Pilih Host Sasaran:</label>
+                    <div class="relative">
+                        <select id="targetHostSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-500 appearance-none pr-10">
+                            {% for h in hosts %}
+                            <option value="{{ h.id }}" data-ip="{{ h.ip_address }}">
+                                {{ h.hostname }} ({{ h.ip_address }}) - {{ h.status|upper }}
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <i class="fa-solid fa-chevron-down absolute right-3.5 top-3.5 text-xs text-slate-400 pointer-events-none"></i>
+                    </div>
+                </div>
+
+                <!-- Tombol Aksi Utama: ANALISA -->
+                <div>
+                    <button id="btnAnalisa" onclick="triggerAnalisaAction()" class="w-full py-3.5 px-4 rounded-xl font-semibold text-sm text-white bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 shadow-lg shadow-orange-950/50 flex items-center justify-center gap-2 transition active:scale-[0.98]">
+                        <i class="fa-solid fa-microscope text-base"></i>
+                        <span>🔍 MULAI ANALISA KEAMANAN</span>
+                    </button>
+                    <p class="text-[11px] text-slate-400 text-center mt-2">
+                        Menjalankan live diagnostic, menarik bukti log/proses, dan menganalisa dengan Gemini AI.
+                    </p>
+                </div>
+
+                <!-- Quick Investigation Playbooks -->
+                <div class="space-y-2 pt-2">
+                    <label class="text-xs font-medium text-slate-400">Playbook Investigasi Cepat:</label>
+                    <div class="grid grid-cols-1 gap-2">
+                        <button onclick="quickPlaybook('Cek riwayat serangan Brute Force dan log autentikasi gagal')" class="w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 hover:border-amber-500/40 text-xs text-slate-200 flex items-center justify-between transition">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-key text-amber-400 text-xs"></i>
+                                <span>Brute Force & Auth Log Triage</span>
+                            </span>
+                            <i class="fa-solid fa-arrow-right text-[10px] text-slate-500"></i>
+                        </button>
+
+                        <button onclick="quickPlaybook('Pindai direktori web /var/www/html apakah ada backdoor atau shell PHP mencurigakan baru')" class="w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 hover:border-amber-500/40 text-xs text-slate-200 flex items-center justify-between transition">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-spider text-rose-400 text-xs"></i>
+                                <span>Web Shell & Backdoor Scanner</span>
+                            </span>
+                            <i class="fa-solid fa-arrow-right text-[10px] text-slate-500"></i>
+                        </button>
+
+                        <button onclick="quickPlaybook('Periksa proses pemakaian CPU/Memory tinggi apakah terindikasi crypto-miner atau malware')" class="w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 hover:border-amber-500/40 text-xs text-slate-200 flex items-center justify-between transition">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-bolt text-yellow-400 text-xs"></i>
+                                <span>Malicious Process & Miner Hunt</span>
+                            </span>
+                            <i class="fa-solid fa-arrow-right text-[10px] text-slate-500"></i>
+                        </button>
+
+                        <button onclick="quickPlaybook('Periksa koneksi jaringan established mencurigakan dan status CrowdSec bans')" class="w-full text-left px-3.5 py-2.5 rounded-xl bg-slate-800/60 hover:bg-slate-800 border border-slate-700/60 hover:border-amber-500/40 text-xs text-slate-200 flex items-center justify-between transition">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-network-wired text-cyan-400 text-xs"></i>
+                                <span>Network Triage & Active Bans Check</span>
+                            </span>
+                            <i class="fa-solid fa-arrow-right text-[10px] text-slate-500"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Host Credential Quick-Test Table -->
+                <div class="border-t border-slate-800 pt-4 space-y-2">
+                    <div class="flex items-center justify-between">
+                        <label class="text-xs font-semibold text-slate-300">Daftar Remote Host:</label>
+                        <button onclick="loadHostCredentials()" class="text-[11px] text-cyan-400 hover:underline">
+                            <i class="fa-solid fa-rotate-right mr-1"></i>Refresh
+                        </button>
+                    </div>
+                    <div class="max-h-48 overflow-y-auto rounded-xl border border-slate-800 text-xs">
+                        <table class="w-full text-left">
+                            <thead class="bg-slate-900/90 text-slate-400 border-b border-slate-800 sticky top-0">
+                                <tr>
+                                    <th class="py-1.5 px-2.5 font-medium">Host</th>
+                                    <th class="py-1.5 px-2.5 text-right font-medium">Uji</th>
+                                </tr>
+                            </thead>
+                            <tbody id="credTableBody" class="divide-y divide-slate-800/60 text-slate-300">
+                                {% for h in hosts %}
+                                <tr class="hover:bg-slate-800/40">
+                                    <td class="py-1.5 px-2.5 font-mono text-[11px]">{{ h.hostname }}</td>
+                                    <td class="py-1.5 px-2.5 text-right">
+                                        <button onclick="testHostConnection({{ h.id }}, '{{ h.hostname }}')" class="px-2.5 py-0.5 rounded bg-slate-800 hover:bg-cyan-600 text-cyan-300 hover:text-white text-[10px] transition">
+                                            Test
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Panel MCP Security Gateway (Wazuh, CrowdSec, Patching) -->
+            <div class="bg-cardbg border border-borderbg rounded-2xl p-5 shadow-lg space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                    <h3 class="text-base font-semibold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-network-wired text-purple-400"></i>
+                        MCP Security Gateway
+                    </h3>
+                    <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono font-medium">
+                        <i class="fa-solid fa-shield-check mr-1"></i>RBAC & HITL ACTIVE
+                    </span>
+                </div>
+
+                <p class="text-xs text-slate-400 leading-relaxed">
+                    Jembatan kontrol isolasi akses AI ke server (Wazuh REST API, CrowdSec IPS, & Controlled Patching Engine) dengan validasi sanitasi input tanpa shell injection.
+                </p>
+
+                <!-- Sub-Servers Status Matrix -->
+                <div class="grid grid-cols-5 gap-1.5 text-center text-[10px]">
+                    <div class="bg-slate-900/80 border border-purple-500/30 rounded-lg p-1.5">
+                        <span class="text-purple-400 block font-bold mb-0.5"><i class="fa-solid fa-radar mr-1"></i>Wazuh</span>
+                        <span class="text-[9px] text-emerald-400">OpenSearch</span>
+                    </div>
+                    <div class="bg-slate-900/80 border border-amber-500/30 rounded-lg p-1.5">
+                        <span class="text-amber-400 block font-bold mb-0.5"><i class="fa-solid fa-shield-virus mr-1"></i>CrowdSec</span>
+                        <span class="text-[9px] text-emerald-400">IPS Control</span>
+                    </div>
+                    <div class="bg-slate-900/80 border border-blue-500/30 rounded-lg p-1.5">
+                        <span class="text-blue-400 block font-bold mb-0.5"><i class="fa-solid fa-lock mr-1"></i>Patching</span>
+                        <span class="text-[9px] text-emerald-400">Controlled</span>
+                    </div>
+                    <div class="bg-slate-900/80 border border-cyan-500/30 rounded-lg p-1.5">
+                        <span class="text-cyan-400 block font-bold mb-0.5"><i class="fa-solid fa-satellite-dish mr-1"></i>Network</span>
+                        <span class="text-[9px] text-emerald-400">Port/SSL</span>
+                    </div>
+                    <div class="bg-slate-900/80 border border-emerald-500/30 rounded-lg p-1.5">
+                        <span class="text-emerald-400 block font-bold mb-0.5"><i class="fa-solid fa-microchip mr-1"></i>Hardening</span>
+                        <span class="text-[9px] text-emerald-400">GitOps Diff</span>
+                    </div>
+                </div>
+
+                <!-- One-Click MCP Triggers -->
+                <div class="space-y-2 pt-1">
+                    <label class="text-xs font-medium text-slate-300">Eksekusi MCP Tools Cepat:</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="triggerMcpFromButton('wazuh_get_vulnerabilities')" class="p-2 rounded-xl bg-purple-950/40 hover:bg-purple-900/60 border border-purple-700/50 text-left text-xs text-purple-200 transition flex items-center justify-between">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-bug text-purple-400"></i>
+                                <span>Cek CVE Host</span>
+                            </span>
+                            <span class="text-[9px] bg-purple-900/80 px-1.5 py-0.5 rounded text-purple-300 font-mono">READ</span>
+                        </button>
+                        <button onclick="triggerMcpFromButton('wazuh_get_sca_audit')" class="p-2 rounded-xl bg-indigo-950/40 hover:bg-indigo-900/60 border border-indigo-700/50 text-left text-xs text-indigo-200 transition flex items-center justify-between">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-clipboard-check text-indigo-400"></i>
+                                <span>Audit SCA (CIS)</span>
+                            </span>
+                            <span class="text-[9px] bg-indigo-900/80 px-1.5 py-0.5 rounded text-indigo-300 font-mono">READ</span>
+                        </button>
+                        <button onclick="triggerMcpFromButton('network_audit_http_headers')" class="p-2 rounded-xl bg-cyan-950/40 hover:bg-cyan-900/60 border border-cyan-700/50 text-left text-xs text-cyan-200 transition flex items-center justify-between">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-certificate text-cyan-400"></i>
+                                <span>Audit SSL & Headers</span>
+                            </span>
+                            <span class="text-[9px] bg-cyan-900/80 px-1.5 py-0.5 rounded text-cyan-300 font-mono">READ</span>
+                        </button>
+                        <button onclick="triggerMcpFromButton('network_scan_open_ports')" class="p-2 rounded-xl bg-teal-950/40 hover:bg-teal-900/60 border border-teal-700/50 text-left text-xs text-teal-200 transition flex items-center justify-between">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-network-wired text-teal-400"></i>
+                                <span>Scan Port Terbuka</span>
+                            </span>
+                            <span class="text-[9px] bg-teal-900/80 px-1.5 py-0.5 rounded text-teal-300 font-mono">READ</span>
+                        </button>
+                        <button onclick="triggerMcpFromButton('hardening_audit_linux')" class="p-2 rounded-xl bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-700/50 text-left text-xs text-emerald-200 transition flex items-center justify-between">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+                                <span>Hardening OS Linux</span>
+                            </span>
+                            <span class="text-[9px] bg-emerald-900/80 px-1.5 py-0.5 rounded text-emerald-300 font-mono">READ</span>
+                        </button>
+                        <button onclick="triggerMcpFromButton('crowdsec_list_bans')" class="p-2 rounded-xl bg-amber-950/40 hover:bg-amber-900/60 border border-amber-700/50 text-left text-xs text-amber-200 transition flex items-center justify-between">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-ban text-amber-400"></i>
+                                <span>Daftar Blokir IPS</span>
+                            </span>
+                            <span class="text-[9px] bg-amber-900/80 px-1.5 py-0.5 rounded text-amber-300 font-mono">READ</span>
+                        </button>
+                        <button onclick="triggerMcpFromButton('patching_check_upgradeable')" class="p-2 rounded-xl bg-blue-950/40 hover:bg-blue-900/60 border border-blue-700/50 text-left text-xs text-blue-200 transition flex items-center justify-between col-span-2">
+                            <span class="flex items-center gap-2">
+                                <i class="fa-solid fa-rotate text-blue-400"></i>
+                                <span>Cek Paket Linux Upgradable (APT Security Updates)</span>
+                            </span>
+                            <span class="text-[9px] bg-blue-900/80 px-1.5 py-0.5 rounded text-blue-300 font-mono">READ</span>
+                        </button>
+                    </div>
+
+                    <!-- Button Buka Katalog 55 Tools Wazuh MCP -->
+                    <button onclick="openAiMcpCatalogModal()" class="w-full mt-3 p-2.5 rounded-xl bg-gradient-to-r from-purple-900/60 via-indigo-900/60 to-purple-900/60 hover:from-purple-800/80 hover:to-indigo-800/80 border border-purple-500/50 text-white font-medium text-xs flex items-center justify-between shadow-lg shadow-purple-950/40 transition group">
+                        <span class="flex items-center gap-2">
+                            <i class="fa-solid fa-layer-group text-purple-300 group-hover:rotate-6 transition-transform"></i>
+                            <span class="font-semibold">Katalog 55 Tools Wazuh MCP</span>
+                        </span>
+                        <span class="text-[10px] bg-purple-500/40 border border-purple-400/50 text-purple-200 px-2 py-0.5 rounded-full font-mono font-bold">55 TOOLS</span>
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Kolom Kanan: Chatbot & Investigation Console (7 Kolom) -->
+        <div class="lg:col-span-7 space-y-6">
+
+            <div class="bg-cardbg border border-borderbg rounded-2xl shadow-xl flex flex-col h-[680px] overflow-hidden">
+
+                <!-- Chat Header -->
+                <div class="p-4 bg-slate-900/80 border-b border-slate-800 flex items-center justify-between">
+                    <div class="flex items-center space-x-3">
+                        <div class="h-9 w-9 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400">
+                            <i class="fa-solid fa-comments text-sm"></i>
+                        </div>
+                        <div>
+                            <h3 class="text-sm font-semibold text-white flex items-center gap-2">
+                                AI Security Console & Copilot
+                                <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
+                            </h3>
+                            <p class="text-[11px] text-slate-400">Interaktif dengan Gemini 3.8 Flash • Menunggu Perintah User</p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <button onclick="openAiMcpCatalogModal()" class="px-2.5 py-1 rounded-lg bg-purple-950/70 hover:bg-purple-900/90 border border-purple-500/40 text-purple-200 text-xs transition flex items-center gap-1.5 shadow-sm" title="Katalog 55 Tools Wazuh MCP">
+                            <i class="fa-solid fa-layer-group text-purple-400"></i>
+                            <span class="font-medium">Wazuh Tools</span>
+                            <span class="text-[9px] bg-purple-500/30 text-purple-200 px-1 rounded font-mono font-bold">55</span>
+                        </button>
+                        <button onclick="clearChatHistory()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 hover:text-white text-xs transition" title="Bersihkan Chat">
+                            <i class="fa-solid fa-trash-can mr-1"></i>Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Chat Messages Scroll Area -->
+                <div id="chatMessages" class="flex-1 p-5 overflow-y-auto space-y-4 text-sm scrollbar-thin">
+                    
+                    <!-- Welcome Bot Message -->
+                    <div class="flex items-start space-x-3">
+                        <div class="h-8 w-8 rounded-lg bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shrink-0 shadow-md">
+                            <i class="fa-solid fa-shield-halved text-xs"></i>
+                        </div>
+                        <div class="flex-1 bg-slate-800/80 border border-slate-700/80 rounded-2xl rounded-tl-none p-4 text-slate-200 shadow-sm space-y-2">
+                            <div class="font-semibold text-xs text-amber-400 flex items-center justify-between">
+                                <span>Bot AI Security Investigator</span>
+                                <span class="text-[10px] text-slate-500 font-mono">STANDBY</span>
+                            </div>
+                            <p class="text-xs leading-relaxed">
+                                Halo! Saya adalah <b>Bot AI Security Investigator</b> untuk jaringan NOC UPGRIPNK. 🛡️
+                            </p>
+                            <p class="text-xs leading-relaxed text-slate-300">
+                                Saya terhubung ke <b>17 Host</b> aktif dan didukung oleh <b>Gemini 3.8 Flash</b>. Saya <b>tidak berjalan otomatis</b>, melainkan siap menunggu perintah dari Anda.
+                            </p>
+                            <div class="p-2.5 rounded-xl bg-slate-900/60 border border-slate-800 text-[11px] space-y-1">
+                                <span class="font-semibold text-cyan-400 block">Tindakan Cepat & Pertahanan NOC:</span>
+                                <div>1. Pilih host di sebelah kiri, lalu klik <b>🔍 Mulai Analisa</b>.</div>
+                                <div>2. Dapatkan <b>🔒 Rekomendasi Mitigasi & Update Pengecekan</b> agar server kebal dari serangan berulang.</div>
+                                <div>3. Jika ditemukan masalah, gunakan tombol <b>🔧 Fixing</b> untuk eksekusi perbaikan langsung.</div>
+                                <div>4. Gunakan tombol <b>✅ Solved</b> untuk menandai insiden telah teratasi.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Antigravity Direct Action Chips -->
+                <div class="px-3.5 py-1.5 bg-slate-950/90 border-t border-cyan-900/40 flex items-center gap-1.5 overflow-x-auto text-[11px] scrollbar-none">
+                    <span class="text-cyan-400 font-bold shrink-0 flex items-center gap-1">
+                        <i class="fa-solid fa-bolt text-amber-400"></i>Antigravity Action:
+                    </span>
+                    <button type="button" onclick="sendQuickQuery('periksa script yang disusupi')" class="px-2.5 py-0.5 rounded-full bg-purple-950/80 hover:bg-purple-800 text-purple-300 hover:text-white border border-purple-700/60 shrink-0 transition flex items-center gap-1 font-semibold" title="Bedah file PHP dengan Agent AI untuk membuang webshell dan memvalidasi sintaks via php -l">
+                        <i class="fa-solid fa-brain text-purple-400 text-[10px]"></i>🩺 Bedah & Pulihkan PHP (AI Sanitizer)
+                    </button>
+                    <button type="button" onclick="sendQuickQuery('pulihkan maldet')" class="px-2.5 py-0.5 rounded-full bg-emerald-950/80 hover:bg-emerald-800 text-emerald-300 hover:text-white border border-emerald-700/60 shrink-0 transition flex items-center gap-1 font-semibold" title="Pulihkan berkas dari karantina Maldet dengan permission aman (0755/0644)">
+                        <i class="fa-solid fa-file-shield text-emerald-400 text-[10px]"></i>📦 Pulihkan Karantina Maldet
+                    </button>
+                    <button type="button" onclick="sendQuickQuery('scan rootkit')" class="px-2.5 py-0.5 rounded-full bg-rose-950/80 hover:bg-rose-800 text-rose-300 hover:text-white border border-rose-700/60 shrink-0 transition flex items-center gap-1 font-semibold" title="Scan proses siluman [php-fpm]/[netns] dan autorun backdoor">
+                        <i class="fa-solid fa-skull-crossbones text-rose-400 text-[10px]"></i>🕵️ Scan Rootkit Siluman
+                    </button>
+
+                    <button type="button" onclick="sendQuickQuery('Cek kondisi server sidalang dan status apache2')" class="px-2.5 py-0.5 rounded-full bg-cyan-950/80 hover:bg-cyan-800 text-cyan-300 hover:text-white border border-cyan-700/60 shrink-0 transition flex items-center gap-1 font-semibold">
+                        <i class="fa-solid fa-server text-cyan-400 text-[10px]"></i>🔍 Cek Sidalang & Apache
+                    </button>
+                    <button type="button" onclick="sendQuickQuery('Tampilkan daftar IP yang sedang diban aktif oleh CrowdSec')" class="px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 shrink-0 transition flex items-center gap-1">
+                        <i class="fa-solid fa-ban text-rose-400 text-[10px]"></i>🚫 Daftar Ban CrowdSec
+                    </button>
+                    <button type="button" onclick="sendQuickQuery('Periksa apakah ada file backdoor atau webshell di direktori web /var/www/html')" class="px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 shrink-0 transition flex items-center gap-1">
+                        <i class="fa-solid fa-bug text-amber-400 text-[10px]"></i>🦠 Scan Backdoor Web PHP
+                    </button>
+                    <button type="button" onclick="sendQuickQuery('Tampilkan 5 alert Wazuh SIEM dengan severity tertinggi')" class="px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 shrink-0 transition flex items-center gap-1">
+                        <i class="fa-solid fa-bell text-yellow-400 text-[10px]"></i>📊 Alert Wazuh Tertinggi
+                    </button>
+                    <button type="button" onclick="sendQuickQuery('Tampilkan ringkasan status kesehatan seluruh 18 server armada')" class="px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 shrink-0 transition flex items-center gap-1">
+                        <i class="fa-solid fa-network-wired text-emerald-400 text-[10px]"></i>🌐 Kesehatan 18 Server
+                    </button>
+                    <button type="button" onclick="sendQuickQuery('Audit aturan iptables dan port listening di server target')" class="px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 shrink-0 transition flex items-center gap-1">
+                        <i class="fa-solid fa-shield-halved text-purple-400 text-[10px]"></i>🔒 Audit Firewall Host
+                    </button>
+                </div>
+
+                <!-- Suggestion Pills -->
+                <div class="px-3.5 py-1.5 bg-slate-900/60 border-t border-slate-800/80 flex items-center gap-1.5 overflow-x-auto text-[11px] scrollbar-none">
+                    <span class="text-slate-500 shrink-0 flex items-center gap-1"><i class="fa-solid fa-shield-halved text-amber-400"></i>Saran:</span>
+                    <button type="button" onclick="sendQuickQuery('Rekomendasi mitigasi melakukan update pengecekan agar tidak diserang lagi')" class="px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 shrink-0 transition flex items-center gap-1">
+                        <i class="fa-solid fa-shield-halved text-emerald-400 text-[10px]"></i>🔒 Mitigasi & Anti-Serangan
+                    </button>
+                    <button type="button" onclick="sendQuickQuery('Cek status web server, modsecurity WAF, dan kerentanan paket')" class="px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 shrink-0 transition flex items-center gap-1">
+                        <i class="fa-solid fa-magnifying-glass text-cyan-400 text-[10px]"></i>🔍 Cek Web WAF & Vuln
+                    </button>
+                    <button type="button" onclick="sendQuickQuery('Pelajari standar keamanan OWASP, NIST, dan Core Labs')" class="px-2.5 py-0.5 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 shrink-0 transition flex items-center gap-1">
+                        <i class="fa-solid fa-book-skull text-purple-400 text-[10px]"></i>🛡️ Standar Exploit & OWASP
+                    </button>
+                </div>
+
+                <!-- Chat Input Form -->
+                <div class="p-3 bg-slate-900/90 border-t border-slate-800">
+                    <form id="chatForm" onsubmit="handleChatSubmit(event)" class="flex items-center gap-2">
+                        <div class="relative flex-1">
+                            <input type="text" id="chatInput" placeholder="Tanyakan analisis keamanan atau perintahkan aksi (contoh: 'Cek sidalang & apache', 'Scan backdoor ojs', 'Daftar ban crowdsec')..." class="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-amber-500 transition pr-10">
+                            <button type="button" onclick="quickAnalyzeCurrentHost()" class="absolute right-2 top-2 px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-[10px] transition" title="Analisa Host Terpilih">
+                                <i class="fa-solid fa-microscope mr-1"></i>Analisa
+                            </button>
+                        </div>
+                        <button type="submit" id="btnSendChat" class="h-9 px-4 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-semibold shadow-md transition flex items-center justify-center">
+                            <i class="fa-solid fa-paper-plane mr-1.5"></i>Kirim
+                        </button>
+                    </form>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Riwayat Investigasi Insiden Table -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-xl space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+            <div>
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-clock-rotate-left text-amber-400"></i>
+                    Riwayat Investigasi Forensik & Status Remediasi
+                </h3>
+                <p class="text-xs text-slate-400 mt-0.5">Daftar laporan analisa keamanan per host dan status eksekusi fixing/solved.</p>
+            </div>
+            <button onclick="refreshInvestigations()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition flex items-center gap-1.5">
+                <i class="fa-solid fa-rotate-right"></i>
+                <span>Refresh Laporan</span>
+            </button>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-900/90 text-slate-400 border-b border-slate-800 uppercase font-mono text-[11px]">
+                    <tr>
+                        <th class="py-3 px-4">ID</th>
+                        <th class="py-3 px-4">Host Target</th>
+                        <th class="py-3 px-4">Judul Insiden</th>
+                        <th class="py-3 px-4">Tingkat Ancaman</th>
+                        <th class="py-3 px-4">Status</th>
+                        <th class="py-3 px-4">Waktu</th>
+                        <th class="py-3 px-4 text-right">Tombol Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="investigationsTableBody" class="divide-y divide-slate-800/60 text-slate-200">
+                    {% for inv in investigations %}
+                    <tr class="hover:bg-slate-800/40 transition">
+                        <td class="py-3 px-4 font-mono text-slate-500">#{{ inv.id }}</td>
+                        <td class="py-3 px-4 font-semibold text-white">
+                            {{ inv.host.hostname if inv.host else '-' }}
+                            <span class="block text-[10px] text-slate-500 font-normal font-mono">{{ inv.host.ip_address if inv.host else '' }}</span>
+                        </td>
+                        <td class="py-3 px-4 max-w-xs truncate text-slate-300" title="{{ inv.title }}">
+                            {{ inv.title }}
+                        </td>
+                        <td class="py-3 px-4">
+                            {% if inv.severity == 'critical' %}
+                            <span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-400 border border-rose-500/30 font-semibold text-[10px]">CRITICAL</span>
+                            {% elif inv.severity == 'high' %}
+                            <span class="px-2 py-0.5 rounded-md bg-orange-500/20 text-orange-400 border border-orange-500/30 font-semibold text-[10px]">HIGH</span>
+                            {% elif inv.severity == 'medium' %}
+                            <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 border border-amber-500/30 font-semibold text-[10px]">MEDIUM</span>
+                            {% elif inv.severity == 'low' %}
+                            <span class="px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 font-semibold text-[10px]">LOW</span>
+                            {% else %}
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold text-[10px]">CLEAN</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 px-4">
+                            {% if inv.status == 'solved' %}
+                            <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-medium text-[10px]">SOLVED</span>
+                            {% elif inv.status == 'fixed' %}
+                            <span class="px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-400 border border-blue-500/30 font-medium text-[10px]">FIXED</span>
+                            {% elif inv.status == 'fixing' %}
+                            <span class="px-2 py-0.5 rounded-md bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 font-medium text-[10px] animate-pulse">FIXING...</span>
+                            {% else %}
+                            <span class="px-2 py-0.5 rounded-md bg-slate-700/60 text-slate-300 border border-slate-600 font-medium text-[10px]">ANALYZED</span>
+                            {% endif %}
+                        </td>
+                        <td class="py-3 px-4 text-slate-400 text-[11px] font-mono">
+                            {{ inv.created_at.strftime("%d/%m %H:%M") }}
+                        </td>
+                        <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                            <button onclick="viewInvestigationModal({{ inv.id }})" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">
+                                <i class="fa-solid fa-eye mr-1"></i>Detail
+                            </button>
+                            {% if inv.status != 'solved' %}
+                            <button onclick="openFixingForInv({{ inv.id }})" class="px-2.5 py-1 rounded bg-amber-600/30 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-600/50 transition">
+                                <i class="fa-solid fa-wrench mr-1"></i>Fixing
+                            </button>
+                            <button onclick="markSolved({{ inv.id }})" class="px-2.5 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-600/50 transition">
+                                <i class="fa-solid fa-check mr-1"></i>Solved
+                            </button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% else %}
+                    <tr>
+                        <td colspan="7" class="py-8 text-center text-slate-500">
+                            Belum ada riwayat investigasi. Pilih host dan klik tombol <b>🔍 Mulai Analisa</b> di atas.
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Section: AiSOC Cryptographic Investigation Ledger -->
+    <div id="investigationLedgerSection" class="bg-cardbg border border-cyan-500/30 rounded-2xl p-5 shadow-xl space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between pb-3 border-b border-slate-800 gap-3">
+            <div class="space-y-0.5">
+                <div class="flex items-center gap-2.5">
+                    <div class="h-8 w-8 rounded-lg bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+                        <i class="fa-solid fa-link text-sm"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                        AiSOC Cryptographic Investigation Ledger
+                    </h3>
+                    <span id="ledgerIntegrityBadge" class="text-[10px] px-2.5 py-0.5 rounded-full font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5">
+                        <i class="fa-solid fa-shield-halved text-emerald-400"></i>
+                        CHAIN VERIFIED: INTACT
+                    </span>
+                </div>
+                <p class="text-xs text-slate-400">
+                    Audit trail tak terbantahkan (tamper-evident) berbasis SHA-256 cryptographic hash-chaining. Setiap aksi pencegahan tercatat dan dapat direka-ulang (forensic replay).
+                </p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+                <button onclick="verifyLedgerIntegrityUI()" id="verifyLedgerBtn" class="px-3 py-1.5 rounded-lg bg-cyan-950/70 hover:bg-cyan-900/80 text-cyan-300 border border-cyan-700/60 text-xs font-semibold flex items-center gap-1.5 transition">
+                    <i class="fa-solid fa-signature"></i>
+                    <span>Verifikasi Rantai Kriptografis</span>
+                </button>
+                <button onclick="loadInvestigationLedger()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-rotate-right"></i>
+                    <span>Refresh Ledger</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-slate-800">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-900/90 text-slate-400 border-b border-slate-800 uppercase font-mono text-[11px]">
+                    <tr>
+                        <th class="py-3 px-3">ID</th>
+                        <th class="py-3 px-3">Waktu</th>
+                        <th class="py-3 px-3">Attacker / Resource</th>
+                        <th class="py-3 px-3">TTP / Severity</th>
+                        <th class="py-3 px-3">Triage</th>
+                        <th class="py-3 px-3">Otonomi</th>
+                        <th class="py-3 px-3">Aksi Terlaksana</th>
+                        <th class="py-3 px-3">Ledger Hash (SHA-256)</th>
+                        <th class="py-3 px-3 text-right">Replay</th>
+                    </tr>
+                </thead>
+                <tbody id="ledgerTableBody" class="divide-y divide-slate-800/60 text-slate-200">
+                    <tr>
+                        <td colspan="9" class="py-8 text-center text-slate-500">
+                            <i class="fa-solid fa-spinner fa-spin text-cyan-400 mr-2"></i> Memuat data Investigation Ledger...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Modal: AiSOC Forensic Incident Replay -->
+<div id="forensicReplayModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-cyan-500/40 rounded-2xl max-w-3xl w-full p-6 shadow-2xl relative space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div class="flex items-center gap-2.5">
+                <div class="h-9 w-9 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+                    <i class="fa-solid fa-clock-rotate-left text-base"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                        AiSOC Forensic Incident Replay
+                        <span id="replayIncidentIdBadge" class="text-xs px-2 py-0.5 rounded font-mono bg-cyan-950 text-cyan-300 border border-cyan-800">#ID</span>
+                    </h3>
+                    <p class="text-xs text-slate-400">Audit runtutan analisa forensik multi-agen dan bukti kriptografis.</p>
+                </div>
+            </div>
+            <button onclick="closeReplayModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div id="replayModalLoading" class="py-12 text-center text-slate-400">
+            <i class="fa-solid fa-spinner fa-spin text-cyan-400 text-2xl mb-2"></i>
+            <p class="text-xs">Memuat rekam jejak forensik dari ledger...</p>
+        </div>
+
+        <div id="replayModalContent" class="space-y-4 hidden">
+            <!-- Metadata Cards -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                    <span class="text-[10px] text-slate-500 uppercase block font-mono">Attacker IP</span>
+                    <span id="replayAttackerIp" class="text-xs font-bold text-rose-400 font-mono">-</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                    <span class="text-[10px] text-slate-500 uppercase block font-mono">Triage Verdict</span>
+                    <span id="replayVerdict" class="text-xs font-bold text-emerald-400 font-mono">-</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                    <span class="text-[10px] text-slate-500 uppercase block font-mono">Autonomy Level</span>
+                    <span id="replayAutonomy" class="text-xs font-bold text-cyan-400 font-mono">-</span>
+                </div>
+                <div class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800">
+                    <span class="text-[10px] text-slate-500 uppercase block font-mono">MITRE TTP</span>
+                    <span id="replayMitre" class="text-xs font-bold text-purple-400 font-mono">-</span>
+                </div>
+            </div>
+
+            <!-- Cryptographic Ledger Chain Box -->
+            <div class="p-3 rounded-xl bg-slate-950/90 border border-cyan-500/30 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-cyan-300 font-mono flex items-center gap-1.5">
+                        <i class="fa-solid fa-link text-cyan-400"></i> SHA-256 Cryptographic Hash Chain
+                    </span>
+                    <span class="text-[10px] text-slate-400 font-mono">Tamper-Proof Audit</span>
+                </div>
+                <div class="space-y-1 text-[11px] font-mono">
+                    <div class="flex items-center gap-2">
+                        <span class="text-slate-500 shrink-0 w-20">Prev Hash:</span>
+                        <code id="replayPrevHash" class="text-slate-400 truncate select-all bg-slate-900 px-1.5 py-0.5 rounded border border-slate-800 w-full block">000000...</code>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <span class="text-cyan-400 shrink-0 w-20">Block Hash:</span>
+                        <code id="replayCurrHash" class="text-cyan-300 font-semibold truncate select-all bg-slate-900 px-1.5 py-0.5 rounded border border-cyan-500/40 w-full block">abcdef...</code>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Timeline Pipeline (Detect -> Triage -> Respond -> Ledger) -->
+            <div class="space-y-3 pt-2">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-300 font-mono flex items-center gap-2">
+                    <i class="fa-solid fa-diagram-project text-cyan-400"></i>
+                    Multi-Agent Execution Pipeline Replay
+                </h4>
+
+                <div class="relative pl-6 space-y-4 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-gradient-to-b before:from-cyan-500 before:via-indigo-500 before:to-emerald-500">
+                    <!-- Stage 1: DetectAgent -->
+                    <div class="relative">
+                        <div class="absolute -left-6 top-0.5 h-4 w-4 rounded-full bg-cyan-500 border-2 border-slate-900 flex items-center justify-center text-[8px] text-white">1</div>
+                        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-cyan-400">DetectAgent (Sensor Ingestion)</span>
+                                <span class="text-[10px] text-slate-500 font-mono">Signal Verified</span>
+                            </div>
+                            <p id="replayDetectSummary" class="text-xs text-slate-300">-</p>
+                        </div>
+                    </div>
+
+                    <!-- Stage 2: TriageAgent -->
+                    <div class="relative">
+                        <div class="absolute -left-6 top-0.5 h-4 w-4 rounded-full bg-indigo-500 border-2 border-slate-900 flex items-center justify-center text-[8px] text-white">2</div>
+                        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-indigo-400">TriageAgent (Validation & Risk Scoring)</span>
+                                <span id="replayConfidenceBadge" class="text-[10px] px-2 py-0.5 rounded font-mono bg-indigo-950 text-indigo-300 border border-indigo-800">Confidence: 90%</span>
+                            </div>
+                            <p id="replayTriageReasoning" class="text-xs text-slate-300">-</p>
+                        </div>
+                    </div>
+
+                    <!-- Stage 3: RespondAgent -->
+                    <div class="relative">
+                        <div class="absolute -left-6 top-0.5 h-4 w-4 rounded-full bg-emerald-500 border-2 border-slate-900 flex items-center justify-center text-[8px] text-white">3</div>
+                        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-800 space-y-1">
+                            <div class="flex items-center justify-between">
+                                <span class="text-xs font-bold text-emerald-400">RespondAgent (Remediation & Perimeter Sync)</span>
+                                <span id="replayStatusBadge" class="text-[10px] px-2 py-0.5 rounded font-mono bg-emerald-950 text-emerald-300 border border-emerald-800">Mitigated</span>
+                            </div>
+                            <p id="replayActionTaken" class="text-xs text-slate-300 font-medium">-</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-3 flex justify-end">
+            <button onclick="closeReplayModal()" class="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">
+                Tutup Replay
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Konfigurasi Gemini API Key -->
+<div id="geminiConfigModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-lg w-full p-6 shadow-2xl relative space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <h3 class="text-base font-bold text-white flex items-center gap-2">
+                <i class="fa-solid fa-robot text-amber-400"></i>
+                Konfigurasi Google Gemini AI
+            </h3>
+            <button onclick="closeGeminiConfigModal()" class="text-slate-400 hover:text-white">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <p class="text-xs text-slate-400">
+            Bot AI Security Investigator menggunakan model <b>Gemini 3.8 Flash</b> untuk menganalisa telemetri log keamanan secara instan dan akurat.
+        </p>
+
+        <div class="space-y-3">
+            <div>
+                <label class="text-xs font-semibold text-slate-300 block mb-1">Gemini API Key:</label>
+                <input type="password" id="geminiApiKeyInput" placeholder="AIzaSy..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500 font-mono">
+            </div>
+
+            <div>
+                <label class="text-xs font-semibold text-slate-300 block mb-1">Model AI:</label>
+                <select id="geminiModelSelect" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                    <option value="gemini-3.8-flash" selected>gemini-3.8-flash (Rekomendasi - Cepat & Cerdas)</option>
+                    <option value="gemini-3.5-flash">gemini-3.5-flash (Stabil & Responsif)</option>
+                    <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Hemat Token)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+            <button onclick="closeGeminiConfigModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 hover:text-white text-xs font-medium">Batal</button>
+            <button onclick="saveGeminiConfig()" class="px-4 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-xs font-semibold shadow-md">Simpan Konfigurasi</button>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Detail Investigasi Forensik -->
+<div id="investigationDetailModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-3xl w-full p-6 shadow-2xl relative max-h-[85vh] flex flex-col">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3 mb-4">
+            <div>
+                <h3 id="modalInvTitle" class="text-base font-bold text-white">Detail Laporan Investigasi</h3>
+                <span id="modalInvHost" class="text-xs text-slate-400 font-mono"></span>
+            </div>
+            <button onclick="closeInvestigationModal()" class="text-slate-400 hover:text-white">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div class="flex-1 overflow-y-auto space-y-4 text-xs pr-2">
+            <!-- Badges -->
+            <div class="flex items-center gap-2">
+                <span id="modalInvSeverityBadge"></span>
+                <span id="modalInvStatusBadge"></span>
+            </div>
+
+            <!-- Analysis Markdown View -->
+            <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 text-slate-200 leading-relaxed space-y-2" id="modalInvAnalysisBody">
+            </div>
+
+            <!-- Remediation Command -->
+            <div class="p-3.5 rounded-xl bg-amber-950/20 border border-amber-900/40 space-y-1.5">
+                <span class="font-semibold text-amber-400 text-xs block">Perintah Remediasi (Fixing Command):</span>
+                <div class="bg-black/40 rounded-lg p-2.5 font-mono text-[11px] text-amber-200 break-all" id="modalInvRemediationCmd">
+                </div>
+            </div>
+
+            <!-- Fix Output (if executed) -->
+            <div id="modalInvFixOutputWrapper" class="hidden p-3.5 rounded-xl bg-blue-950/20 border border-blue-900/40 space-y-1.5">
+                <span class="font-semibold text-blue-400 text-xs block">Hasil Eksekusi Perbaikan (Fix Output):</span>
+                <div class="bg-black/40 rounded-lg p-2.5 font-mono text-[11px] text-blue-200 whitespace-pre-wrap max-h-40 overflow-y-auto" id="modalInvFixOutput">
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center justify-between border-t border-slate-800 pt-3 mt-4">
+            <span class="text-[11px] text-slate-500" id="modalInvSolvedBy"></span>
+            <div class="flex gap-2" id="modalInvActionButtons">
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal: Eksekusi Fixing & Remediasi Real-Time -->
+<div id="confirmFixingModal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-[#0f172a] border border-amber-500/40 rounded-2xl max-w-xl w-full p-6 shadow-2xl relative space-y-4 text-slate-200">
+        <!-- Modal Header -->
+        <div class="flex items-start justify-between border-b border-slate-800 pb-3">
+            <div class="flex items-center gap-3">
+                <div class="h-10 w-10 rounded-xl bg-amber-500/20 border border-amber-500/40 flex items-center justify-center text-amber-400 shadow-inner">
+                    <i class="fa-solid fa-shield-virus text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h3 class="text-base font-bold text-white">Eksekusi Remediasi Keamanan Host</h3>
+                        <span id="fixingModalHostBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono font-bold">HOST TARGET</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">Tindakan pemulihan keamanan sistem & eliminasi ancaman via SSH Root.</p>
+                </div>
+            </div>
+            <button onclick="closeFixingModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <input type="hidden" id="fixingTargetInvId">
+
+        <!-- 1. Confirmation State -->
+        <div id="fixingConfirmationSection" class="space-y-3">
+            <div class="p-3 bg-amber-950/30 border border-amber-600/40 rounded-xl flex items-start gap-3">
+                <i class="fa-solid fa-triangle-exclamation text-amber-400 text-sm mt-0.5 shrink-0"></i>
+                <div class="text-xs text-amber-200 leading-relaxed">
+                    Perintah perbaikan berikut akan dieksekusi secara otonom dengan hak akses <b>root</b> pada server target. Sistem akan membuat backup file konfigurasi sebelum menerapkan perubahan.
+                </div>
+            </div>
+            <div>
+                <span class="text-[11px] font-semibold text-slate-400 block mb-1">Perintah Remediasi yang Akan Dijalankan:</span>
+                <div class="p-3 bg-black/60 border border-slate-800 rounded-xl font-mono text-xs text-amber-300 break-all select-all max-h-36 overflow-y-auto leading-relaxed" id="fixingCommandPreview">
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <button id="fixingBtnCancel" onclick="closeFixingModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition">Batal</button>
+                <button id="fixingBtnExecute" onclick="executeFixingNow()" class="px-5 py-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-xs font-semibold shadow-lg shadow-orange-950/40 transition flex items-center gap-2">
+                    <i class="fa-solid fa-wrench"></i>
+                    <span>Eksekusi Sekarang</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- 2. Live Progress Loading State (Hidden by default) -->
+        <div id="fixingProgressContainer" class="hidden py-4 space-y-4">
+            <div class="flex items-center justify-center gap-3 text-amber-400">
+                <i class="fa-solid fa-circle-notch fa-spin text-3xl"></i>
+                <div>
+                    <h4 class="font-bold text-white text-sm">Sedang Mengeksekusi Remediasi Keamanan...</h4>
+                    <p class="text-xs text-slate-400">Harap menunggu, koneksi SSH dan eksekusi root sedang berlangsung.</p>
+                </div>
+            </div>
+
+            <!-- Stepper Progress Tracker -->
+            <div class="bg-black/40 border border-slate-800/80 rounded-xl p-3.5 space-y-2.5">
+                <div id="fixStep1" class="flex items-center gap-2.5 text-xs text-amber-300 font-semibold animate-pulse">
+                    <i class="fa-solid fa-network-wired text-sm w-4 text-center"></i>
+                    <span>1. Menghubungkan ke host target via SSH Port 22...</span>
+                </div>
+                <div id="fixStep2" class="flex items-center gap-2.5 text-xs text-slate-500">
+                    <i class="fa-solid fa-shield-virus text-sm w-4 text-center"></i>
+                    <span>2. Mengirim payload remediasi, backup file (.bak), dan eliminasi malware...</span>
+                </div>
+                <div id="fixStep3" class="flex items-center gap-2.5 text-xs text-slate-500">
+                    <i class="fa-solid fa-check-double text-sm w-4 text-center"></i>
+                    <span>3. Memverifikasi integritas berkas, izin hak akses (chown), dan status pemulihan...</span>
+                </div>
+            </div>
+
+            <div class="w-full bg-slate-900 rounded-full h-1.5 overflow-hidden">
+                <div class="bg-gradient-to-r from-amber-500 via-orange-500 to-emerald-500 h-1.5 rounded-full animate-pulse w-full"></div>
+            </div>
+        </div>
+
+        <!-- 3. Execution Result State (Hidden by default) -->
+        <div id="fixingResultContainer" class="hidden space-y-3">
+            <div class="flex items-center justify-between">
+                <div id="fixingResultBadge">
+                    <!-- Injected badge -->
+                </div>
+                <span class="text-[11px] text-slate-400 font-mono" id="fixingResultTimestamp"></span>
+            </div>
+
+            <div>
+                <span class="text-[11px] font-semibold text-slate-400 block mb-1">Perintah yang Dijalankan:</span>
+                <div class="p-2.5 bg-black/60 border border-slate-800 rounded-lg font-mono text-[11px] text-slate-300 break-all max-h-24 overflow-y-auto" id="fixingResultCmd"></div>
+            </div>
+
+            <div>
+                <span class="text-[11px] font-semibold text-slate-400 block mb-1">Output Terminal Server Target:</span>
+                <div class="p-3 bg-black/90 border border-slate-800 rounded-xl font-mono text-xs text-emerald-300 whitespace-pre-wrap max-h-48 overflow-y-auto leading-relaxed select-text" id="fixingResultOutput">
+                </div>
+            </div>
+
+            <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                <button onclick="closeFixingModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white text-xs font-medium transition">
+                    Tutup
+                </button>
+                <button id="fixingResultBtnSolved" onclick="markSolvedCurrentFixing()" class="px-4 py-2 rounded-xl bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-semibold transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-check"></i>
+                    <span>Tandai Solved</span>
+                </button>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<!-- Modal: Katalog 55 Tools Wazuh MCP & Security Gateway -->
+<div id="aiMcpCatalogModal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-3 md:p-6">
+    <div class="bg-cardbg border border-purple-500/30 rounded-2xl max-w-5xl w-full p-6 shadow-2xl relative flex flex-col max-h-[92vh] overflow-hidden">
+        
+        <!-- Modal Header -->
+        <div class="flex items-start justify-between border-b border-slate-800 pb-4 mb-3">
+            <div class="flex items-center gap-3">
+                <div class="h-10 w-10 rounded-xl bg-purple-500/20 border border-purple-500/40 flex items-center justify-center text-purple-400">
+                    <i class="fa-solid fa-layer-group text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h3 class="text-base font-bold text-white">Katalog 55 Tools Wazuh MCP & Gateway</h3>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/40 font-mono font-bold">55 TOOLS</span>
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 font-mono font-medium">HITL SAFEGUARD</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Jalankan live telemetri tool atau serahkan hasil eksekusinya ke Gemini AI Copilot untuk analisis mendalam.
+                    </p>
+                </div>
+            </div>
+            <button onclick="closeAiMcpCatalogModal()" class="text-slate-400 hover:text-white p-1.5 rounded-lg hover:bg-slate-800 transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <!-- Search & Category Filters -->
+        <div class="space-y-2.5 pb-3 border-b border-slate-800/80">
+            <div class="relative">
+                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-500 text-xs"></i>
+                <input type="text" id="aiMcpSearchInput" onkeyup="filterAiMcpTools()" placeholder="Cari nama tool wazuh atau deskripsi (misal: vuln, agent, fim, rule, active-response, sca)..." class="w-full bg-slate-900 border border-slate-700 rounded-xl pl-9 pr-4 py-2 text-xs text-white focus:outline-none focus:border-purple-500 font-mono">
+            </div>
+            <div class="flex flex-wrap gap-1.5 text-xs" id="aiMcpCategoryFilters">
+                <button onclick="setAiMcpCategory('all', this)" class="ai-mcp-cat-btn px-3 py-1 rounded-lg bg-purple-600 text-white font-medium text-[11px] transition">Semua (<span id="countAiCatAll">0</span>)</button>
+                <button onclick="setAiMcpCategory('alerts', this)" class="ai-mcp-cat-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition">Alerts & FIM (<span id="countAiCatAlerts">0</span>)</button>
+                <button onclick="setAiMcpCategory('agent', this)" class="ai-mcp-cat-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition">Host & Agent (<span id="countAiCatAgent">0</span>)</button>
+                <button onclick="setAiMcpCategory('vuln', this)" class="ai-mcp-cat-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition">Vuln & SCA (<span id="countAiCatVuln">0</span>)</button>
+                <button onclick="setAiMcpCategory('compliance', this)" class="ai-mcp-cat-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition">Compliance CIS (<span id="countAiCatCompliance">0</span>)</button>
+                <button onclick="setAiMcpCategory('remediation', this)" class="ai-mcp-cat-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition">Remediasi HITL (<span id="countAiCatRemediation">0</span>)</button>
+                <button onclick="setAiMcpCategory('cluster', this)" class="ai-mcp-cat-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition">Cluster & Rules (<span id="countAiCatCluster">0</span>)</button>
+            </div>
+        </div>
+
+        <!-- 2-Column Main Workspace -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-5 flex-1 overflow-hidden pt-3 min-h-[420px]">
+            
+            <!-- Left List: Scrollable Tools (5 Cols) -->
+            <div class="md:col-span-5 flex flex-col overflow-hidden border-r border-slate-800/80 pr-4">
+                <div class="flex items-center justify-between pb-2 text-[11px] text-slate-400">
+                    <span>DAFTAR TOOLS (<span id="aiMcpFilteredCount">0</span>)</span>
+                    <button onclick="fetchAiMcpTools()" class="text-purple-400 hover:text-purple-300 font-mono text-[10px] flex items-center gap-1 hover:underline">
+                        <i class="fa-solid fa-rotate-right"></i>
+                        <span>Reload</span>
+                    </button>
+                </div>
+                <div id="aiMcpToolsList" class="flex-1 overflow-y-auto space-y-2 pr-1 max-h-[440px] scrollbar-thin">
+                    <div class="text-center py-12 text-slate-500 text-xs">
+                        <i class="fa-solid fa-spinner fa-spin text-lg mb-2"></i>
+                        <p>Memuat katalog tools dari Gateway...</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Workspace: Parameter Form & Dual Execution (7 Cols) -->
+            <div class="md:col-span-7 flex flex-col overflow-y-auto max-h-[480px] space-y-3 pr-1 scrollbar-thin">
+                <div id="aiMcpEmptyState" class="flex flex-col items-center justify-center h-full text-center py-16 text-slate-500">
+                    <i class="fa-solid fa-hand-pointer text-3xl mb-3 text-slate-600"></i>
+                    <p class="text-sm font-medium text-slate-300">Pilih salah satu tool di sebelah kiri</p>
+                    <p class="text-xs text-slate-500 mt-1 max-w-xs">Anda dapat menyesuaikan parameter target dan memilih menjalankan langsung atau meminta analisa Gemini AI.</p>
+                </div>
+
+                <div id="aiMcpToolWorkspace" class="hidden space-y-3">
+                    <!-- Tool Detail Header -->
+                    <div class="p-3.5 bg-slate-900/90 border border-slate-800 rounded-xl space-y-1.5">
+                        <div class="flex items-start justify-between gap-3">
+                            <div>
+                                <h4 id="aiMcpSelectedToolName" class="text-sm font-bold text-white font-mono flex items-center gap-2">
+                                    <span>tool_name</span>
+                                </h4>
+                                <p id="aiMcpSelectedToolDesc" class="text-xs text-slate-400 mt-1 leading-relaxed">Description...</p>
+                            </div>
+                            <div id="aiMcpSelectedToolBadges" class="flex flex-col items-end gap-1 flex-shrink-0">
+                                <!-- Badges -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Parameters Form -->
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <label class="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-sliders text-purple-400"></i>
+                                <span>Parameter Eksekusi</span>
+                            </label>
+                            <span class="text-[10px] text-slate-500 font-mono">Dynamic Schema</span>
+                        </div>
+                        <div id="aiMcpParamsForm" class="space-y-2.5 bg-slate-900/50 border border-slate-800/80 rounded-xl p-3">
+                            <!-- Injected dynamically -->
+                        </div>
+                    </div>
+
+                    <!-- Dual Action Execution Buttons -->
+                    <div class="grid grid-cols-2 gap-2 pt-1">
+                        <button id="btnAiMcpDirectRun" onclick="executeAiMcpDirect(false)" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-md transition">
+                            <i class="fa-solid fa-terminal text-cyan-400"></i>
+                            <span>Jalankan Langsung</span>
+                        </button>
+
+                        <button id="btnAiMcpAiAnalyze" onclick="executeAiMcpAndAnalyze()" class="p-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs font-bold flex items-center justify-center gap-2 shadow-lg shadow-purple-950/50 transition">
+                            <i class="fa-solid fa-microscope text-amber-300"></i>
+                            <span>Jalankan & Analisis via AI</span>
+                        </button>
+                    </div>
+
+                    <!-- Output Console Preview -->
+                    <div id="aiMcpResultContainer" class="hidden space-y-2 pt-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-medium text-slate-300 flex items-center gap-1.5">
+                                <i class="fa-solid fa-square-poll-horizontal text-emerald-400"></i>
+                                <span>Hasil Output Eksekusi</span>
+                            </span>
+                            <div class="flex items-center gap-2">
+                                <button onclick="copyAiMcpResult()" class="text-[11px] text-slate-400 hover:text-white px-2 py-0.5 rounded bg-slate-800 transition">
+                                    <i class="fa-regular fa-copy mr-1"></i>Salin
+                                </button>
+                                <button onclick="sendAiMcpOutputToChat()" class="text-[11px] text-purple-300 hover:text-white px-2 py-0.5 rounded bg-purple-950/80 border border-purple-500/40 hover:bg-purple-800 transition">
+                                    <i class="fa-solid fa-paper-plane mr-1"></i>Ke Chat
+                                </button>
+                            </div>
+                        </div>
+                        <pre id="aiMcpResultOutput" class="p-3 rounded-xl bg-black/70 border border-slate-800 font-mono text-[11px] text-slate-200 max-h-48 overflow-y-auto whitespace-pre-wrap break-all"></pre>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+</div>
+
+<script>
+let currentInvestigationId = null;
+
+// --- Modal Handlers ---
+function openGeminiConfigModal() {
+    const modelSelect = document.getElementById('geminiModelSelect');
+    if (modelSelect) {
+        modelSelect.value = '{{ gemini_model }}' || 'gemini-3.8-flash';
+    }
+    document.getElementById('geminiConfigModal').classList.remove('hidden');
+}
+function closeGeminiConfigModal() {
+    document.getElementById('geminiConfigModal').classList.add('hidden');
+}
+function closeInvestigationModal() {
+    document.getElementById('investigationDetailModal').classList.add('hidden');
+}
+function closeFixingModal() {
+    document.getElementById('confirmFixingModal').classList.add('hidden');
+    refreshInvestigations();
+}
+function openAiMcpCatalogModal() {
+    document.getElementById('aiMcpCatalogModal').classList.remove('hidden');
+    if (allAiMcpTools.length === 0) {
+        fetchAiMcpTools();
+    }
+}
+function closeAiMcpCatalogModal() {
+    document.getElementById('aiMcpCatalogModal').classList.add('hidden');
+}
+
+// Save Gemini Config
+async function saveGeminiConfig() {
+    const key = document.getElementById('geminiApiKeyInput').value.trim();
+    const model = document.getElementById('geminiModelSelect').value;
+    if (!key) {
+        showToast('Gemini API Key tidak boleh kosong', 'error');
+        return;
+    }
+    try {
+        const resp = await fetch('/api/v1/ai/settings', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ api_key: key, model: model })
+        });
+        const res = await resp.json();
+        if (res.status === 'ok') {
+            showToast('Konfigurasi Gemini API berhasil disimpan!', 'success');
+            closeGeminiConfigModal();
+            setTimeout(() => location.reload(), 1000);
+        } else {
+            showToast('Gagal menyimpan konfigurasi: ' + res.message, 'error');
+        }
+    } catch (e) {
+        showToast('Error koneksi ke server: ' + e, 'error');
+    }
+}
+
+// Append message bubble to chat
+function appendChatMessage(sender, text, actionData = null) {
+    const container = document.getElementById('chatMessages');
+    const msgDiv = document.createElement('div');
+    msgDiv.className = 'flex items-start space-x-3';
+
+    if (sender === 'user') {
+        msgDiv.innerHTML = `
+            <div class="h-8 w-8 rounded-lg bg-cyan-600 flex items-center justify-center text-white shrink-0 shadow-md">
+                <i class="fa-solid fa-user text-xs"></i>
+            </div>
+            <div class="flex-1 bg-cyan-950/30 border border-cyan-800/50 rounded-2xl rounded-tl-none p-3.5 text-slate-100 shadow-sm">
+                <div class="font-semibold text-xs text-cyan-400 mb-1">NOC Administrator</div>
+                <div class="text-xs leading-relaxed whitespace-pre-wrap">${text}</div>
+            </div>
+        `;
+    } else {
+        let actionButtonsHtml = '';
+        if (actionData && actionData.type === 'investigation_result') {
+            const invId = actionData.investigation_id;
+            const cmd = actionData.remediation_cmd ? actionData.remediation_cmd.replace(/'/g, "\\'") : '';
+            actionButtonsHtml = `
+                <div class="mt-3 p-3 rounded-xl bg-slate-900/80 border border-slate-700/80 flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-[11px] font-semibold text-slate-300">Tindakan Cepat:</span>
+                        <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30">${actionData.severity.toUpperCase()}</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="openFixingForInv(${invId})" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 text-white text-xs font-semibold shadow transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-wrench text-xs"></i>
+                            <span>🔧 Fixing</span>
+                        </button>
+                        <button onclick="markSolved(${invId})" class="px-3 py-1.5 rounded-lg bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-500/40 text-xs font-semibold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-check text-xs"></i>
+                            <span>✅ Solved</span>
+                        </button>
+                        <button onclick="viewInvestigationModal(${invId})" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition">
+                            <i class="fa-solid fa-eye mr-1"></i>Detail
+                        </button>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Wazuh-Autopilot / CoPilot Tool Calling Output & Action Proposals
+        if (actionData && actionData.tool_calls && actionData.tool_calls.length > 0) {
+            actionButtonsHtml += `
+                <div class="mt-2.5 rounded-xl bg-slate-950/95 border border-cyan-800/70 overflow-hidden shadow-xl">
+                    <div class="bg-slate-900/90 px-3.5 py-2 border-b border-slate-800 flex items-center justify-between text-xs">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-screwdriver-wrench text-amber-400"></i>
+                            <span class="font-bold text-cyan-300">🛠️ Telemetri & Tool Calling Live (${actionData.tool_calls.length} Aksi Terlaksana)</span>
+                        </div>
+                        <span class="text-[10px] font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800/50 px-2 py-0.5 rounded">CoPilot Suite</span>
+                    </div>
+                    <div class="p-3 space-y-2 bg-black/60 font-mono text-[11px]">
+                        ${actionData.tool_calls.map((tc, idx) => `
+                            <div class="rounded-lg bg-slate-900/90 border border-slate-800 p-2.5">
+                                <div class="text-amber-300 font-semibold mb-1 flex items-center justify-between text-xs">
+                                    <span><i class="fa-solid fa-terminal text-cyan-400 mr-1.5"></i>${tc.tool}</span>
+                                    <span class="text-[10px] text-slate-400">${tc.time || ''}</span>
+                                </div>
+                                <div class="text-slate-400 text-[10px] mb-1">Argumen: <code>${JSON.stringify(tc.args)}</code></div>
+                                <div class="bg-black/90 rounded p-2 text-emerald-400 max-h-40 overflow-y-auto whitespace-pre-wrap leading-relaxed select-text text-[10px]">${tc.output_preview || '(Selesai tanpa output)'}</div>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }
+
+        if (actionData && actionData.type === 'action_proposal' && actionData.proposed_command) {
+            const propCmdB64 = btoa(unescape(encodeURIComponent(actionData.proposed_command)));
+            actionButtonsHtml += `
+                <div class="mt-3 rounded-xl bg-gradient-to-r from-amber-950/50 to-orange-950/40 border border-amber-600/70 p-3.5 shadow-xl proposal-card">
+                    <div class="flex items-center gap-2 text-amber-300 font-bold text-xs mb-2">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-400 text-sm"></i>
+                        <span>Proposal Aksi Keamanan Diajukan (Wazuh-Autopilot ApprovalGate)</span>
+                    </div>
+                    <div class="text-[11px] text-slate-300 mb-2">
+                        Agent merekomendasikan eksekusi perintah perbaikan berikut. Diperlukan persetujuan Anda sebelum dijalankan:
+                    </div>
+                    <div class="p-2.5 rounded-lg bg-black/80 border border-amber-500/30 font-mono text-xs text-emerald-400 mb-3 select-all">
+                        ${actionData.proposed_command}
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="approveActionProposal(decodeURIComponent(escape(atob('${propCmdB64}'))), this)" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-semibold text-xs shadow-md transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-check"></i>
+                            <span>✅ Setujui & Eksekusi Sekarang</span>
+                        </button>
+                        <button type="button" onclick="dismissActionProposal(this)" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs transition">
+                            Tolak / Batalkan
+                        </button>
+                    </div>
+                </div>
+            `;
+        } else if (actionData && actionData.type === 'ssh_direct_action') {
+            const isSuccess = actionData.success;
+            const exitBadge = isSuccess 
+                ? '<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold"><i class="fa-solid fa-check mr-1"></i>EXIT 0 (SUCCESS)</span>'
+                : '<span class="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-500/20 text-rose-400 border border-rose-500/30 font-semibold"><i class="fa-solid fa-xmark mr-1"></i>FAILED</span>';
+            const safeCmdB64 = btoa(unescape(encodeURIComponent(actionData.command || '')));
+            actionButtonsHtml = `
+                <div class="mt-3 rounded-xl bg-slate-950 border border-cyan-800/60 overflow-hidden shadow-xl">
+                    <div class="bg-slate-900/90 px-3.5 py-2 border-b border-slate-800 flex items-center justify-between text-xs">
+                        <div class="flex items-center gap-2">
+                            <i class="fa-solid fa-bolt text-amber-400"></i>
+                            <span class="font-bold text-cyan-300">⚡ Antigravity Direct Action Console</span>
+                            <span class="text-[11px] font-mono text-slate-400">@${actionData.hostname}</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            ${exitBadge}
+                        </div>
+                    </div>
+                    <div class="p-3.5 bg-black/80 font-mono text-[11px] text-emerald-400 max-h-60 overflow-y-auto whitespace-pre-wrap leading-relaxed select-text">
+<span class="text-slate-500 select-none">root@${actionData.hostname}:~# </span><span class="text-white font-semibold">${actionData.command}</span>
+${actionData.output || '(No output)'}</div>
+                    <div class="bg-slate-900/80 px-3 py-1.5 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400">
+                        <span>Host ID #${actionData.host_id} (${actionData.hostname})</span>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="sendQuickQuery('Jalankan: ' + decodeURIComponent(escape(atob('${safeCmdB64}'))))" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition flex items-center gap-1">
+                                <i class="fa-solid fa-rotate-right text-xs"></i> Ulangi Perintah
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Format Markdown using marked.js if available
+        let formattedText = '';
+        if (window.marked && typeof window.marked.parse === 'function') {
+            formattedText = window.marked.parse(text);
+        } else {
+            formattedText = text
+                .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
+                .replace(/`([^`]+)`/g, '<code class="bg-black/40 px-1 py-0.5 rounded text-amber-300 font-mono text-[11px]">$1</code>')
+                .replace(/\n/g, '<br>');
+        }
+
+        msgDiv.innerHTML = `
+            <div class="h-8 w-8 rounded-lg bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shrink-0 shadow-md">
+                <i class="fa-solid fa-shield-halved text-xs"></i>
+            </div>
+            <div class="flex-1 bg-slate-800/80 border border-slate-700/80 rounded-2xl rounded-tl-none p-4 text-slate-200 shadow-sm space-y-2">
+                <div class="font-semibold text-xs text-amber-400 flex items-center justify-between">
+                    <span>Bot AI Security Investigator</span>
+                    <span class="text-[10px] text-slate-500 font-mono">RESPONSE</span>
+                </div>
+                <div class="text-xs leading-relaxed space-y-1 prose prose-invert prose-xs max-w-none prose-pre:bg-slate-950 prose-pre:border prose-pre:border-slate-800">${formattedText}</div>
+                ${actionButtonsHtml}
+            </div>
+        `;
+    }
+
+    container.appendChild(msgDiv);
+    container.scrollTop = container.scrollHeight;
+}
+
+// Trigger "Analisa" Action
+async function triggerAnalisaAction(customPrompt = "", explicitHostId = null) {
+    const hostSelect = document.getElementById('targetHostSelect');
+    if (explicitHostId && hostSelect) {
+        hostSelect.value = String(explicitHostId);
+    }
+    const hostId = explicitHostId ? parseInt(explicitHostId) : (hostSelect ? parseInt(hostSelect.value) : null);
+    let hostName = 'Host #' + hostId;
+    if (hostSelect && hostSelect.selectedIndex >= 0 && hostSelect.options[hostSelect.selectedIndex]) {
+        hostName = hostSelect.options[hostSelect.selectedIndex].text.split(' ')[0];
+    }
+
+    const btn = document.getElementById('btnAnalisa');
+    const originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-2"></i>MENGANALISA DENGAN GEMINI...`;
+
+    appendChatMessage('user', customPrompt || `🔍 Analisa keamanan menyeluruh untuk host ${hostName}`);
+
+    // Temporary loading indicator in chat
+    const loadingId = 'loading-' + Date.now();
+    const container = document.getElementById('chatMessages');
+    const loadDiv = document.createElement('div');
+    loadDiv.id = loadingId;
+    loadDiv.className = 'flex items-center space-x-2 text-xs text-amber-400 py-2 animate-pulse';
+    loadDiv.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>Sedang terhubung ke ${hostName} & menjalankan analisa Gemini...</span>`;
+    container.appendChild(loadDiv);
+    container.scrollTop = container.scrollHeight;
+
+    try {
+        const resp = await fetch('/api/v1/ai/analisa', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ host_id: hostId, instruction: customPrompt })
+        });
+        const res = await resp.json();
+        
+        // Remove loading
+        const el = document.getElementById(loadingId);
+        if (el) el.remove();
+
+        if (res.status === 'ok') {
+            appendChatMessage('bot', res.analysis, {
+                type: 'investigation_result',
+                investigation_id: res.investigation_id,
+                severity: res.severity,
+                remediation_cmd: res.remediation_cmd
+            });
+            showToast(`Analisa host ${hostName} selesai!`, 'success');
+            refreshInvestigations();
+        } else {
+            appendChatMessage('bot', `❌ Gagal melakukan analisa: ${res.message}`);
+            showToast('Analisa gagal: ' + res.message, 'error');
+        }
+    } catch (e) {
+        const el = document.getElementById(loadingId);
+        if (el) el.remove();
+        appendChatMessage('bot', `❌ Error komunikasi: ${e}`);
+        showToast('Error: ' + e, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+    }
+}
+
+// Quick Playbook helper
+function quickPlaybook(promptText) {
+    triggerAnalisaAction(promptText);
+}
+
+// Quick Analyze button inside input
+function quickAnalyzeCurrentHost() {
+    triggerAnalisaAction();
+}
+
+// Quick Query helper for suggestion pills
+function sendQuickQuery(text) {
+    const input = document.getElementById('chatInput');
+    if (input) {
+        input.value = text;
+        const form = document.getElementById('chatForm');
+        if (form) {
+            form.dispatchEvent(new Event('submit', { cancelable: true }));
+        }
+    }
+}
+
+// Human-in-the-Loop Action Approval (Wazuh-Autopilot / CoPilot style)
+async function approveActionProposal(cmd, btn) {
+    const hostSelect = document.getElementById('targetHostSelect');
+    const hostId = hostSelect ? parseInt(hostSelect.value) : null;
+    const originalText = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i>Mengeksekusi via SSH Root...';
+
+    try {
+        const resp = await fetch('/api/v1/ai/chat/approve-action', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ command: cmd, host_id: hostId })
+        });
+        const res = await resp.json();
+        if (res.status === 'ok') {
+            showToast('Aksi berhasil disetujui & dieksekusi!', 'success');
+            appendChatMessage('bot', res.message, { type: 'command_result' });
+            const card = btn.closest('.proposal-card');
+            if (card) {
+                card.innerHTML = `<div class="text-xs text-emerald-400 font-semibold py-1"><i class="fa-solid fa-circle-check mr-1"></i>Tindakan telah disetujui & dieksekusi pada ${res.hostname}.</div>`;
+            }
+        } else {
+            showToast('Gagal eksekusi: ' + (res.detail || res.message), 'error');
+            btn.disabled = false;
+            btn.innerHTML = originalText;
+        }
+    } catch (e) {
+        showToast('Error koneksi: ' + e, 'error');
+        btn.disabled = false;
+        btn.innerHTML = originalText;
+    }
+}
+
+function dismissActionProposal(btn) {
+    const card = btn.closest('.proposal-card');
+    if (card) {
+        card.innerHTML = '<div class="text-xs text-slate-500 italic py-1"><i class="fa-solid fa-ban mr-1"></i>Proposal tindakan dibatalkan oleh analis.</div>';
+    }
+}
+
+// Chat Form submit with animated agentic thinking indicator
+async function handleChatSubmit(e) {
+    e.preventDefault();
+    const input = document.getElementById('chatInput');
+    const msg = input.value.trim();
+    if (!msg) return;
+
+    input.value = '';
+    appendChatMessage('user', msg);
+
+    const hostSelect = document.getElementById('targetHostSelect');
+    const hostId = hostSelect ? parseInt(hostSelect.value) : null;
+
+    // Temporary animated loading indicator
+    const loadingId = 'loading-' + Date.now();
+    const container = document.getElementById('chatMessages');
+    const loadDiv = document.createElement('div');
+    loadDiv.id = loadingId;
+    loadDiv.className = 'flex items-start space-x-3 text-xs text-amber-400 py-2 animate-pulse';
+    loadDiv.innerHTML = `
+        <div class="h-8 w-8 rounded-lg bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shrink-0 shadow-md">
+            <i class="fa-solid fa-robot text-xs fa-spin"></i>
+        </div>
+        <div class="flex-1 bg-slate-800/80 border border-slate-700/80 rounded-2xl rounded-tl-none p-3.5 text-slate-300">
+            <div class="font-semibold text-xs text-amber-400 mb-1 flex items-center gap-1.5">
+                <i class="fa-solid fa-circle-notch fa-spin"></i> Aegis Agent Sedang Bekerja...
+            </div>
+            <div class="text-[11px] text-slate-400">Bernalar, mengakses telemetri CrowdSec/Wazuh/Maldet, dan memeriksa host via SSH...</div>
+        </div>
+    `;
+    container.appendChild(loadDiv);
+    container.scrollTop = container.scrollHeight;
+
+    // Call chat API
+    try {
+        const resp = await fetch('/api/v1/ai/chat', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ message: msg, host_id: hostId })
+        });
+        const res = await resp.json();
+
+        const el = document.getElementById(loadingId);
+        if (el) el.remove();
+
+        if (res.status === 'ok') {
+            appendChatMessage('bot', res.reply, res.action_data);
+        } else {
+            appendChatMessage('bot', `❌ Gagal merespons: ${res.reply || res.message || 'Terjadi kesalahan sistem.'}`);
+        }
+    } catch (e) {
+        const el = document.getElementById(loadingId);
+        if (el) el.remove();
+        appendChatMessage('bot', `❌ Error koneksi: ${e}`);
+    }
+}
+
+// Open Fixing Modal from table row / chat button
+async function openFixingForInv(invId) {
+    try {
+        showToast('Memuat detail perbaikan...', 'info');
+        const resp = await fetch(`/api/v1/ai/investigations/${invId}`);
+        const res = await resp.json();
+        if (res.status === 'ok' && res.investigation) {
+            confirmFixing(invId, res.investigation.remediation_cmd, res.investigation.host_id);
+        } else {
+            showToast('Gagal memuat detail investigasi: ' + (res.message || 'Data tidak ditemukan'), 'error');
+        }
+    } catch (e) {
+        showToast('Gagal menghubungi server: ' + e.message, 'error');
+    }
+}
+
+// Confirm and Setup Fixing Modal
+function confirmFixing(invId, cmd, hostId = null) {
+    document.getElementById('fixingTargetInvId').value = invId;
+    document.getElementById('fixingCommandPreview').textContent = cmd || 'echo "STATUS: Tidak ada perintah remediasi spesifik yang ditentukan."';
+
+    // Set Host / ID badges
+    const titleBadge = document.getElementById('fixingModalHostBadge');
+    if (titleBadge) {
+        titleBadge.textContent = hostId ? `HOST #${hostId} • INV #${invId}` : `INV #${invId}`;
+    }
+
+    // Reset views to initial confirmation state
+    document.getElementById('fixingConfirmationSection').classList.remove('hidden');
+    document.getElementById('fixingProgressContainer').classList.add('hidden');
+    document.getElementById('fixingResultContainer').classList.add('hidden');
+    
+    const btnExec = document.getElementById('fixingBtnExecute');
+    if (btnExec) btnExec.disabled = false;
+    const btnCancel = document.getElementById('fixingBtnCancel');
+    if (btnCancel) btnCancel.classList.remove('hidden');
+
+    document.getElementById('confirmFixingModal').classList.remove('hidden');
+}
+
+// Mark Solved directly from Fixing Modal
+async function markSolvedCurrentFixing() {
+    const rawInvId = document.getElementById('fixingTargetInvId').value;
+    const invId = parseInt(rawInvId);
+    if (!invId) return;
+    closeFixingModal();
+    await markSolved(invId);
+}
+
+// Execute Fixing with Live Step Progress and Result Display
+async function executeFixingNow() {
+    const rawInvId = document.getElementById('fixingTargetInvId').value;
+    const cmdPreview = document.getElementById('fixingCommandPreview').textContent;
+
+    if (cmdPreview.startsWith('MCP_CONFIRM:')) {
+        const parts = cmdPreview.split(':');
+        const toolName = parts[1];
+        const argsStr = parts.slice(2).join(':');
+        let toolArgs = {};
+        try { toolArgs = JSON.parse(argsStr); } catch (e) {}
+
+        closeFixingModal();
+        appendChatMessage('user', `Konfirmasi Eksekusi MCP Tool: ${toolName}`);
+        showToast('Mengeksekusi remediasi via MCP Gateway...', 'info');
+
+        try {
+            const resp = await fetch('/api/v1/mcp/execute', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    tool_name: toolName,
+                    arguments: toolArgs,
+                    confirmed: true
+                })
+            });
+            const res = await resp.json();
+            if (res.status === 'success') {
+                appendChatMessage('bot', `✅ **Remediasi MCP Berhasil Dijalankan!**\nTool: \`${toolName}\`\n\n\`\`\`text\n${res.output}\n\`\`\``);
+                showToast('Remediasi MCP sukses!', 'success');
+            } else {
+                appendChatMessage('bot', `❌ **Remediasi MCP Gagal:** ${res.message || 'Error'}`);
+                showToast('Gagal eksekusi: ' + res.message, 'error');
+            }
+        } catch (e) {
+            showToast('Error koneksi: ' + e, 'error');
+        }
+        return;
+    }
+
+    const invId = parseInt(rawInvId);
+    
+    // 1. Switch modal into Progress View
+    document.getElementById('fixingConfirmationSection').classList.add('hidden');
+    document.getElementById('fixingProgressContainer').classList.remove('hidden');
+    document.getElementById('fixingResultContainer').classList.add('hidden');
+
+    // Reset Stepper Styles
+    const step1 = document.getElementById('fixStep1');
+    const step2 = document.getElementById('fixStep2');
+    const step3 = document.getElementById('fixStep3');
+    if (step1) step1.className = "flex items-center gap-2.5 text-xs text-amber-300 font-semibold animate-pulse";
+    if (step2) step2.className = "flex items-center gap-2.5 text-xs text-slate-500";
+    if (step3) step3.className = "flex items-center gap-2.5 text-xs text-slate-500";
+
+    // Inform Chat and add animated loading bubble in chat
+    appendChatMessage('user', `🔧 Eksekusi tindakan FIXING untuk Investigasi #${invId}`);
+    
+    const chatLoadingId = 'chat-fixing-loading-' + Date.now();
+    const chatContainer = document.getElementById('chatMessages');
+    const chatLoadDiv = document.createElement('div');
+    chatLoadDiv.id = chatLoadingId;
+    chatLoadDiv.className = 'flex items-center space-x-2 text-xs text-amber-400 py-2 animate-pulse';
+    chatLoadDiv.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>Sedang menghubungkan SSH Root & mengeksekusi tindakan perbaikan...</span>`;
+    chatContainer.appendChild(chatLoadDiv);
+    chatContainer.scrollTop = chatContainer.scrollHeight;
+
+    showToast('Mengeksekusi tindakan perbaikan via SSH Root...', 'info');
+
+    // Advance stepper visual animation
+    const tStep2 = setTimeout(() => {
+        if (step1) step1.className = "flex items-center gap-2.5 text-xs text-emerald-400 font-medium";
+        if (step2) step2.className = "flex items-center gap-2.5 text-xs text-amber-300 font-semibold animate-pulse";
+    }, 1200);
+
+    const tStep3 = setTimeout(() => {
+        if (step2) step2.className = "flex items-center gap-2.5 text-xs text-emerald-400 font-medium";
+        if (step3) step3.className = "flex items-center gap-2.5 text-xs text-amber-300 font-semibold animate-pulse";
+    }, 2800);
+
+    try {
+        const resp = await fetch('/api/v1/ai/fixing', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ 
+                investigation_id: invId,
+                remediation_cmd: cmdPreview
+            })
+        });
+
+        clearTimeout(tStep2);
+        clearTimeout(tStep3);
+
+        const res = await resp.json();
+
+        // Mark all steps finished
+        if (step1) step1.className = "flex items-center gap-2.5 text-xs text-emerald-400 font-medium";
+        if (step2) step2.className = "flex items-center gap-2.5 text-xs text-emerald-400 font-medium";
+        if (step3) step3.className = "flex items-center gap-2.5 text-xs text-emerald-400 font-medium";
+
+        // Remove chat loading indicator
+        const loadEl = document.getElementById(chatLoadingId);
+        if (loadEl) loadEl.remove();
+
+        // Show Result in Modal
+        document.getElementById('fixingProgressContainer').classList.add('hidden');
+        document.getElementById('fixingResultContainer').classList.remove('hidden');
+
+        const resBadge = document.getElementById('fixingResultBadge');
+        const resOutput = document.getElementById('fixingResultOutput');
+        const resCmd = document.getElementById('fixingResultCmd');
+        const resTime = document.getElementById('fixingResultTimestamp');
+
+        const nowStr = new Date().toLocaleTimeString('id-ID');
+        if (resTime) resTime.textContent = `Waktu Selesai: ${nowStr}`;
+
+        if (res.status === 'ok' || res.success) {
+            resBadge.innerHTML = '<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-bold text-xs flex items-center gap-1.5"><i class="fa-solid fa-circle-check"></i>REMEDIASI BERHASIL (Status: FIXED)</span>';
+            resCmd.textContent = res.command_executed || cmdPreview;
+            resOutput.textContent = res.output || 'Selesai tanpa error. Perbaikan keamanan berhasil diterapkan.';
+
+            appendChatMessage('bot', `✅ **Perbaikan Keamanan Berhasil Dieksekusi!**\nPerintah:\n\`\`\`bash\n${res.command_executed || cmdPreview}\n\`\`\`\n\n**Output Terminal Host:**\n\`\`\`text\n${res.output || 'Selesai tanpa error.'}\n\`\`\`\n*Status investigasi kini telah diperbarui menjadi **FIXED**.*`);
+            showToast('Tindakan perbaikan berhasil dieksekusi!', 'success');
+        } else {
+            resBadge.innerHTML = '<span class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30 font-bold text-xs flex items-center gap-1.5"><i class="fa-solid fa-circle-xmark"></i>REMEDIASI GAGAL (Status: FAILED)</span>';
+            resCmd.textContent = res.command_executed || cmdPreview;
+            resOutput.textContent = res.output || res.message || 'Eksekusi perintah gagal.';
+
+            appendChatMessage('bot', `❌ **Perbaikan Gagal Dieksekusi:** ${res.message || res.output}`);
+            showToast('Gagal eksekusi fixing: ' + (res.message || res.output), 'error');
+        }
+
+        // Auto-refresh investigation list
+        refreshInvestigations();
+
+    } catch (e) {
+        clearTimeout(tStep2);
+        clearTimeout(tStep3);
+
+        const loadEl = document.getElementById(chatLoadingId);
+        if (loadEl) loadEl.remove();
+
+        document.getElementById('fixingProgressContainer').classList.add('hidden');
+        document.getElementById('fixingResultContainer').classList.remove('hidden');
+
+        document.getElementById('fixingResultBadge').innerHTML = '<span class="px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30 font-bold text-xs">KESALAHAN JARINGAN</span>';
+        document.getElementById('fixingResultOutput').textContent = 'Kesalahan komunikasi jaringan: ' + e.message;
+
+        appendChatMessage('bot', `❌ Error koneksi ke server saat eksekusi perbaikan: ${e.message}`);
+        showToast('Error koneksi: ' + e.message, 'error');
+    }
+}
+
+// Mark Solved
+async function markSolved(invId) {
+    if (!confirm(`Tandai Investigasi #${invId} sebagai SOLVED (Terselesaikan)?`)) return;
+
+    try {
+        const resp = await fetch('/api/v1/ai/solved', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ investigation_id: invId })
+        });
+        const res = await resp.json();
+        if (res.status === 'ok') {
+            appendChatMessage('bot', `🎉 **Insiden #${invId} Berhasil Ditandai SOLVED!**\nSistem monitoring telah memperbarui status insiden.`);
+            showToast(`Investigasi #${invId} ditandai SOLVED!`, 'success');
+            refreshInvestigations();
+        } else {
+            showToast('Gagal mengubah status: ' + res.message, 'error');
+        }
+    } catch (e) {
+        showToast('Error koneksi: ' + e, 'error');
+    }
+}
+
+// View Investigation Detail Modal
+async function viewInvestigationModal(invId) {
+    try {
+        const resp = await fetch(`/api/v1/ai/investigations/${invId}`);
+        const res = await resp.json();
+        if (res.status === 'ok') {
+            const inv = res.investigation;
+            document.getElementById('modalInvTitle').textContent = inv.title;
+            document.getElementById('modalInvHost').textContent = `Host ID: ${inv.host_id} | Created: ${inv.created_at}`;
+
+            // Severity Badge
+            const sevBadge = document.getElementById('modalInvSeverityBadge');
+            sevBadge.className = 'px-2 py-0.5 rounded text-[10px] font-semibold uppercase ' + 
+                (inv.severity === 'critical' ? 'bg-rose-500/20 text-rose-400 border border-rose-500/30' :
+                 inv.severity === 'high' ? 'bg-orange-500/20 text-orange-400 border border-orange-500/30' :
+                 inv.severity === 'medium' ? 'bg-amber-500/20 text-amber-400 border border-amber-500/30' :
+                 inv.severity === 'low' ? 'bg-cyan-500/20 text-cyan-400 border border-cyan-500/30' :
+                 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30');
+            sevBadge.textContent = inv.severity;
+
+            // Status Badge
+            const stBadge = document.getElementById('modalInvStatusBadge');
+            stBadge.className = 'px-2 py-0.5 rounded text-[10px] font-semibold uppercase ' +
+                (inv.status === 'solved' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' :
+                 inv.status === 'fixed' ? 'bg-blue-500/20 text-blue-400 border border-blue-500/30' :
+                 'bg-slate-700/60 text-slate-300 border border-slate-600');
+            stBadge.textContent = inv.status;
+
+            // Format body
+            let bodyText = inv.ai_analysis
+                .replace(/\*\*(.*?)\*\*/g, '<b>$1</b>')
+                .replace(/`([^`]+)`/g, '<code class="bg-black/40 px-1 py-0.5 rounded text-amber-300 font-mono text-[11px]">$1</code>')
+                .replace(/\n/g, '<br>');
+            document.getElementById('modalInvAnalysisBody').innerHTML = bodyText;
+
+            // Remediation Command
+            document.getElementById('modalInvRemediationCmd').textContent = inv.remediation_cmd || 'cscli decisions list -a';
+
+            // Fix output
+            const fixWrap = document.getElementById('modalInvFixOutputWrapper');
+            if (inv.fix_output) {
+                fixWrap.classList.remove('hidden');
+                document.getElementById('modalInvFixOutput').textContent = inv.fix_output;
+            } else {
+                fixWrap.classList.add('hidden');
+            }
+
+            // Solved info
+            document.getElementById('modalInvSolvedBy').textContent = inv.solved_by ? `Solved by: ${inv.solved_by}` : '';
+
+            // Buttons
+            const btnWrap = document.getElementById('modalInvActionButtons');
+            if (inv.status !== 'solved') {
+                btnWrap.innerHTML = `
+                    <button onclick="openFixingForInv(${inv.id})" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-amber-600 to-orange-600 text-white text-xs font-semibold shadow hover:from-amber-500 hover:to-orange-500 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-wrench"></i>Fixing
+                    </button>
+                    <button onclick="markSolved(${inv.id})" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold hover:bg-emerald-500 transition flex items-center gap-1.5">
+                        <i class="fa-solid fa-check"></i>Solved
+                    </button>
+                `;
+            } else {
+                btnWrap.innerHTML = `<span class="text-xs text-emerald-400 font-semibold"><i class="fa-solid fa-check-circle mr-1"></i>Insiden Selesai</span>`;
+            }
+
+            document.getElementById('investigationDetailModal').classList.remove('hidden');
+        }
+    } catch (e) {
+        showToast('Gagal memuat detail investigasi: ' + e, 'error');
+    }
+}
+
+// Test Host Connection
+async function testHostConnection(hostId, hostName) {
+    showToast(`Menguji koneksi ke ${hostName}...`, 'info');
+    try {
+        const resp = await fetch(`/api/v1/ai/credentials/${hostId}/test`, { method: 'POST' });
+        const res = await resp.json();
+        if (res.status === 'ok' && res.root_ok) {
+            showToast(`Koneksi ke ${hostName} SUKSES! (${res.output})`, 'success');
+        } else {
+            showToast(`Koneksi ke ${hostName} GAGAL: ${res.output}`, 'error');
+        }
+    } catch (e) {
+        showToast('Error uji koneksi: ' + e, 'error');
+    }
+}
+
+// Refresh Investigations Table
+async function refreshInvestigations() {
+    try {
+        const resp = await fetch('/api/v1/ai/investigations?limit=20');
+        const res = await resp.json();
+        if (res.status === 'ok') {
+            const tbody = document.getElementById('investigationsTableBody');
+            if (!res.items || res.items.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-500">Belum ada riwayat investigasi.</td></tr>`;
+                return;
+            }
+            tbody.innerHTML = res.items.map(inv => {
+                const sevBadge = inv.severity === 'critical' ? '<span class="px-2 py-0.5 rounded-md bg-rose-500/20 text-rose-400 border border-rose-500/30 font-semibold text-[10px]">CRITICAL</span>' :
+                    inv.severity === 'high' ? '<span class="px-2 py-0.5 rounded-md bg-orange-500/20 text-orange-400 border border-orange-500/30 font-semibold text-[10px]">HIGH</span>' :
+                    inv.severity === 'medium' ? '<span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-400 border border-amber-500/30 font-semibold text-[10px]">MEDIUM</span>' :
+                    inv.severity === 'low' ? '<span class="px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 font-semibold text-[10px]">LOW</span>' :
+                    '<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-semibold text-[10px]">CLEAN</span>';
+
+                const stBadge = inv.status === 'solved' ? '<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 font-medium text-[10px]">SOLVED</span>' :
+                    inv.status === 'fixed' ? '<span class="px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-400 border border-blue-500/30 font-medium text-[10px]">FIXED</span>' :
+                    inv.status === 'fixing' ? '<span class="px-2 py-0.5 rounded-md bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 font-medium text-[10px] animate-pulse">FIXING...</span>' :
+                    '<span class="px-2 py-0.5 rounded-md bg-slate-700/60 text-slate-300 border border-slate-600 font-medium text-[10px]">ANALYZED</span>';
+
+                const actionBtns = inv.status !== 'solved' ? `
+                    <button onclick="openFixingForInv(${inv.id})" class="px-2.5 py-1 rounded bg-amber-600/30 hover:bg-amber-600 text-amber-300 hover:text-white border border-amber-600/50 transition">
+                        <i class="fa-solid fa-wrench mr-1"></i>Fixing
+                    </button>
+                    <button onclick="markSolved(${inv.id})" class="px-2.5 py-1 rounded bg-emerald-600/30 hover:bg-emerald-600 text-emerald-300 hover:text-white border border-emerald-600/50 transition">
+                        <i class="fa-solid fa-check mr-1"></i>Solved
+                    </button>
+                ` : '';
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition">
+                        <td class="py-3 px-4 font-mono text-slate-500">#${inv.id}</td>
+                        <td class="py-3 px-4 font-semibold text-white">Host #${inv.host_id}</td>
+                        <td class="py-3 px-4 max-w-xs truncate text-slate-300" title="${inv.title}">${inv.title}</td>
+                        <td class="py-3 px-4">${sevBadge}</td>
+                        <td class="py-3 px-4">${stBadge}</td>
+                        <td class="py-3 px-4 text-slate-400 text-[11px] font-mono">${inv.created_at.substring(5, 16)}</td>
+                        <td class="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                            <button onclick="viewInvestigationModal(${inv.id})" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white transition">
+                                <i class="fa-solid fa-eye mr-1"></i>Detail
+                            </button>
+                            ${actionBtns}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+    } catch (e) {
+        console.error('Error refreshing investigations:', e);
+    }
+}
+
+// Clear chat history in view
+function clearChatHistory() {
+    const container = document.getElementById('chatMessages');
+    container.innerHTML = `
+        <div class="flex items-start space-x-3">
+            <div class="h-8 w-8 rounded-lg bg-gradient-to-tr from-amber-500 to-orange-500 flex items-center justify-center text-white shrink-0 shadow-md">
+                <i class="fa-solid fa-shield-halved text-xs"></i>
+            </div>
+            <div class="flex-1 bg-slate-800/80 border border-slate-700/80 rounded-2xl rounded-tl-none p-4 text-slate-200 shadow-sm space-y-2">
+                <div class="font-semibold text-xs text-amber-400 flex items-center justify-between">
+                    <span>Bot AI Security Investigator</span>
+                    <span class="text-[10px] text-slate-500 font-mono">STANDBY</span>
+                </div>
+                <p class="text-xs leading-relaxed">
+                    Sesi chat telah dibersihkan. Silakan pilih host sasaran lalu klik <b>🔍 Mulai Analisa</b>.
+                </p>
+            </div>
+        </div>
+    `;
+}
+
+// Load / Refresh Host List
+async function loadHostCredentials() {
+    showToast('Memperbarui daftar host...', 'info');
+    try {
+        const resp = await fetch('/api/v1/ai/credentials');
+        const res = await resp.json();
+        if (res.status === 'ok') {
+            const tbody = document.getElementById('credTableBody');
+            if (tbody && res.items) {
+                tbody.innerHTML = res.items.map(h => `
+                    <tr class="hover:bg-slate-800/40">
+                        <td class="py-1.5 px-2.5 font-mono text-[11px]">${h.hostname}</td>
+                        <td class="py-1.5 px-2.5 text-right">
+                            <button onclick="testHostConnection(${h.host_id}, '${h.hostname}')" class="px-2.5 py-0.5 rounded bg-slate-800 hover:bg-cyan-600 text-cyan-300 hover:text-white text-[10px] transition">
+                                Test
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+                showToast('Daftar host diperbarui.', 'success');
+            }
+        }
+    } catch (e) {
+        showToast('Gagal memuat daftar host: ' + e, 'error');
+    }
+}
+
+// MCP Gateway Execution Handler
+async function triggerMcpFromButton(toolName) {
+    const hostSelect = document.getElementById('targetHostSelect');
+    const selectedHostText = hostSelect ? hostSelect.options[hostSelect.selectedIndex].text : '';
+    const hostId = hostSelect ? hostSelect.value : 18;
+    
+    // Mapping host name to Wazuh Agent ID
+    let agentId = "016"; // default teap
+    if (selectedHostText.toLowerCase().includes("simkeu")) agentId = "011";
+    else if (selectedHostText.toLowerCase().includes("database")) agentId = "015";
+    else if (selectedHostText.toLowerCase().includes("elearning")) agentId = "029";
+    else if (selectedHostText.toLowerCase().includes("spmb")) agentId = "021";
+    else if (selectedHostText.toLowerCase().includes("siakad")) agentId = "018";
+    else if (selectedHostText.toLowerCase().includes("ojs")) agentId = "019";
+    else if (selectedHostText.toLowerCase().includes("siseksi")) agentId = "023";
+
+    let targetIp = "172.1.5.43";
+    const ipMatch = selectedHostText.match(/\b(?:\d{1,3}\.){3}\d{1,3}\b/);
+    if (ipMatch) targetIp = ipMatch[0];
+
+    let args = {};
+    if (toolName === "wazuh_get_vulnerabilities" || toolName === "wazuh_get_sca_audit") {
+        args = { agent_id: agentId, limit: 10 };
+    } else if (toolName === "crowdsec_list_bans") {
+        args = { limit: 20 };
+    } else if (toolName === "network_audit_http_headers") {
+        args = { target_url: `https://${targetIp}` };
+    } else if (toolName === "network_scan_open_ports") {
+        args = { host_ip: targetIp };
+    } else if (toolName === "hardening_audit_linux") {
+        args = {};
+    }
+
+    showToast(`Menjalankan ${toolName} melalui MCP Gateway...`, 'info');
+    
+    // Add user message to chatbox
+    appendChatMessage('user', `Jalankan MCP Tool: ${toolName} untuk target ${selectedHostText}`);
+    
+    try {
+        const resp = await fetch('/api/v1/mcp/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                tool_name: toolName,
+                arguments: args,
+                confirmed: false
+            })
+        });
+        const res = await resp.json();
+        
+        if (res.status === 'success') {
+            const formattedReply = `### 🛡️ MCP Gateway Execution: \`${toolName}\`\n* **Server:** \`${res.server}\`\n* **Access Type:** \`${res.access_type}\` (Zero-Trust Isolated)\n\n\`\`\`text\n${res.output}\n\`\`\``;
+            appendChatMessage('bot', formattedReply);
+            showToast('Eksekusi MCP Tool berhasil', 'success');
+        } else if (res.status === 'confirmation_required') {
+            // Human in the loop confirmation required
+            const confirmMsg = `${res.message}\n\n*Apakah Anda ingin melanjutkan eksekusi?*`;
+            appendChatMessage('bot', confirmMsg, {
+                remediation_cmd: `MCP_CONFIRM:${toolName}:${JSON.stringify(args)}`
+            });
+            showToast('Memerlukan konfirmasi Human-in-the-Loop', 'warning');
+        } else {
+            appendChatMessage('bot', `❌ Gagal eksekusi MCP tool: ${res.message || 'Unknown error'}`);
+            showToast(res.message || 'Gagal', 'error');
+        }
+    } catch (e) {
+        appendChatMessage('bot', `❌ Kesalahan jaringan saat menghubungi MCP Gateway: ${e.message}`);
+        showToast('Error: ' + e.message, 'error');
+    }
+}
+
+// --- Wazuh MCP 55 Tools Catalog & Runner for AI Investigator ---
+let allAiMcpTools = [];
+let selectedAiMcpTool = null;
+let activeAiMcpCat = 'all';
+
+function categorizeAiMcpTool(name) {
+    name = name.toLowerCase();
+    if (name.includes('alert') || name.includes('fim') || name.includes('log') || name.includes('event')) return 'alerts';
+    if (name.includes('vuln') || name.includes('sca') || name.includes('cve')) return 'vuln';
+    if (name.includes('agent') || name.includes('hardware') || name.includes('package') || name.includes('port') || name.includes('process')) return 'agent';
+    if (name.includes('cis') || name.includes('pci') || name.includes('gdpr') || name.includes('nist') || name.includes('hipaa') || name.includes('compliance')) return 'compliance';
+    if (name.includes('restart') || name.includes('isolate') || name.includes('active_response') || name.includes('quarantine') || name.includes('remediation') || name.includes('block') || name.includes('ban')) return 'remediation';
+    return 'cluster';
+}
+
+async function fetchAiMcpTools() {
+    const list = document.getElementById('aiMcpToolsList');
+    if (list) {
+        list.innerHTML = `
+            <div class="text-center py-12 text-slate-500 text-xs">
+                <i class="fa-solid fa-spinner fa-spin text-lg mb-2 text-purple-400"></i>
+                <p>Memuat katalog tools dari Gateway...</p>
+            </div>
+        `;
+    }
+    try {
+        const resp = await fetch('/api/v1/mcp/tools');
+        if (!resp.ok) {
+            throw new Error(`HTTP ${resp.status} ${resp.statusText}`);
+        }
+        const res = await resp.json();
+        const toolsList = Array.isArray(res.tools) ? res.tools : [];
+        if (toolsList.length > 0) {
+            // Keep unique tool entries
+            const seen = new Set();
+            allAiMcpTools = toolsList.filter(t => {
+                if (seen.has(t.name)) return false;
+                seen.add(t.name);
+                return true;
+            });
+
+            // Update category counters
+            const counts = { all: allAiMcpTools.length, alerts: 0, agent: 0, vuln: 0, compliance: 0, remediation: 0, cluster: 0 };
+            allAiMcpTools.forEach(t => {
+                const cat = categorizeAiMcpTool(t.name);
+                if (counts[cat] !== undefined) counts[cat]++;
+            });
+
+            const setElText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+            setElText('countAiCatAll', counts.all);
+            setElText('countAiCatAlerts', counts.alerts);
+            setElText('countAiCatAgent', counts.agent);
+            setElText('countAiCatVuln', counts.vuln);
+            setElText('countAiCatCompliance', counts.compliance);
+            setElText('countAiCatRemediation', counts.remediation);
+            setElText('countAiCatCluster', counts.cluster);
+
+            renderAiMcpTools();
+        } else {
+            if (list) list.innerHTML = `<div class="p-6 text-center text-rose-400 text-xs">Tidak ada tools yang dikembalikan dari Gateway (${res.status || 'empty'}).</div>`;
+        }
+    } catch (e) {
+        if (list) list.innerHTML = `
+            <div class="p-6 text-center text-rose-400 text-xs space-y-2">
+                <i class="fa-solid fa-triangle-exclamation text-xl"></i>
+                <p>Gagal mengambil daftar tools: ${e.message}</p>
+                <button onclick="fetchAiMcpTools()" class="px-3 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-[10px]">
+                    <i class="fa-solid fa-rotate-right mr-1"></i>Coba Lagi
+                </button>
+            </div>
+        `;
+    }
+}
+
+function setAiMcpCategory(cat, btn) {
+    activeAiMcpCat = cat;
+    document.querySelectorAll('.ai-mcp-cat-btn').forEach(b => {
+        b.className = 'ai-mcp-cat-btn px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] transition';
+    });
+    if (btn) {
+        btn.className = 'ai-mcp-cat-btn px-3 py-1 rounded-lg bg-purple-600 text-white font-medium text-[11px] transition';
+    }
+    filterAiMcpTools();
+}
+
+function filterAiMcpTools() {
+    const input = document.getElementById('aiMcpSearchInput');
+    const query = (input ? input.value : '').toLowerCase().trim();
+    const filtered = allAiMcpTools.filter(t => {
+        const matchesCat = (activeAiMcpCat === 'all') || (categorizeAiMcpTool(t.name) === activeAiMcpCat);
+        const matchesQuery = !query || t.name.toLowerCase().includes(query) || (t.description || '').toLowerCase().includes(query) || (t.server || '').toLowerCase().includes(query);
+        return matchesCat && matchesQuery;
+    });
+    renderAiMcpTools(filtered);
+}
+
+function renderAiMcpTools(tools = null) {
+    if (!tools) {
+        const input = document.getElementById('aiMcpSearchInput');
+        const query = (input ? input.value : '').toLowerCase().trim();
+        tools = allAiMcpTools.filter(t => {
+            const matchesCat = (activeAiMcpCat === 'all') || (categorizeAiMcpTool(t.name) === activeAiMcpCat);
+            const matchesQuery = !query || t.name.toLowerCase().includes(query) || (t.description || '').toLowerCase().includes(query);
+            return matchesCat && matchesQuery;
+        });
+    }
+
+    const container = document.getElementById('aiMcpToolsList');
+    const countEl = document.getElementById('aiMcpFilteredCount');
+    if (countEl) countEl.textContent = tools.length;
+    if (!container) return;
+
+    if (!tools.length) {
+        container.innerHTML = `<div class="p-8 text-center text-slate-500 text-xs">Tidak ada tool yang cocok dengan filter.</div>`;
+        return;
+    }
+
+    container.innerHTML = tools.map(t => {
+        const isRemediation = t.access_type === 'REMEDIATION' || t.name.includes('isolate') || t.name.includes('active_response') || t.name.includes('quarantine');
+        const badgeColor = isRemediation ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' : 'bg-purple-500/20 text-purple-300 border-purple-500/30';
+        const accessLabel = isRemediation ? 'HITL REMEDIATION' : 'READ TELEMETRY';
+        const isSelected = selectedAiMcpTool && selectedAiMcpTool.name === t.name;
+
+        return `
+            <div onclick="selectAiMcpTool('${t.name}')" class="p-2.5 rounded-xl border ${isSelected ? 'bg-purple-950/60 border-purple-500' : 'bg-slate-900/60 border-slate-800 hover:border-slate-700 hover:bg-slate-800/60'} cursor-pointer transition space-y-1">
+                <div class="flex items-center justify-between">
+                    <span class="font-mono text-xs font-semibold text-white truncate max-w-[210px]">${t.name}</span>
+                    <span class="text-[9px] px-1.5 py-0.5 rounded border font-mono ${badgeColor}">${accessLabel}</span>
+                </div>
+                <p class="text-[11px] text-slate-400 line-clamp-1">${t.description || 'Tidak ada deskripsi tool.'}</p>
+                <div class="flex items-center justify-between text-[10px] text-slate-500 pt-0.5">
+                    <span class="capitalize text-slate-400"><i class="fa-solid fa-server mr-1 text-[9px] text-purple-400"></i>${t.server || 'wazuh'}</span>
+                    <span class="font-mono">${Object.keys(t.parameters || {}).length} params</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function selectAiMcpTool(toolName) {
+    selectedAiMcpTool = allAiMcpTools.find(t => t.name === toolName);
+    if (!selectedAiMcpTool) return;
+
+    renderAiMcpTools();
+
+    document.getElementById('aiMcpEmptyState').classList.add('hidden');
+    document.getElementById('aiMcpToolWorkspace').classList.remove('hidden');
+
+    document.getElementById('aiMcpSelectedToolName').innerHTML = `
+        <i class="fa-solid fa-cube text-purple-400"></i>
+        <span>${selectedAiMcpTool.name}</span>
+    `;
+    document.getElementById('aiMcpSelectedToolDesc').textContent = selectedAiMcpTool.description || 'Tool Wazuh MCP Gateway streamable.';
+
+    const isRemediation = selectedAiMcpTool.access_type === 'REMEDIATION' || selectedAiMcpTool.name.includes('isolate') || selectedAiMcpTool.name.includes('active_response');
+    document.getElementById('aiMcpSelectedToolBadges').innerHTML = `
+        <span class="text-[10px] px-2 py-0.5 rounded font-mono border ${isRemediation ? 'bg-rose-500/20 text-rose-300 border-rose-500/30' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'}">
+            ${isRemediation ? '⚠️ HITL REMEDIATION' : '✅ READ-ONLY'}
+        </span>
+        <span class="text-[9px] text-slate-400 font-mono">Server: ${selectedAiMcpTool.server || 'wazuh'}</span>
+    `;
+
+    // Render parameters form
+    const form = document.getElementById('aiMcpParamsForm');
+    const params = selectedAiMcpTool.parameters || {};
+    const pKeys = Object.keys(params);
+
+    // Get current host from targetHostSelect to pre-select
+    const mainHostSelect = document.getElementById('targetHostSelect');
+    const mainHostText = mainHostSelect ? mainHostSelect.options[mainHostSelect.selectedIndex].text.toLowerCase() : '';
+    let defaultAgent = "034"; // teap default
+    if (mainHostText.includes("simkeu")) defaultAgent = "011";
+    else if (mainHostText.includes("database")) defaultAgent = "015";
+    else if (mainHostText.includes("elearning")) defaultAgent = "029";
+    else if (mainHostText.includes("spmb")) defaultAgent = "021";
+    else if (mainHostText.includes("siakad")) defaultAgent = "018";
+    else if (mainHostText.includes("ojs")) defaultAgent = "019";
+    else if (mainHostText.includes("siseksi")) defaultAgent = "023";
+    else if (mainHostText.includes("fpok") || mainHostText.includes("jsa")) defaultAgent = "020";
+    else if (mainHostText.includes("tracer")) defaultAgent = "022";
+    else if (mainHostText.includes("jurnal")) defaultAgent = "024";
+    else if (mainHostText.includes("lemlit")) defaultAgent = "025";
+    else if (mainHostText.includes("mipatek")) defaultAgent = "026";
+    else if (mainHostText.includes("fppis")) defaultAgent = "028";
+    else if (mainHostText.includes("sidalang")) defaultAgent = "031";
+    else if (mainHostText.includes("digilib")) defaultAgent = "032";
+    else if (mainHostText.includes("simagskpi")) defaultAgent = "033";
+    else if (mainHostText.includes("upgripnk")) defaultAgent = "017";
+
+    const realCampusAgents = [
+        { id: "011", name: "simkeu", ip: "172.1.5.76", status: "ACTIVE" },
+        { id: "015", name: "database", ip: "172.1.5.253", status: "ACTIVE" },
+        { id: "034", name: "teap (monev-teap)", ip: "172.1.5.43", status: "ACTIVE" },
+        { id: "018", name: "server-siakad", ip: "172.1.5.56", status: "ACTIVE" },
+        { id: "019", name: "OJS", ip: "172.1.5.95", status: "ACTIVE" },
+        { id: "020", name: "FPOK-JSA", ip: "172.1.5.16", status: "ACTIVE" },
+        { id: "021", name: "spmb", ip: "172.1.5.4", status: "ACTIVE" },
+        { id: "022", name: "tracer", ip: "172.1.5.9", status: "ACTIVE" },
+        { id: "023", name: "siseksi", ip: "172.1.5.58", status: "ACTIVE" },
+        { id: "024", name: "jurnal", ip: "172.1.5.51", status: "ACTIVE" },
+        { id: "025", name: "lemlit", ip: "172.1.5.59", status: "ACTIVE" },
+        { id: "026", name: "mipatek", ip: "172.1.5.52", status: "ACTIVE" },
+        { id: "028", name: "Fppis", ip: "172.1.5.53", status: "ACTIVE" },
+        { id: "029", name: "elearning", ip: "172.1.5.78", status: "ACTIVE" },
+        { id: "031", name: "sidalang", ip: "172.1.5.26", status: "ACTIVE" },
+        { id: "032", name: "digilib-numpang-lama", ip: "172.1.5.94", status: "ACTIVE" },
+        { id: "033", name: "simagskpi", ip: "172.1.5.6", status: "ACTIVE" },
+        { id: "017", name: "upgripnk.ac.id", ip: "172.1.5.32", status: "ACTIVE" },
+        { id: "000", name: "wazuh-manager", ip: "172.1.5.44", status: "ACTIVE" }
+    ];
+
+    const hostOptions = realCampusAgents.map(a => `
+        <option value="${a.id}" ${defaultAgent === a.id ? 'selected' : ''}>
+            ${a.name} (Agent ${a.id}) - ${a.ip} [${a.status}]
+        </option>
+    `).join('');
+
+    if (!pKeys.length) {
+        form.innerHTML = `<p class="text-xs text-slate-400 italic">Tool ini tidak membutuhkan parameter input tambahan.</p>`;
+    } else {
+        form.innerHTML = pKeys.map(k => {
+            const p = params[k] || {};
+            const pType = p.type || 'string';
+            const pDesc = p.description || '';
+            const pDef = p.default !== undefined ? p.default : '';
+
+            if (k === 'agent_id') {
+                return `
+                    <div class="space-y-1">
+                        <label class="block text-xs font-semibold text-slate-300 font-mono">${k} <span class="text-rose-400">*</span></label>
+                        <select id="aiMcpParamInput-${k}" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-mono">
+                            ${hostOptions}
+                        </select>
+                        ${pDesc ? `<p class="text-[10px] text-slate-500">${pDesc}</p>` : ''}
+                    </div>
+                `;
+            }
+
+            if (p.enum && Array.isArray(p.enum)) {
+                return `
+                    <div class="space-y-1">
+                        <label class="block text-xs font-semibold text-slate-300 font-mono">${k}</label>
+                        <select id="aiMcpParamInput-${k}" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-mono">
+                            ${p.enum.map(opt => `<option value="${opt}" ${opt === pDef ? 'selected' : ''}>${opt}</option>`).join('')}
+                        </select>
+                        ${pDesc ? `<p class="text-[10px] text-slate-500">${pDesc}</p>` : ''}
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="space-y-1">
+                    <label class="block text-xs font-semibold text-slate-300 font-mono">${k} <span class="text-[10px] text-slate-500">(${pType})</span></label>
+                    <input type="${pType === 'integer' ? 'number' : 'text'}" id="aiMcpParamInput-${k}" value="${pDef}" placeholder="${pDesc || k}" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-mono">
+                    ${pDesc ? `<p class="text-[10px] text-slate-500">${pDesc}</p>` : ''}
+                </div>
+            `;
+        }).join('');
+    }
+
+    // Reset results & buttons
+    document.getElementById('aiMcpResultContainer').classList.add('hidden');
+    document.getElementById('aiMcpResultOutput').textContent = '';
+    const dirBtn = document.getElementById('btnAiMcpDirectRun');
+    dirBtn.innerHTML = `<i class="fa-solid fa-terminal text-cyan-400"></i><span>Jalankan Langsung</span>`;
+    dirBtn.className = "p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold flex items-center justify-center gap-2 shadow-md transition";
+    dirBtn.onclick = () => executeAiMcpDirect(false);
+}
+
+function getAiMcpFormArguments() {
+    if (!selectedAiMcpTool) return {};
+    const args = {};
+    const params = selectedAiMcpTool.parameters || {};
+    for (const k of Object.keys(params)) {
+        const input = document.getElementById(`aiMcpParamInput-${k}`);
+        if (input) {
+            let v = input.value;
+            if (params[k].type === 'integer') {
+                v = parseInt(v) || 0;
+            }
+            args[k] = v;
+        }
+    }
+    return args;
+}
+
+async function executeAiMcpDirect(confirmed = false) {
+    if (!selectedAiMcpTool) return;
+    const tool = selectedAiMcpTool;
+    const args = getAiMcpFormArguments();
+    const btn = document.getElementById('btnAiMcpDirectRun');
+
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-xs"></i><span>Mengeksekusi...</span>`;
+
+    const resBox = document.getElementById('aiMcpResultContainer');
+    const outPre = document.getElementById('aiMcpResultOutput');
+    resBox.classList.remove('hidden');
+    outPre.textContent = 'Menghubungi Wazuh MCP Gateway...';
+
+    try {
+        const resp = await fetch('/api/v1/mcp/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                tool_name: tool.name,
+                arguments: args,
+                confirmed: confirmed
+            })
+        });
+        const res = await resp.json();
+
+        if (res.status === 'success') {
+            outPre.textContent = res.output || 'Eksekusi berhasil tanpa output.';
+            showToast(`Eksekusi ${tool.name} berhasil!`, 'success');
+            btn.innerHTML = `<i class="fa-solid fa-check text-xs"></i><span>Berhasil</span>`;
+            btn.className = "p-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-2";
+
+            // Print directly to AI Chat Console
+            appendChatMessage('user', `Jalankan MCP Tool: \`${tool.name}\` (args: ${JSON.stringify(args)})`);
+            const formattedReply = `### 🛡️ MCP Gateway Execution: \`${tool.name}\`\n* **Server:** \`${res.server}\`\n* **Access Type:** \`${res.access_type}\` (Zero-Trust Isolated)\n\n\`\`\`text\n${res.output}\n\`\`\``;
+            appendChatMessage('bot', formattedReply);
+
+        } else if (res.status === 'confirmation_required') {
+            outPre.textContent = `${res.message}\n\n[Human-in-the-Loop Safeguard]: Klik tombol konfirmasi di bawah untuk menyetujui eksekusi tindakan remediasi ini ke target.`;
+            showToast('Konfirmasi operator dibutuhkan untuk tool ini', 'warning');
+            btn.disabled = false;
+            btn.className = "p-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center justify-center gap-2 animate-pulse";
+            btn.innerHTML = `<i class="fa-solid fa-shield-halved text-xs"></i><span>Konfirmasi & Eksekusi Sekarang</span>`;
+            btn.onclick = () => executeAiMcpDirect(true);
+        } else {
+            outPre.textContent = `Error: ${res.message || 'Gagal mengeksekusi tool'}`;
+            showToast(res.message || 'Gagal eksekusi', 'error');
+            btn.disabled = false;
+            btn.className = "p-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold flex items-center justify-center gap-2";
+            btn.innerHTML = `<i class="fa-solid fa-rotate-right text-xs"></i><span>Coba Lagi</span>`;
+            btn.onclick = () => executeAiMcpDirect(false);
+        }
+    } catch (e) {
+        outPre.textContent = `Kesalahan jaringan: ${e.message}`;
+        showToast(`Error: ${e.message}`, 'error');
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-rotate-right text-xs"></i><span>Coba Lagi</span>`;
+    }
+}
+
+async function executeAiMcpAndAnalyze() {
+    if (!selectedAiMcpTool) return;
+    const tool = selectedAiMcpTool;
+    const args = getAiMcpFormArguments();
+    
+    closeAiMcpCatalogModal();
+    showToast(`Mengeksekusi ${tool.name} dan mengirim ke Gemini Copilot...`, 'info');
+
+    // Run tool via MCP Gateway
+    try {
+        const resp = await fetch('/api/v1/mcp/execute', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                tool_name: tool.name,
+                arguments: args,
+                confirmed: false
+            })
+        });
+        const res = await resp.json();
+
+        if (res.status === 'confirmation_required') {
+            appendChatMessage('bot', `${res.message}\n\n*Apakah Anda ingin melanjutkan eksekusi tindakan ini?*`, {
+                remediation_cmd: `MCP_CONFIRM:${tool.name}:${JSON.stringify(args)}`
+            });
+            showToast('Memerlukan konfirmasi Human-in-the-Loop', 'warning');
+            return;
+        }
+
+        const hostSelect = document.getElementById('targetHostSelect');
+        const hostId = parseInt(hostSelect.value);
+        const selectedHostText = hostSelect.options[hostSelect.selectedIndex].text;
+
+        const outputText = res.output || res.message || 'Output kosong.';
+        appendChatMessage('user', `🔍 Analisa telemetri Wazuh MCP Tool \`${tool.name}\` untuk target ${selectedHostText}`);
+
+        // Call Gemini chat endpoint
+        const chatPrompt = `Berikut adalah hasil live output dari Wazuh MCP Tool '${tool.name}' untuk server '${selectedHostText}':\n\n\`\`\`text\n${outputText.slice(0, 3500)}\n\`\`\`\n\nMohon lakukan analisis keamanan mendalam: identifikasi potensi ancaman, celah kerentanan/anomali, tingkat keparahan, serta langkah mitigasi atau remediasi teknis yang direkomendasikan.`;
+
+        const chatResp = await fetch('/api/v1/ai/chat', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ message: chatPrompt, host_id: hostId })
+        });
+        const chatRes = await chatResp.json();
+
+        if (chatRes.status === 'ok') {
+            appendChatMessage('bot', chatRes.reply, chatRes.action_data);
+            showToast('Analisis Gemini AI selesai', 'success');
+        } else {
+            appendChatMessage('bot', `❌ Gagal merespons analisis: ${chatRes.message}`);
+        }
+    } catch (e) {
+        appendChatMessage('bot', `❌ Kesalahan saat komunikasi dengan AI/Gateway: ${e.message}`);
+        showToast('Error: ' + e.message, 'error');
+    }
+}
+
+function copyAiMcpResult() {
+    const text = document.getElementById('aiMcpResultOutput').textContent;
+    navigator.clipboard.writeText(text).then(() => {
+        showToast('Output MCP berhasil disalin!', 'success');
+    });
+}
+
+function sendAiMcpOutputToChat() {
+    if (!selectedAiMcpTool) return;
+    const text = document.getElementById('aiMcpResultOutput').textContent;
+    if (!text) return;
+    
+    closeAiMcpCatalogModal();
+    appendChatMessage('user', `Output Wazuh MCP Tool \`${selectedAiMcpTool.name}\`:\n\`\`\`text\n${text}\n\`\`\``);
+    showToast('Output dikirimkan ke chat', 'info');
+}
+
+// Auto-fill query params on load (e.g. from Falcon Threat Hunt or Wazuh FIM alerts)
+window.addEventListener('DOMContentLoaded', () => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const hostId = urlParams.get('host_id');
+    const prompt = urlParams.get('prompt');
+    const autoAnalyze = urlParams.get('analyze');
+    const huntTitle = urlParams.get('hunt_title');
+    
+    if (hostId) {
+        const select = document.getElementById('targetHostSelect');
+        if (select) {
+            select.value = String(hostId);
+            for (let i = 0; i < select.options.length; i++) {
+                if (String(select.options[i].value) === String(hostId)) {
+                    select.selectedIndex = i;
+                    break;
+                }
+            }
+            // Also trigger credential and telemetry refresh for selected host
+            if (typeof loadHostCredentials === 'function') loadHostCredentials();
+        }
+    }
+    if (prompt) {
+        const input = document.getElementById('chatInput');
+        if (input) input.value = prompt;
+        const customInput = document.getElementById('customPromptInput');
+        if (customInput) customInput.value = prompt;
+    }
+    if (autoAnalyze === '1' || autoAnalyze === 'true') {
+        const promptToRun = prompt || `Analisa keamanan dan temuan anomali untuk host #${hostId}`;
+        showToast(`Memulai investigasi otomatis dari Falcon Threat Hunt...`, 'info');
+        setTimeout(() => {
+            if (typeof triggerAnalisaAction === 'function') {
+                triggerAnalisaAction(promptToRun, hostId ? parseInt(hostId) : null);
+            }
+        }, 600);
+    }
+
+    loadAgenticDefenseStatus();
+});
+
+let agenticAutopilotActive = true;
+
+async function loadAgenticDefenseStatus() {
+    try {
+        const res = await fetch('/api/v1/agentic/status');
+        const data = await res.json();
+        if (data.status === 'success') {
+            agenticAutopilotActive = !!data.autopilot_enabled;
+            renderAgenticState(agenticAutopilotActive);
+            const sel = document.getElementById('autonomyLevelSelect');
+            if (sel && data.autonomy_level) {
+                sel.value = data.autonomy_level;
+            }
+        }
+    } catch (e) {
+        console.error("Failed to load agentic status:", e);
+    }
+}
+
+function renderAgenticState(active) {
+    const pill = document.getElementById('agenticStatusPill');
+    const btn = document.getElementById('autopilotBtnText');
+    if (!pill || !btn) return;
+    if (active) {
+        pill.className = "text-[10px] px-2 py-0.5 rounded-full font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5";
+        pill.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping"></span> AUTOPILOT: ACTIVE';
+        btn.textContent = "Pause Autopilot";
+    } else {
+        pill.className = "text-[10px] px-2 py-0.5 rounded-full font-mono bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1.5";
+        pill.innerHTML = '<span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span> AUTOPILOT: PAUSED';
+        btn.textContent = "Resume Autopilot";
+    }
+}
+
+async function changeAutonomyLevel(level) {
+    try {
+        const res = await fetch('/api/v1/agentic/autonomy-level', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ autonomy_level: level })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            showToast(`AiSOC Autonomy Level disetel ke: ${level}`, 'success');
+        } else {
+            showToast(data.message || 'Gagal mengubah autonomy level', 'error');
+        }
+    } catch (e) {
+        showToast('Error: ' + e.message, 'error');
+    }
+}
+
+function openLedgerModal() {
+    const el = document.getElementById('investigationLedgerSection');
+    if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        loadInvestigationLedger();
+    }
+}
+
+async function loadInvestigationLedger() {
+    const tbody = document.getElementById('ledgerTableBody');
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-500"><i class="fa-solid fa-spinner fa-spin text-cyan-400 mr-2"></i> Memuat entri ledger...</td></tr>';
+
+    try {
+        const res = await fetch('/api/v1/agentic/ledger?limit=15');
+        const data = await res.json();
+        if (data.status !== 'success' || !data.ledger || data.ledger.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="9" class="py-6 text-center text-slate-500">Belum ada catatan di Investigation Ledger.</td></tr>';
+            return;
+        }
+
+        const badge = document.getElementById('ledgerIntegrityBadge');
+        if (badge && data.integrity) {
+            if (data.integrity.integrity_healthy) {
+                badge.className = "text-[10px] px-2.5 py-0.5 rounded-full font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5";
+                badge.innerHTML = `<i class="fa-solid fa-shield-halved text-emerald-400"></i> CHAIN VERIFIED (${data.integrity.total_records} Records)`;
+            } else {
+                badge.className = "text-[10px] px-2.5 py-0.5 rounded-full font-mono bg-rose-500/20 text-rose-300 border border-rose-500/40 flex items-center gap-1.5";
+                badge.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-rose-400"></i> BROKEN AT #${data.integrity.broken_at_incident_id}`;
+            }
+        }
+
+        tbody.innerHTML = data.ledger.map(row => {
+            const shortHash = row.ledger_hash ? row.ledger_hash.substring(0, 8) + '...' + row.ledger_hash.substring(row.ledger_hash.length - 6) : '-';
+            const shortPrev = row.prev_ledger_hash ? row.prev_ledger_hash.substring(0, 6) + '...' : '-';
+            const dt = row.created_at ? new Date(row.created_at).toLocaleString('id-ID', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '-';
+            
+            let verdictBadge = `<span class="px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono">TP (${row.confidence_score}%)</span>`;
+            if (row.triage_verdict === 'false_positive') {
+                verdictBadge = `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px] font-mono">FP</span>`;
+            } else if (row.triage_verdict === 'suspicious') {
+                verdictBadge = `<span class="px-1.5 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800 text-[10px] font-mono">SUSP</span>`;
+            }
+
+            return `
+                <tr class="hover:bg-slate-800/40 transition">
+                    <td class="py-2.5 px-3 font-mono text-cyan-400 font-bold">#${row.id}</td>
+                    <td class="py-2.5 px-3 font-mono text-slate-400 text-[10px] whitespace-nowrap">${dt}</td>
+                    <td class="py-2.5 px-3">
+                        <span class="font-mono font-semibold text-rose-400 block">${row.attacker_ip || 'Internal'}</span>
+                        <span class="text-[10px] text-slate-500 truncate block max-w-[140px]" title="${row.target_resource || ''}">${row.target_resource || '-'}</span>
+                    </td>
+                    <td class="py-2.5 px-3">
+                        <span class="px-1.5 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800 text-[10px] font-mono">${row.mitre_ttp || 'T1190'}</span>
+                        <span class="text-[10px] text-slate-400 block">${row.severity.toUpperCase()}</span>
+                    </td>
+                    <td class="py-2.5 px-3">${verdictBadge}</td>
+                    <td class="py-2.5 px-3">
+                        <span class="px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800 text-[10px] font-mono font-bold">${row.autonomy_level || 'L2'}</span>
+                    </td>
+                    <td class="py-2.5 px-3 text-slate-300 text-[11px] max-w-xs truncate" title="${row.action_taken || ''}">
+                        ${row.action_taken || '-'}
+                    </td>
+                    <td class="py-2.5 px-3 font-mono text-[10px]">
+                        <span class="text-cyan-400 bg-slate-900 px-1.5 py-0.5 rounded border border-cyan-900/60 block truncate max-w-[120px]" title="SHA-256: ${row.ledger_hash}">
+                            ${shortHash}
+                        </span>
+                        <span class="text-[9px] text-slate-500 block">prev: ${shortPrev}</span>
+                    </td>
+                    <td class="py-2.5 px-3 text-right">
+                        <button onclick="openReplayModal(${row.id})" class="px-2.5 py-1 rounded-lg bg-indigo-950 hover:bg-indigo-900 text-indigo-300 border border-indigo-700/60 text-[11px] font-medium transition flex items-center gap-1 ml-auto">
+                            <i class="fa-solid fa-play text-[9px]"></i>
+                            <span>Replay</span>
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    } catch (e) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-6 text-center text-rose-400">Gagal memuat Investigation Ledger: ${e.message}</td></tr>`;
+    }
+}
+
+async function verifyLedgerIntegrityUI() {
+    const btn = document.getElementById('verifyLedgerBtn');
+    if (!btn) return;
+    const oldHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-cyan-400"></i> Memverifikasi SHA-256 Chain...';
+
+    try {
+        const res = await fetch('/api/v1/agentic/ledger/integrity');
+        const data = await res.json();
+        if (data.status === 'success' && data.integrity_healthy) {
+            showToast(`✅ Rantai Kriptografis Sehat! ${data.verified_chained_records} blok insiden terverifikasi valid tanpa celah.`, 'success');
+            const badge = document.getElementById('ledgerIntegrityBadge');
+            if (badge) {
+                badge.className = "text-[10px] px-2.5 py-0.5 rounded-full font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 flex items-center gap-1.5";
+                badge.innerHTML = `<i class="fa-solid fa-shield-halved text-emerald-400"></i> CHAIN VERIFIED (${data.total_records} Records)`;
+            }
+        } else {
+            showToast(`⚠️ Anomali Integritas Rantai! Terputus pada Insiden #${data.broken_at_incident_id}`, 'error');
+        }
+    } catch (e) {
+        showToast('Error: ' + e.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+    }
+}
+
+async function openReplayModal(incidentId) {
+    const modal = document.getElementById('forensicReplayModal');
+    const loading = document.getElementById('replayModalLoading');
+    const content = document.getElementById('replayModalContent');
+    const idBadge = document.getElementById('replayIncidentIdBadge');
+    if (!modal || !loading || !content) return;
+
+    modal.classList.remove('hidden');
+    loading.classList.remove('hidden');
+    content.classList.add('hidden');
+    if (idBadge) idBadge.textContent = `#${incidentId}`;
+
+    try {
+        const res = await fetch(`/api/v1/agentic/ledger/${incidentId}/replay`);
+        const data = await res.json();
+        if (data.status === 'error') {
+            showToast(data.message || 'Gagal memuat forensic replay', 'error');
+            closeReplayModal();
+            return;
+        }
+
+        document.getElementById('replayAttackerIp').textContent = data.attacker_ip || 'Internal / Agent';
+        document.getElementById('replayVerdict').textContent = `${data.triage_verdict.toUpperCase()} (${data.confidence_score}%)`;
+        document.getElementById('replayAutonomy').textContent = data.autonomy_level || 'L2';
+        document.getElementById('replayMitre').textContent = data.mitre_ttp || 'T1190';
+        document.getElementById('replayPrevHash').textContent = data.prev_ledger_hash || '0'.repeat(64);
+        document.getElementById('replayCurrHash').textContent = data.ledger_hash || '-';
+        document.getElementById('replayDetectSummary').textContent = data.title || '-';
+        document.getElementById('replayTriageReasoning').textContent = data.action_plan || 'Triage completed without anomalies.';
+        document.getElementById('replayConfidenceBadge').textContent = `Confidence: ${data.confidence_score}%`;
+        document.getElementById('replayActionTaken').textContent = data.action_taken || 'Remediation completed.';
+        document.getElementById('replayStatusBadge').textContent = (data.status || 'auto_mitigated').toUpperCase();
+
+        loading.classList.add('hidden');
+        content.classList.remove('hidden');
+    } catch (e) {
+        showToast('Error loading replay: ' + e.message, 'error');
+        closeReplayModal();
+    }
+}
+
+function closeReplayModal() {
+    const modal = document.getElementById('forensicReplayModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+// Inisialisasi awal saat halaman dibuka
+document.addEventListener('DOMContentLoaded', () => {
+    loadInvestigationLedger();
+});
+
+async function toggleAgenticAutopilotState() {
+    try {
+        const newState = !agenticAutopilotActive;
+        const res = await fetch('/api/v1/agentic/toggle-autopilot', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({ enabled: newState })
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            agenticAutopilotActive = newState;
+            renderAgenticState(newState);
+            showToast(data.message, newState ? 'success' : 'info');
+        } else {
+            showToast(data.message || 'Gagal mengubah status autopilot', 'error');
+        }
+    } catch (e) {
+        showToast('Error: ' + e.message, 'error');
+    }
+}
+
+async function triggerImmediateDefenseCycle() {
+    const btn = document.getElementById('triggerCycleBtn');
+    if (!btn) return;
+    const oldHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-cyan-400"></i> Scanning...';
+
+    try {
+        const res = await fetch('/api/v1/agentic/run-defense-cycle', {
+            method: 'POST'
+        });
+        const data = await res.json();
+        if (data.status === 'success') {
+            showToast(data.message, 'success');
+            appendChatMessage('bot', `🛡️ **Siklus Agentic Autonomous Defense Selesai:**\n\n• **Insiden Dimediasi Baru:** ${data.auto_mitigated_count}\n• **Total Insiden Aktif:** ${data.incidents_total}\n\n*Semua host cluster dan gateway MikroTik telah disinkronisasikan secara otomatis.*`);
+        } else {
+            showToast(data.message || 'Gagal menjalankan siklus otonom', 'error');
+        }
+    } catch (e) {
+        showToast('Error: ' + e.message, 'error');
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+    }
+}
+</script>
+{% endblock %}

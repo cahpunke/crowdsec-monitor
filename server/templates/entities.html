@@ -1,0 +1,308 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header Banner: AiSOC Entity Risk & Blast Radius -->
+    <div class="bg-gradient-to-r from-slate-900 via-rose-950/20 to-slate-900 border border-rose-500/30 rounded-2xl p-6 shadow-xl relative overflow-hidden">
+        <div class="absolute -right-10 -bottom-10 w-64 h-64 bg-rose-500/5 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+            <div class="space-y-1">
+                <div class="flex items-center space-x-3">
+                    <div class="h-11 w-11 rounded-2xl bg-gradient-to-tr from-rose-600 via-red-500 to-amber-500 flex items-center justify-center shadow-lg shadow-rose-900/40 text-white">
+                        <i class="fa-solid fa-crosshairs text-lg"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-xl font-bold text-white tracking-tight">Entity Risk Queue & Blast Radius Analysis</h1>
+                            <span class="px-2.5 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-700 text-[10px] font-mono font-bold">AiSOC ENTITY GRAPH</span>
+                        </div>
+                        <p class="text-xs text-slate-400">
+                            Pengelompokan risiko berbasis entitas (Attacker IP & Host Kampus) dengan pemodelan radius dampak kompromi lateral (Blast Radius).
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2.5 flex-wrap">
+                <button onclick="loadEntityRiskQueue()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold font-mono transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                    <span>Refresh Data</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toggle View Tabs -->
+    <div class="flex items-center justify-between border-b border-slate-800 pb-3 flex-wrap gap-3">
+        <div class="flex items-center gap-2">
+            <button onclick="switchEntityView('attackers')" id="btnTabAttackers" class="px-4 py-2 rounded-xl text-xs font-mono font-bold bg-rose-950 text-rose-300 border border-rose-700 transition flex items-center gap-2">
+                <i class="fa-solid fa-skull"></i>
+                <span>Attacker Entities (Hostile IPs)</span>
+            </button>
+            <button onclick="switchEntityView('assets')" id="btnTabAssets" class="px-4 py-2 rounded-xl text-xs font-mono font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition flex items-center gap-2">
+                <i class="fa-solid fa-server"></i>
+                <span>Campus Monitored Assets (18 Hosts)</span>
+            </button>
+        </div>
+        <div class="text-xs text-slate-400 font-mono">
+            Subnet Perimeter: <strong class="text-cyan-400">172.1.5.0/24</strong> (UPGRIPNK Campus VLAN)
+        </div>
+    </div>
+
+    <!-- View 1: Attacker Entities Table -->
+    <div id="attackersViewSection" class="bg-cardbg border border-borderbg rounded-2xl shadow-xl overflow-hidden space-y-3">
+        <div class="p-4 border-b border-slate-800/80 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white font-mono flex items-center gap-2">
+                <i class="fa-solid fa-biohazard text-rose-400"></i>
+                Top High-Risk Attacker Entities
+            </h3>
+            <span class="text-xs text-slate-500 font-mono">Skor dihitung dari hit count & variasi TTP</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-900/90 text-slate-400 border-b border-slate-800 uppercase font-mono text-[11px]">
+                    <tr>
+                        <th class="py-3 px-4">Entity (IP Address)</th>
+                        <th class="py-3 px-4">Entity Risk Score</th>
+                        <th class="py-3 px-4">Total Detections</th>
+                        <th class="py-3 px-4">Observed Scenarios / Vectors</th>
+                        <th class="py-3 px-4">Perimeter Status</th>
+                        <th class="py-3 px-4 text-right">Blast Radius</th>
+                    </tr>
+                </thead>
+                <tbody id="attackersTableBody" class="divide-y divide-slate-800/60 text-slate-200 font-sans">
+                    <tr>
+                        <td colspan="6" class="py-12 text-center text-slate-500">
+                            <i class="fa-solid fa-spinner fa-spin text-rose-400 mr-2 text-base"></i> Memuat data entitas penyerang...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- View 2: Campus Assets Risk Table -->
+    <div id="assetsViewSection" class="bg-cardbg border border-borderbg rounded-2xl shadow-xl overflow-hidden space-y-3 hidden">
+        <div class="p-4 border-b border-slate-800/80 flex items-center justify-between">
+            <h3 class="text-sm font-bold text-white font-mono flex items-center gap-2">
+                <i class="fa-solid fa-network-wired text-cyan-400"></i>
+                Internal Campus Hosts Risk Profile
+            </h3>
+            <span class="text-xs text-slate-500 font-mono">Evaluasi akumulasi insiden lokal & eksposur subnet</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-slate-900/90 text-slate-400 border-b border-slate-800 uppercase font-mono text-[11px]">
+                    <tr>
+                        <th class="py-3 px-4">Hostname & IP</th>
+                        <th class="py-3 px-4">Asset Exposure Score</th>
+                        <th class="py-3 px-4">Linked Incidents</th>
+                        <th class="py-3 px-4">Health Condition</th>
+                        <th class="py-3 px-4">Last Telemetry</th>
+                        <th class="py-3 px-4 text-right">Analisa Blast Radius</th>
+                    </tr>
+                </thead>
+                <tbody id="assetsTableBody" class="divide-y divide-slate-800/60 text-slate-200 font-sans">
+                    <tr>
+                        <td colspan="6" class="py-12 text-center text-slate-500">
+                            <i class="fa-solid fa-spinner fa-spin text-cyan-400 mr-2 text-base"></i> Memuat profil aset kampus...
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Modal: Blast Radius Visualizer -->
+<div id="blastRadiusModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-rose-500/40 rounded-2xl max-w-2xl w-full p-6 shadow-2xl relative space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+            <div class="flex items-center gap-2.5">
+                <div class="h-9 w-9 rounded-xl bg-rose-500/20 border border-rose-500/40 flex items-center justify-center text-rose-400">
+                    <i class="fa-solid fa-atom text-base"></i>
+                </div>
+                <div>
+                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                        AiSOC Blast Radius Modeling
+                        <span id="blastRadiusTargetBadge" class="text-xs px-2 py-0.5 rounded font-mono bg-rose-950 text-rose-300 border border-rose-800">TARGET</span>
+                    </h3>
+                    <p class="text-xs text-slate-400">Radius paparan lateral jika terjadi kompromi atau intrusi.</p>
+                </div>
+            </div>
+            <button onclick="closeBlastRadiusModal()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition">
+                <i class="fa-solid fa-xmark text-lg"></i>
+            </button>
+        </div>
+
+        <div id="blastRadiusContent" class="space-y-4 text-xs">
+            <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800">
+                <span class="text-[10px] font-bold text-slate-400 uppercase font-mono block mb-1">Rangkuman Dampak Lateral</span>
+                <p id="blastRadiusSummaryText" class="text-slate-200 leading-relaxed font-sans">-</p>
+            </div>
+
+            <!-- Visual Hops Graph -->
+            <div class="space-y-2">
+                <h4 class="text-xs font-bold text-slate-300 font-mono uppercase tracking-wider">Neighborhood Hop Boundaries:</h4>
+                <div id="blastHopsList" class="space-y-2">
+                    <!-- Hops rendered via JS -->
+                </div>
+            </div>
+        </div>
+
+        <div class="border-t border-slate-800 pt-3 flex justify-end">
+            <button onclick="closeBlastRadiusModal()" class="px-4 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+let activeEntityView = 'attackers';
+
+async function loadEntityRiskQueue() {
+    const atkBody = document.getElementById('attackersTableBody');
+    const astBody = document.getElementById('assetsTableBody');
+    if (atkBody) atkBody.innerHTML = '<tr><td colspan="6" class="py-12 text-center text-slate-500"><i class="fa-solid fa-spinner fa-spin text-rose-400 mr-2"></i> Memuat data entitas...</td></tr>';
+
+    try {
+        const res = await fetch('/api/v1/entities/risk-queue');
+        const data = await res.json();
+        if (data.status !== 'success') throw new Error(data.detail || 'Failed');
+
+        // Render Attackers
+        if (atkBody) {
+            atkBody.innerHTML = data.top_attackers.map(a => {
+                let scoreColor = "text-rose-400";
+                let barColor = "bg-rose-500";
+                if (a.risk_score < 70) { scoreColor = "text-amber-400"; barColor = "bg-amber-500"; }
+                if (a.risk_score < 40) { scoreColor = "text-cyan-400"; barColor = "bg-cyan-500"; }
+
+                const scenarios = a.scenarios.map(s => `<span class="px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 text-[10px] font-mono border border-slate-700">${s}</span>`).join(' ') || '<span class="text-slate-500">-</span>';
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition">
+                        <td class="py-3 px-4 font-mono font-bold text-rose-400">${a.entity}</td>
+                        <td class="py-3 px-4">
+                            <div class="flex items-center gap-2">
+                                <span class="font-mono font-bold ${scoreColor} text-xs w-8">${a.risk_score}</span>
+                                <div class="w-24 bg-slate-800 h-1.5 rounded-full overflow-hidden">
+                                    <div class="${barColor} h-full" style="width: ${a.risk_score}%"></div>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="py-3 px-4 font-mono text-slate-300 font-semibold">${a.hit_count} Hits</td>
+                        <td class="py-3 px-4 max-w-xs truncate">${scenarios}</td>
+                        <td class="py-3 px-4">
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-950 text-rose-300 border border-rose-800">
+                                <i class="fa-solid fa-ban mr-1"></i>BANNED
+                            </span>
+                        </td>
+                        <td class="py-3 px-4 text-right">
+                            <button onclick="viewBlastRadius('ip', '${a.entity}')" class="px-2.5 py-1 rounded-lg bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-700/60 font-mono text-[11px] transition">
+                                <i class="fa-solid fa-atom mr-1"></i>Blast Radius
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // Render Assets
+        if (astBody) {
+            astBody.innerHTML = data.campus_assets.map(h => {
+                let statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-950 text-emerald-300 border border-emerald-800">NOMINAL</span>`;
+                if (h.status === 'critical_risk') statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-950 text-rose-300 border border-rose-800">CRITICAL RISK</span>`;
+                if (h.status === 'moderate_risk') statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-950 text-amber-300 border border-amber-800">MODERATE</span>`;
+
+                return `
+                    <tr class="hover:bg-slate-800/40 transition">
+                        <td class="py-3 px-4 font-mono">
+                            <span class="font-bold text-white block">${h.entity}</span>
+                            <span class="text-[10px] text-cyan-400">${h.ip_address}</span>
+                        </td>
+                        <td class="py-3 px-4 font-mono font-bold text-amber-400">${h.risk_score}/100</td>
+                        <td class="py-3 px-4 font-mono text-slate-300">${h.incident_count} Kasus</td>
+                        <td class="py-3 px-4">${statusBadge}</td>
+                        <td class="py-3 px-4 font-mono text-[11px] text-slate-400">${h.last_check ? new Date(h.last_check).toLocaleTimeString('id-ID') : '-'}</td>
+                        <td class="py-3 px-4 text-right">
+                            <button onclick="viewBlastRadius('host', '${h.entity}')" class="px-2.5 py-1 rounded-lg bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-700/60 font-mono text-[11px] transition">
+                                <i class="fa-solid fa-network-wired mr-1"></i>Radius
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+    } catch(e) {
+        if (atkBody) atkBody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-rose-400">Error: ${e.message}</td></tr>`;
+    }
+}
+
+function switchEntityView(view) {
+    activeEntityView = view;
+    const btnAtk = document.getElementById('btnTabAttackers');
+    const btnAst = document.getElementById('btnTabAssets');
+    const secAtk = document.getElementById('attackersViewSection');
+    const secAst = document.getElementById('assetsViewSection');
+
+    if (view === 'attackers') {
+        btnAtk.className = "px-4 py-2 rounded-xl text-xs font-mono font-bold bg-rose-950 text-rose-300 border border-rose-700 transition flex items-center gap-2";
+        btnAst.className = "px-4 py-2 rounded-xl text-xs font-mono font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition flex items-center gap-2";
+        secAtk.classList.remove('hidden');
+        secAst.classList.add('hidden');
+    } else {
+        btnAtk.className = "px-4 py-2 rounded-xl text-xs font-mono font-bold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700 transition flex items-center gap-2";
+        btnAst.className = "px-4 py-2 rounded-xl text-xs font-mono font-bold bg-cyan-950 text-cyan-300 border border-cyan-700 transition flex items-center gap-2";
+        secAtk.classList.add('hidden');
+        secAst.classList.remove('hidden');
+    }
+}
+
+async function viewBlastRadius(kind, entityVal) {
+    const modal = document.getElementById('blastRadiusModal');
+    const badge = document.getElementById('blastRadiusTargetBadge');
+    const summary = document.getElementById('blastRadiusSummaryText');
+    const hopsList = document.getElementById('blastHopsList');
+    if (!modal) return;
+
+    modal.classList.remove('hidden');
+    if (badge) badge.textContent = `${kind.toUpperCase()}: ${entityVal}`;
+    if (summary) summary.textContent = 'Menghitung radius dampak kompromi...';
+    if (hopsList) hopsList.innerHTML = '<div class="py-4 text-center text-slate-500 font-mono">Simulating topology graph...</div>';
+
+    try {
+        const res = await fetch(`/api/v1/entities/blast-radius/${kind}/${encodeURIComponent(entityVal)}`);
+        const data = await res.json();
+        if (data.status !== 'success') throw new Error(data.detail || 'Failed');
+
+        summary.textContent = data.blast_radius_summary;
+        hopsList.innerHTML = data.hops.map(h => `
+            <div class="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-between font-mono">
+                <div>
+                    <span class="text-xs font-bold text-rose-400 block">Hop ${h.hop}: ${h.description}</span>
+                    <span class="text-[11px] text-slate-400">${h.target || (h.sample ? h.sample.join(', ') : '-')}</span>
+                </div>
+                <span class="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300 font-bold">${h.status || (h.count + ' Nodes')}</span>
+            </div>
+        `).join('');
+
+    } catch(e) {
+        summary.textContent = 'Error: ' + e.message;
+    }
+}
+
+function closeBlastRadiusModal() {
+    const modal = document.getElementById('blastRadiusModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    loadEntityRiskQueue();
+});
+</script>
+{% endblock %}

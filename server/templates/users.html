@@ -1,0 +1,637 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Header & Action Buttons -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+            <div class="flex items-center space-x-2.5">
+                <div class="w-9 h-9 rounded-xl bg-cyan-950 border border-cyan-800 flex items-center justify-center text-cyan-400">
+                    <i class="fa-solid fa-users-gear text-base"></i>
+                </div>
+                <div>
+                    <h1 class="text-2xl font-bold text-white tracking-tight">User Manager</h1>
+                    <p class="text-xs text-slate-400">Kelola akun petugas NOC, pembagian hak akses (Administrator vs Viewer / Monitoring Saja), dan status login.</p>
+                </div>
+            </div>
+        </div>
+        <div class="flex items-center space-x-2">
+            <button onclick="loadUsersList()" class="flex items-center space-x-1.5 px-3 py-2 bg-cardbg hover:bg-slate-800 border border-borderbg rounded-lg text-xs text-slate-300 transition">
+                <i class="fa-solid fa-arrows-rotate text-cyan-400"></i>
+                <span>Refresh</span>
+            </button>
+            <button onclick="openCreateUserModal()" class="flex items-center space-x-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-md shadow-cyan-900/30 transition">
+                <i class="fa-solid fa-user-plus text-xs"></i>
+                <span>Tambah User Baru</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Quick Stats Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-cardbg border border-borderbg rounded-xl p-4 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center text-cyan-400 text-xl">
+                <i class="fa-solid fa-users"></i>
+            </div>
+            <div>
+                <p class="text-[11px] text-slate-400 uppercase tracking-wider font-semibold">Total Pengguna</p>
+                <h3 id="statTotalUsers" class="text-2xl font-bold text-white">-</h3>
+            </div>
+        </div>
+
+        <div class="bg-cardbg border border-borderbg rounded-xl p-4 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-cyan-950/60 border border-cyan-800/60 flex items-center justify-center text-cyan-300 text-xl">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+            <div>
+                <p class="text-[11px] text-cyan-400 uppercase tracking-wider font-semibold">Administrator (Full)</p>
+                <h3 id="statAdminUsers" class="text-2xl font-bold text-white">-</h3>
+            </div>
+        </div>
+
+        <div class="bg-cardbg border border-borderbg rounded-xl p-4 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-amber-950/60 border border-amber-800/60 flex items-center justify-center text-amber-400 text-xl">
+                <i class="fa-solid fa-eye"></i>
+            </div>
+            <div>
+                <p class="text-[11px] text-amber-400 uppercase tracking-wider font-semibold">Viewer (Monitoring)</p>
+                <h3 id="statViewerUsers" class="text-2xl font-bold text-white">-</h3>
+            </div>
+        </div>
+
+        <div class="bg-cardbg border border-borderbg rounded-xl p-4 flex items-center space-x-4">
+            <div class="w-12 h-12 rounded-xl bg-emerald-950/60 border border-emerald-800/60 flex items-center justify-center text-emerald-400 text-xl">
+                <i class="fa-solid fa-user-check"></i>
+            </div>
+            <div>
+                <p class="text-[11px] text-emerald-400 uppercase tracking-wider font-semibold">Status Aktif</p>
+                <h3 id="statActiveUsers" class="text-2xl font-bold text-white">-</h3>
+            </div>
+        </div>
+    </div>
+
+    <!-- Role Permissions Explainer Card -->
+    <div class="bg-gradient-to-r from-slate-900/90 via-cardbg to-slate-900/90 border border-slate-800 rounded-2xl p-5 shadow-sm">
+        <div class="flex items-center space-x-2.5 mb-3">
+            <i class="fa-solid fa-circle-info text-cyan-400 text-sm"></i>
+            <h3 class="text-sm font-bold text-white tracking-wide uppercase">Panduan Hak Akses Peran (Role-Based Access Control)</h3>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+            <div class="bg-slate-950/60 border border-cyan-900/50 rounded-xl p-3.5 space-y-2">
+                <div class="flex items-center space-x-2 text-cyan-300 font-bold">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                    <span>Role: Administrator (Akses Penuh)</span>
+                </div>
+                <p class="text-slate-400 leading-relaxed">
+                    Memiliki hak akses penuh untuk memantau, mengeksekusi aksi mitigasi (unban/ban IP, switch mode WAF, scan malware, restart service), mengubah konfigurasi notifikasi Telegram/Gemini, serta mengelola akun pengguna lain.
+                </p>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                    <span class="px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800 text-cyan-300 text-[10px] font-mono">ALL MONITORING</span>
+                    <span class="px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800 text-cyan-300 text-[10px] font-mono">BAN / UNBAN</span>
+                    <span class="px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800 text-cyan-300 text-[10px] font-mono">SETTINGS</span>
+                    <span class="px-2 py-0.5 rounded bg-cyan-950/80 border border-cyan-800 text-cyan-300 text-[10px] font-mono">USER MANAGER</span>
+                </div>
+            </div>
+
+            <div class="bg-slate-950/60 border border-amber-900/50 rounded-xl p-3.5 space-y-2">
+                <div class="flex items-center space-x-2 text-amber-300 font-bold">
+                    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                    <span>Role: Viewer (Hanya Monitoring)</span>
+                </div>
+                <p class="text-slate-400 leading-relaxed">
+                    Dikhususkan untuk staf pemantau / operator read-only. Pengguna dapat melihat seluruh dashboard telemetri, grafik serangan, peta topologi, log insiden, dan laporan eksekutif secara real-time, <strong>namun diblokir dari melakukan ban/unban, perubahan aturan WAF, scan/perbaikan, pengubahan setting, maupun manajemen user</strong>.
+                </p>
+                <div class="flex flex-wrap gap-1.5 pt-1">
+                    <span class="px-2 py-0.5 rounded bg-emerald-950/80 border border-emerald-800 text-emerald-300 text-[10px] font-mono">READ-ONLY TELEMETRY</span>
+                    <span class="px-2 py-0.5 rounded bg-rose-950/80 border border-rose-800 text-rose-300 text-[10px] font-mono">NO ACTION</span>
+                    <span class="px-2 py-0.5 rounded bg-rose-950/80 border border-rose-800 text-rose-300 text-[10px] font-mono">NO SETTINGS</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Users Table Container -->
+    <div class="bg-cardbg border border-borderbg rounded-2xl p-6 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-borderbg pb-4">
+            <div>
+                <h2 class="text-base font-bold text-white">Daftar Akun Pengguna</h2>
+                <p class="text-xs text-slate-400">Semua akun yang terdaftar untuk mengakses CrowdSec Central Monitoring.</p>
+            </div>
+            <div class="w-full sm:w-64">
+                <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-3 top-3 text-xs text-slate-500"></i>
+                    <input type="text" id="userSearchInput" onkeyup="filterUsersTable()" placeholder="Cari username / nama..." class="w-full bg-darkbg border border-borderbg rounded-xl pl-8 pr-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+                </div>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+                <thead>
+                    <tr class="text-slate-400 border-b border-slate-800 uppercase tracking-wider font-semibold text-[11px]">
+                        <th class="py-3 px-3">Pengguna</th>
+                        <th class="py-3 px-3">Peran (Role)</th>
+                        <th class="py-3 px-3">Email</th>
+                        <th class="py-3 px-3">Status</th>
+                        <th class="py-3 px-3">Terakhir Login</th>
+                        <th class="py-3 px-3">Dibuat Pada</th>
+                        <th class="py-3 px-3 text-right">Aksi</th>
+                    </tr>
+                </thead>
+                <tbody id="usersTableBody" class="divide-y divide-slate-800/60 font-sans">
+                    <tr>
+                        <td colspan="7" class="py-8 text-center text-slate-500">Memuat data pengguna...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+</div>
+
+<!-- Modal: Tambah User Baru -->
+<div id="createUserModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+        <button onclick="closeCreateUserModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+
+        <div class="flex items-center space-x-3 mb-5">
+            <div class="w-10 h-10 rounded-xl bg-cyan-950 text-cyan-400 flex items-center justify-center border border-cyan-800">
+                <i class="fa-solid fa-user-plus text-base"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-white">Tambah Pengguna Baru</h3>
+                <p class="text-xs text-slate-400">Daftarkan akun petugas baru ke Central Monitoring.</p>
+            </div>
+        </div>
+
+        <form id="createUserForm" onsubmit="handleCreateUser(event)" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Username <span class="text-rose-400">*</span></label>
+                    <input type="text" id="newUsername" required placeholder="misal: operator1" class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+                    <p class="text-[10px] text-slate-500 mt-0.5">Huruf kecil, angka, atau strip.</p>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Lengkap <span class="text-rose-400">*</span></label>
+                    <input type="text" id="newFullName" required placeholder="misal: Budi Santoso" class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Alamat Email</label>
+                <input type="email" id="newEmail" placeholder="misal: budi@upgripnk.ac.id" class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Password <span class="text-rose-400">*</span></label>
+                <div class="relative">
+                    <input type="password" id="newPassword" required minlength="6" placeholder="Minimal 6 karakter" class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+                    <button type="button" onclick="togglePasswordVisibility('newPassword', this)" class="absolute right-3 top-2 text-slate-500 hover:text-slate-300">
+                        <i class="fa-regular fa-eye text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Peran Akun (Role) <span class="text-rose-400">*</span></label>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="relative flex flex-col p-3 rounded-xl border border-borderbg bg-darkbg/60 cursor-pointer hover:border-slate-600 transition has-[:checked]:border-cyan-500 has-[:checked]:bg-cyan-950/20">
+                        <div class="flex items-center space-x-2">
+                            <input type="radio" name="newRole" value="admin" class="text-cyan-600 focus:ring-0">
+                            <span class="text-xs font-bold text-slate-200">Administrator</span>
+                        </div>
+                        <span class="text-[10px] text-slate-400 mt-1">Akses penuh: aksi mitigasi, unban, setting, dan user.</span>
+                    </label>
+
+                    <label class="relative flex flex-col p-3 rounded-xl border border-borderbg bg-darkbg/60 cursor-pointer hover:border-slate-600 transition has-[:checked]:border-amber-500 has-[:checked]:bg-amber-950/20">
+                        <div class="flex items-center space-x-2">
+                            <input type="radio" name="newRole" value="viewer" checked class="text-amber-600 focus:ring-0">
+                            <span class="text-xs font-bold text-amber-300">Viewer (Monitoring)</span>
+                        </div>
+                        <span class="text-[10px] text-slate-400 mt-1">Hanya monitoring telemetri tanpa aksi & setting.</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2 pt-1">
+                <input type="checkbox" id="newIsActive" checked class="rounded border-borderbg bg-darkbg text-cyan-600 focus:ring-0">
+                <label for="newIsActive" class="text-xs text-slate-300 font-medium cursor-pointer">Aktifkan akun ini segera</label>
+            </div>
+
+            <div class="pt-4 flex items-center justify-end space-x-2 border-t border-slate-800">
+                <button type="button" onclick="closeCreateUserModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium transition">
+                    Batal
+                </button>
+                <button type="submit" id="btnSubmitCreateUser" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg text-xs font-semibold shadow-md shadow-cyan-900/30 transition">
+                    Simpan Pengguna
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Edit User -->
+<div id="editUserModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-lg w-full p-6 shadow-2xl relative">
+        <button onclick="closeEditUserModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+
+        <div class="flex items-center space-x-3 mb-5">
+            <div class="w-10 h-10 rounded-xl bg-blue-950 text-blue-400 flex items-center justify-center border border-blue-800">
+                <i class="fa-solid fa-user-pen text-base"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-white">Edit Pengguna</h3>
+                <p class="text-xs text-slate-400">Perbarui profil, peran hak akses, status, atau reset password.</p>
+            </div>
+        </div>
+
+        <form id="editUserForm" onsubmit="handleUpdateUser(event)" class="space-y-4">
+            <input type="hidden" id="editUserId">
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Username</label>
+                    <input type="text" id="editUsername" readonly class="w-full bg-slate-900/80 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-400 font-mono select-none cursor-not-allowed">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Lengkap <span class="text-rose-400">*</span></label>
+                    <input type="text" id="editFullName" required class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Alamat Email</label>
+                <input type="email" id="editEmail" class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Peran Akun (Role) <span class="text-rose-400">*</span></label>
+                <div class="grid grid-cols-2 gap-3">
+                    <label class="relative flex flex-col p-3 rounded-xl border border-borderbg bg-darkbg/60 cursor-pointer hover:border-slate-600 transition has-[:checked]:border-cyan-500 has-[:checked]:bg-cyan-950/20">
+                        <div class="flex items-center space-x-2">
+                            <input type="radio" name="editRole" value="admin" class="text-cyan-600 focus:ring-0">
+                            <span class="text-xs font-bold text-slate-200">Administrator</span>
+                        </div>
+                        <span class="text-[10px] text-slate-400 mt-1">Akses penuh: aksi mitigasi, unban, setting, dan user.</span>
+                    </label>
+
+                    <label class="relative flex flex-col p-3 rounded-xl border border-borderbg bg-darkbg/60 cursor-pointer hover:border-slate-600 transition has-[:checked]:border-amber-500 has-[:checked]:bg-amber-950/20">
+                        <div class="flex items-center space-x-2">
+                            <input type="radio" name="editRole" value="viewer" class="text-amber-600 focus:ring-0">
+                            <span class="text-xs font-bold text-amber-300">Viewer (Monitoring)</span>
+                        </div>
+                        <span class="text-[10px] text-slate-400 mt-1">Hanya monitoring telemetri tanpa aksi & setting.</span>
+                    </label>
+                </div>
+            </div>
+
+            <div class="border-t border-slate-800 pt-3">
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Ganti Password Baru <span class="text-[10px] text-slate-500 font-normal">(Kosongkan jika tidak ingin mengubah password)</span></label>
+                <div class="relative">
+                    <input type="password" id="editPassword" minlength="6" placeholder="Masukkan password baru..." class="w-full bg-darkbg border border-borderbg rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+                    <button type="button" onclick="togglePasswordVisibility('editPassword', this)" class="absolute right-3 top-2 text-slate-500 hover:text-slate-300">
+                        <i class="fa-regular fa-eye text-xs"></i>
+                    </button>
+                </div>
+            </div>
+
+            <div class="flex items-center space-x-2 pt-1">
+                <input type="checkbox" id="editIsActive" class="rounded border-borderbg bg-darkbg text-cyan-600 focus:ring-0">
+                <label for="editIsActive" class="text-xs text-slate-300 font-medium cursor-pointer">Akun aktif</label>
+            </div>
+
+            <div class="pt-4 flex items-center justify-end space-x-2 border-t border-slate-800">
+                <button type="button" onclick="closeEditUserModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium transition">
+                    Batal
+                </button>
+                <button type="submit" id="btnSubmitEditUser" class="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white rounded-lg text-xs font-semibold shadow-md transition">
+                    Simpan Perubahan
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Konfirmasi Hapus User -->
+<div id="deleteUserModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-cardbg border border-borderbg rounded-2xl max-w-sm w-full p-6 shadow-2xl relative">
+        <div class="w-12 h-12 rounded-xl bg-rose-950/80 text-rose-400 border border-rose-800 flex items-center justify-center mx-auto mb-4 text-xl">
+            <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <h3 class="text-base font-bold text-white text-center mb-1">Hapus Pengguna?</h3>
+        <p class="text-xs text-slate-400 text-center mb-5">
+            Apakah Anda yakin ingin menghapus akun <span id="deleteUsernameSpan" class="font-bold text-rose-300 font-mono"></span>? Tindakan ini tidak dapat dibatalkan.
+        </p>
+
+        <div class="flex items-center space-x-2 justify-center">
+            <button onclick="closeDeleteUserModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-lg text-xs font-medium transition">
+                Batal
+            </button>
+            <button onclick="confirmDeleteUser()" id="btnConfirmDelete" class="px-4 py-2 bg-rose-600 hover:bg-rose-500 text-white rounded-lg text-xs font-semibold shadow-md transition">
+                Ya, Hapus Akun
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentUsersData = [];
+    let userToDeleteId = null;
+
+    document.addEventListener("DOMContentLoaded", () => {
+        loadUsersList();
+    });
+
+    async function loadUsersList() {
+        try {
+            const data = await window.safeFetchJson("/api/v1/users/");
+            currentUsersData = data.users || [];
+            renderUsersTable(currentUsersData);
+            updateStats(currentUsersData);
+        } catch (e) {
+            console.error("Error loading users:", e);
+            showToast("Gagal memuat pengguna: " + e.message, "error");
+        }
+    }
+
+    function updateStats(users) {
+        const total = users.length;
+        const admins = users.filter(u => u.role === "admin").length;
+        const viewers = users.filter(u => u.role === "viewer").length;
+        const actives = users.filter(u => u.is_active).length;
+
+        document.getElementById("statTotalUsers").innerText = total;
+        document.getElementById("statAdminUsers").innerText = admins;
+        document.getElementById("statViewerUsers").innerText = viewers;
+        document.getElementById("statActiveUsers").innerText = actives;
+    }
+
+    function renderUsersTable(users) {
+        const tbody = document.getElementById("usersTableBody");
+        if (!users || users.length === 0) {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="7" class="py-8 text-center text-slate-500">Tidak ada pengguna yang cocok.</td>
+                </tr>
+            `;
+            return;
+        }
+
+        tbody.innerHTML = users.map(u => {
+            const isViewer = u.role === "viewer";
+            const roleBadge = isViewer
+                ? `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-950/80 text-amber-300 border border-amber-800 flex items-center space-x-1.5 w-max">
+                     <i class="fa-solid fa-eye text-[10px]"></i>
+                     <span>Viewer (Monitoring)</span>
+                   </span>`
+                : `<span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-cyan-950/80 text-cyan-300 border border-cyan-800 flex items-center space-x-1.5 w-max">
+                     <i class="fa-solid fa-shield-halved text-[10px]"></i>
+                     <span>Administrator</span>
+                   </span>`;
+
+            const statusBadge = u.is_active
+                ? `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-950/80 text-emerald-300 border border-emerald-800">Aktif</span>`
+                : `<span class="px-2 py-0.5 rounded text-[10px] font-semibold bg-slate-900 text-slate-500 border border-slate-800">Nonaktif</span>`;
+
+            const initial = (u.username[0] || "U").toUpperCase();
+            const avatarBg = isViewer ? "from-amber-600 to-orange-600" : "from-cyan-600 to-blue-600";
+
+            return `
+                <tr class="hover:bg-slate-800/40 transition">
+                    <td class="py-3.5 px-3">
+                        <div class="flex items-center space-x-3">
+                            <div class="w-8 h-8 rounded-lg bg-gradient-to-tr ${avatarBg} flex items-center justify-center text-white text-xs font-bold shadow-sm">
+                                ${initial}
+                            </div>
+                            <div>
+                                <div class="font-bold text-slate-200 text-xs">${escapeHtml(u.full_name)}</div>
+                                <div class="text-[11px] text-slate-400 font-mono">@${escapeHtml(u.username)}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td class="py-3.5 px-3">
+                        ${roleBadge}
+                    </td>
+                    <td class="py-3.5 px-3 text-slate-300 font-mono text-[11px]">
+                        ${u.email ? escapeHtml(u.email) : '<span class="text-slate-500 italic">-</span>'}
+                    </td>
+                    <td class="py-3.5 px-3">
+                        ${statusBadge}
+                    </td>
+                    <td class="py-3.5 px-3 text-slate-400 font-mono text-[11px]">
+                        ${escapeHtml(u.last_login)}
+                    </td>
+                    <td class="py-3.5 px-3 text-slate-400 font-mono text-[11px]">
+                        ${escapeHtml(u.created_at)}
+                    </td>
+                    <td class="py-3.5 px-3 text-right">
+                        <div class="flex items-center justify-end space-x-1.5">
+                            <button onclick="openEditUserModal(${u.id})" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition" title="Edit Pengguna">
+                                <i class="fa-solid fa-pencil text-xs"></i>
+                            </button>
+                            <button onclick="toggleUserStatus(${u.id})" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 ${u.is_active ? 'text-amber-400' : 'text-emerald-400'} border border-slate-700 transition" title="${u.is_active ? 'Nonaktifkan' : 'Aktifkan'}">
+                                <i class="fa-solid ${u.is_active ? 'fa-ban' : 'fa-check'} text-xs"></i>
+                            </button>
+                            <button onclick="openDeleteUserModal(${u.id}, '${escapeHtml(u.username)}')" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950/80 text-slate-400 hover:text-rose-300 border border-slate-700 hover:border-rose-800 transition" title="Hapus Pengguna">
+                                <i class="fa-solid fa-trash-can text-xs"></i>
+                            </button>
+                        </div>
+                    </td>
+                </tr>
+            `;
+        }).join("");
+    }
+
+    function filterUsersTable() {
+        const query = document.getElementById("userSearchInput").value.toLowerCase().trim();
+        if (!query) {
+            renderUsersTable(currentUsersData);
+            return;
+        }
+        const filtered = currentUsersData.filter(u => 
+            u.username.toLowerCase().includes(query) ||
+            u.full_name.toLowerCase().includes(query) ||
+            (u.email && u.email.toLowerCase().includes(query)) ||
+            u.role.toLowerCase().includes(query)
+        );
+        renderUsersTable(filtered);
+    }
+
+    // --- Create User ---
+    function openCreateUserModal() {
+        document.getElementById("createUserForm").reset();
+        document.getElementById("newIsActive").checked = true;
+        document.getElementById("createUserModal").classList.remove("hidden");
+    }
+
+    function closeCreateUserModal() {
+        document.getElementById("createUserModal").classList.add("hidden");
+    }
+
+    async function handleCreateUser(e) {
+        e.preventDefault();
+        const username = document.getElementById("newUsername").value.trim();
+        const full_name = document.getElementById("newFullName").value.trim();
+        const email = document.getElementById("newEmail").value.trim() || null;
+        const password = document.getElementById("newPassword").value;
+        const role = document.querySelector('input[name="newRole"]:checked')?.value || "viewer";
+        const is_active = document.getElementById("newIsActive").checked;
+
+        const btn = document.getElementById("btnSubmitCreateUser");
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Menyimpan...`;
+
+        try {
+            const res = await window.safeFetchJson("/api/v1/users/", {
+                method: "POST",
+                body: JSON.stringify({
+                    username, full_name, email, password, role, is_active
+                })
+            });
+            showToast(res.message || "Pengguna berhasil dibuat!", "success");
+            closeCreateUserModal();
+            loadUsersList();
+        } catch (err) {
+            showToast("Gagal membuat pengguna: " + err.message, "error");
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = `Simpan Pengguna`;
+        }
+    }
+
+    // --- Edit User ---
+    function openEditUserModal(userId) {
+        const user = currentUsersData.find(u => u.id === userId);
+        if (!user) return;
+
+        document.getElementById("editUserId").value = user.id;
+        document.getElementById("editUsername").value = user.username;
+        document.getElementById("editFullName").value = user.full_name;
+        document.getElementById("editEmail").value = user.email || "";
+        document.getElementById("editPassword").value = "";
+        document.getElementById("editIsActive").checked = user.is_active;
+
+        const roleRadios = document.querySelectorAll('input[name="editRole"]');
+        roleRadios.forEach(r => {
+            r.checked = (r.value === user.role);
+        });
+
+        document.getElementById("editUserModal").classList.remove("hidden");
+    }
+
+    function closeEditUserModal() {
+        document.getElementById("editUserModal").classList.add("hidden");
+    }
+
+    async function handleUpdateUser(e) {
+        e.preventDefault();
+        const userId = document.getElementById("editUserId").value;
+        const full_name = document.getElementById("editFullName").value.trim();
+        const email = document.getElementById("editEmail").value.trim() || null;
+        const password = document.getElementById("editPassword").value;
+        const role = document.querySelector('input[name="editRole"]:checked')?.value || "viewer";
+        const is_active = document.getElementById("editIsActive").checked;
+
+        const payload = { full_name, email, role, is_active };
+        if (password && password.trim().length > 0) {
+            payload.password = password.trim();
+        }
+
+        const btn = document.getElementById("btnSubmitEditUser");
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Menyimpan...`;
+
+        try {
+            const res = await window.safeFetchJson(`/api/v1/users/${userId}`, {
+                method: "PUT",
+                body: JSON.stringify(payload)
+            });
+            showToast(res.message || "Pengguna berhasil diperbarui!", "success");
+            closeEditUserModal();
+            loadUsersList();
+        } catch (err) {
+            showToast("Gagal memperbarui pengguna: " + err.message, "error");
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = `Simpan Perubahan`;
+        }
+    }
+
+    // --- Toggle User Status ---
+    async function toggleUserStatus(userId) {
+        try {
+            const res = await window.safeFetchJson(`/api/v1/users/${userId}/toggle-status`, {
+                method: "POST"
+            });
+            showToast(res.message || "Status pengguna berhasil diubah", "success");
+            loadUsersList();
+        } catch (err) {
+            showToast("Gagal mengubah status: " + err.message, "error");
+        }
+    }
+
+    // --- Delete User ---
+    function openDeleteUserModal(userId, username) {
+        userToDeleteId = userId;
+        document.getElementById("deleteUsernameSpan").innerText = "@" + username;
+        document.getElementById("deleteUserModal").classList.remove("hidden");
+    }
+
+    function closeDeleteUserModal() {
+        userToDeleteId = null;
+        document.getElementById("deleteUserModal").classList.add("hidden");
+    }
+
+    async function confirmDeleteUser() {
+        if (!userToDeleteId) return;
+        const btn = document.getElementById("btnConfirmDelete");
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin mr-1"></i> Menghapus...`;
+
+        try {
+            const res = await window.safeFetchJson(`/api/v1/users/${userToDeleteId}`, {
+                method: "DELETE"
+            });
+            showToast(res.message || "Pengguna berhasil dihapus", "success");
+            closeDeleteUserModal();
+            loadUsersList();
+        } catch (err) {
+            showToast("Gagal menghapus pengguna: " + err.message, "error");
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = `Ya, Hapus Akun`;
+        }
+    }
+
+    function togglePasswordVisibility(inputId, btn) {
+        const input = document.getElementById(inputId);
+        const icon = btn.querySelector("i");
+        if (input.type === "password") {
+            input.type = "text";
+            icon.classList.remove("fa-eye");
+            icon.classList.add("fa-eye-slash");
+        } else {
+            input.type = "password";
+            icon.classList.remove("fa-eye-slash");
+            icon.classList.add("fa-eye");
+        }
+    }
+
+    function escapeHtml(text) {
+        if (!text) return "";
+        return String(text)
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#039;");
+    }
+</script>
+{% endblock %}

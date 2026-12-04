@@ -1,0 +1,16 @@
+[Unit]
+Description=Central NOC CrowdSec & Wazuh Monitoring Server
+After=network.target docker.service
+
+[Service]
+Type=simple
+User=noc
+Group=noc
+WorkingDirectory=/home/noc/rektorat/crowdsec-monitor/server
+ExecStart=/home/noc/rektorat/crowdsec-monitor/server/venv/bin/python -m uvicorn app.main:app --app-dir /home/noc/rektorat/crowdsec-monitor/server --host 0.0.0.0 --port 8888 --reload
+Restart=always
+RestartSec=5s
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

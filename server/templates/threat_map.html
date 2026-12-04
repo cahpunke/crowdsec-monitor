@@ -1,0 +1,392 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- D3 and TopoJSON Libraries for SelfThreatMap Cyber World Map -->
+<script src="/static/js/d3.min.js"></script>
+<script src="/static/js/topojson.min.js"></script>
+<script src="/static/js/threat-map.js?v=20261109_v4"></script>
+
+<div class="space-y-6">
+    <!-- Header Page & Controls -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-borderbg">
+        <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-600 to-emerald-600 flex items-center justify-center shadow-lg shadow-cyan-500/20">
+                <i class="fa-solid fa-earth-americas text-white text-lg"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-white tracking-tight flex items-center gap-2">
+                    <span>Cyber Threat Map</span>
+                    <span class="px-2 py-0.5 text-xs rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 font-mono flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+                        <span>SELFTHREATMAP 60 FPS</span>
+                    </span>
+                </h1>
+                <p class="text-xs text-slate-400">Peta visualisasi lintasan ancaman siber global real-time menuju UPGRIPNK Central SOC (Pontianak, Indonesia)</p>
+            </div>
+        </div>
+
+        <!-- Toolbar: Flight Path Styles & Zoom Controls -->
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- Flight Path Style Selector -->
+            <div class="flex items-center bg-cardbg rounded-xl border border-borderbg px-2.5 py-1.5 text-xs">
+                <i class="fa-solid fa-meteor text-cyan-400 text-xs mr-2"></i>
+                <span class="text-slate-400 text-[11px] mr-1.5 font-semibold">Gaya Lintasan:</span>
+                <select id="threatFlightStyleSelect" onchange="changeThreatFlightStyle(this.value)" class="bg-transparent text-xs text-cyan-300 font-mono focus:outline-none cursor-pointer">
+                    <option value="rakete" selected>🚀 Ballistic Rocket</option>
+                    <option value="hp64">🏹 Honeypot-64 Arc</option>
+                    <option value="laserpuls">⚡ Laser Pulse</option>
+                    <option value="plasma">🔮 Plasma Energy</option>
+                    <option value="blitz">⚡ Electric Blitz</option>
+                    <option value="komet">☄️ Cosmic Comet</option>
+                    <option value="tracer">🎯 Tracer Fire</option>
+                    <option value="paket">📦 Cyber Data Packet</option>
+                    <option value="sinus">〰️ Quantum Sinus</option>
+                    <option value="hologramm">🌐 Holographic Arc</option>
+                </select>
+            </div>
+
+            <!-- Zoom Controls -->
+            <div class="flex items-center bg-cardbg rounded-xl border border-borderbg p-1 text-xs space-x-1">
+                <button onclick="zoomThreatMap(1.3)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition font-mono font-bold" title="Zoom In">+</button>
+                <button onclick="zoomThreatMap(0.7)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition font-mono font-bold" title="Zoom Out">-</button>
+                <button onclick="resetThreatMapZoom()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-cyan-950 hover:text-cyan-300 text-slate-300 transition text-[11px] font-semibold flex items-center gap-1" title="Fokuskan ke Indonesia (Home)">
+                    <span>🇮🇩 Home</span>
+                </button>
+            </div>
+
+            <!-- Animation Play/Pause -->
+            <button onclick="toggleThreatAnimation()" id="btnToggleThreatAnim" class="flex items-center space-x-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition" title="Jeda/Mulai Animasi">
+                <i class="fa-solid fa-pause text-cyan-400" id="iconThreatAnim"></i>
+                <span id="textThreatAnim">60 FPS</span>
+            </button>
+
+            <!-- Replay Button -->
+            <button onclick="replayRecentThreats()" class="flex items-center space-x-1.5 px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-700 transition" title="Putar Ulang Serangan Terakhir">
+                <i class="fa-solid fa-play text-cyan-400 text-xs"></i>
+                <span>Replay</span>
+            </button>
+
+            <!-- Refresh Button -->
+            <button onclick="loadThreatMapData(true)" class="p-2 rounded-xl bg-cardbg hover:bg-slate-800 border border-borderbg text-slate-300 hover:text-white text-xs transition" title="Refresh Data Ancaman">
+                <i class="fa-solid fa-arrows-rotate text-cyan-400" id="iconThreatRefresh"></i>
+            </button>
+        </div>
+    </div>
+
+    <!-- Threat KPI Metrics Bar -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+        <div class="bg-cardbg border border-borderbg p-3.5 rounded-xl flex items-center justify-between">
+            <div>
+                <span class="text-slate-400 block text-[11px]">Total Vektor Terintercept</span>
+                <span class="text-lg font-bold text-white font-mono" id="kpiThreatTotal">0</span>
+                <span class="text-[10px] text-slate-500 font-mono block">Bans + WAF 403 / Wazuh</span>
+            </div>
+            <div class="w-10 h-10 rounded-lg bg-rose-950/60 border border-rose-800/80 flex items-center justify-center text-rose-400 text-lg">
+                <i class="fa-solid fa-shield-halved"></i>
+            </div>
+        </div>
+
+        <div class="bg-cardbg border border-borderbg p-3.5 rounded-xl flex items-center justify-between">
+            <div>
+                <span class="text-slate-400 block text-[11px]">Negara Asal Penyerang</span>
+                <span class="text-lg font-bold text-cyan-300 font-mono" id="kpiThreatCountries">0</span>
+                <span class="text-[10px] text-slate-500 font-mono block">Terpetakan Geografis</span>
+            </div>
+            <div class="w-10 h-10 rounded-lg bg-cyan-950/60 border border-cyan-800/80 flex items-center justify-center text-cyan-400 text-lg">
+                <i class="fa-solid fa-earth-americas"></i>
+            </div>
+        </div>
+
+        <div class="bg-cardbg border border-borderbg p-3.5 rounded-xl flex items-center justify-between">
+            <div>
+                <span class="text-slate-400 block text-[11px]">Sanksi Ban Aktif</span>
+                <span class="text-lg font-bold text-rose-400 font-mono" id="kpiThreatBans">0</span>
+                <span class="text-[10px] text-slate-500 font-mono block">CrowdSec Firewall Drops</span>
+            </div>
+            <div class="w-10 h-10 rounded-lg bg-red-950/60 border border-red-800/80 flex items-center justify-center text-red-400 text-lg">
+                <i class="fa-solid fa-ban"></i>
+            </div>
+        </div>
+
+        <div class="bg-cardbg border border-borderbg p-3.5 rounded-xl flex items-center justify-between">
+            <div>
+                <span class="text-slate-400 block text-[11px]">Blokir WAF & Wazuh</span>
+                <span class="text-lg font-bold text-emerald-400 font-mono" id="kpiThreatWaf">0</span>
+                <span class="text-[10px] text-slate-500 font-mono block">ModSecurity OWASP CRS</span>
+            </div>
+            <div class="w-10 h-10 rounded-lg bg-emerald-950/60 border border-emerald-800/80 flex items-center justify-center text-emerald-400 text-lg">
+                <i class="fa-solid fa-lock"></i>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Workspace: Cyber Map (8 Cols) + Telemetry & Live Feed (4 Cols) -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- Left: Cyber Map Canvas (8 Cols) -->
+        <div class="lg:col-span-8 flex flex-col space-y-3">
+            <div id="threatMapWrapper" class="relative w-full h-[640px] bg-[#040915] rounded-2xl border border-slate-800 shadow-2xl overflow-hidden select-none">
+                
+                <!-- SVG Layer for D3 Natural Earth Base Map -->
+                <svg id="threatMapSvg" class="w-full h-full block"></svg>
+
+                <!-- Overlay Canvas for 60fps Ballistic Missiles -->
+                <canvas id="threatMissilesCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+                <!-- Map Floating Header Overlay -->
+                <div class="absolute top-3 left-3 z-10 flex items-center gap-2 pointer-events-none">
+                    <span class="px-2.5 py-1 rounded-lg bg-slate-900/90 border border-slate-700/80 text-[10px] font-mono text-cyan-300 backdrop-blur-md flex items-center gap-1.5 shadow-lg">
+                        <span class="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
+                        <span>TARGET: UPGRIPNK CENTRAL SOC (172.1.0.0/16)</span>
+                    </span>
+                    <span id="threatMapStatusBadge" class="px-2.5 py-1 rounded-lg bg-emerald-950/90 border border-emerald-700/80 text-[10px] font-mono text-emerald-300 backdrop-blur-md flex items-center gap-1.5 shadow-lg transition duration-200">
+                        <span id="threatMapStatusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        <span id="threatMapStatusText">STANDBY · MENUNGGU SERANGAN BARU</span>
+                    </span>
+                </div>
+
+                <!-- Map Floating Legend Overlay -->
+                <div class="absolute bottom-3 left-3 z-10 flex flex-wrap items-center gap-2 pointer-events-none text-[10px] font-mono">
+                    <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-800 text-rose-400 backdrop-blur-md flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-rose-500"></span> Attacker Origin
+                    </span>
+                    <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-800 text-cyan-300 backdrop-blur-md flex items-center gap-1">
+                        <span class="w-2 h-2 rounded-full bg-cyan-400"></span> 🇮🇩 Pontianak SOC
+                    </span>
+                    <span class="px-2 py-0.5 rounded bg-slate-900/80 border border-slate-800 text-amber-300 backdrop-blur-md flex items-center gap-1">
+                        <i class="fa-solid fa-arrow-trend-up text-[9px]"></i> Ballistic Trajectory
+                    </span>
+                </div>
+
+                <!-- Map Tooltip -->
+                <div id="threatMapTooltip" class="absolute hidden z-20 pointer-events-none bg-slate-950/95 border border-cyan-800/80 text-slate-200 text-xs rounded-xl p-3 shadow-2xl backdrop-blur-md max-w-xs transition-opacity duration-150 font-mono">
+                    <div id="threatTooltipContent"></div>
+                </div>
+            </div>
+
+            <!-- Footer under map -->
+            <div class="flex items-center justify-between text-[11px] text-slate-500 font-mono px-2">
+                <span>Proyeksi: D3 Natural Earth 1 · TopoJSON Global Vector Data (SelfThreatMap)</span>
+                <span id="threatMapFpsLabel" class="text-cyan-500">Engine: 60 FPS Canvas</span>
+            </div>
+        </div>
+
+        <!-- Right: Telemetry & Live Threat Feed (4 Cols) -->
+        <div class="lg:col-span-4 flex flex-col space-y-4">
+            
+            <!-- Top Attacking Countries Panel -->
+            <div class="bg-cardbg border border-borderbg rounded-2xl p-4 shadow-xl flex flex-col">
+                <div class="flex items-center justify-between pb-2 mb-3 border-b border-borderbg">
+                    <h3 class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-2">
+                        <i class="fa-solid fa-trophy text-amber-400"></i>
+                        <span>Top Negara Penyerang</span>
+                    </h3>
+                    <span class="text-[10px] font-mono text-slate-400">DISTRIBUSI</span>
+                </div>
+                <div id="threatCountryList" class="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                    <div class="text-center py-6 text-slate-500 text-xs">Memuat data asal negara...</div>
+                </div>
+            </div>
+
+            <!-- Live Attack Feed / Stream (SelfThreatMap Cyber Stream) -->
+            <div class="bg-cardbg border border-borderbg rounded-2xl p-4 shadow-xl flex flex-col flex-1 min-h-[350px]">
+                <div class="flex items-center justify-between pb-2 mb-3 border-b border-borderbg">
+                    <div class="flex items-center space-x-2">
+                        <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+                        <h3 class="text-xs font-bold text-white uppercase tracking-wider">Live Security Stream</h3>
+                    </div>
+                    <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800">REALTIME</span>
+                </div>
+                <div id="threatLiveTicker" class="space-y-2 flex-1 overflow-y-auto pr-1 max-h-[330px]">
+                    <div class="text-center py-8 text-slate-500 text-xs">Menghubungkan ke stream keamanan...</div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<!-- ============================================================== -->
+<!-- THREAT INTELLIGENCE DEEP-DIVE MODAL (CTI PORTAL)                -->
+<!-- ============================================================== -->
+<div id="threatIntelModal" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-[#0b1329] border border-cyan-500/40 rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-4 text-xs font-sans">
+        
+        <!-- Modal Header -->
+        <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 text-base">
+                    <i class="fa-solid fa-satellite-dish"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-white tracking-tight flex items-center gap-2">
+                        <span>Threat Intelligence Deep-Dive</span>
+                        <span class="px-2 py-0.2 rounded-full bg-cyan-950 text-cyan-400 border border-cyan-800 text-[10px] font-mono">CTI PORTAL</span>
+                    </h3>
+                    <p class="text-[11px] text-slate-400">Analisis reputasi ancaman eksternal dan telemetri global penyerang</p>
+                </div>
+            </div>
+            <button onclick="closeThreatIntelModal()" class="text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark text-base"></i>
+            </button>
+        </div>
+
+        <!-- Target IP Card -->
+        <div class="p-3.5 rounded-xl bg-slate-900/80 border border-slate-700/80 flex items-center justify-between">
+            <div class="space-y-1">
+                <span class="text-[10px] text-slate-400 uppercase font-mono block">Alamat IP Penyerang</span>
+                <span id="modalThreatIp" class="text-base font-bold font-mono text-cyan-300 select-all tracking-wider">--</span>
+                <div class="flex items-center gap-2 text-[11px] text-slate-300">
+                    <span id="modalThreatCountry">🌐 Global Network</span> · 
+                    <span id="modalThreatScenario" class="text-rose-400 font-mono">Skenario Deteksi</span>
+                </div>
+            </div>
+            <div class="flex flex-col gap-1.5 shrink-0">
+                <button onclick="copyModalThreatIp()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-mono transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-copy"></i>
+                    <span>Salin IP</span>
+                </button>
+                <button onclick="unbanModalThreatIp()" class="px-3 py-1.5 rounded-lg bg-rose-950 hover:bg-rose-900 text-rose-300 border border-rose-800 text-xs font-mono transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-unlock"></i>
+                    <span>Cabut Ban</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- External CTI Portals Grid -->
+        <div class="space-y-2">
+            <label class="text-[11px] font-semibold text-slate-300 uppercase tracking-wider block">Buka Portal Intelijen Eksternal:</label>
+            <div class="grid grid-cols-2 gap-2 font-mono">
+                <!-- CrowdSec CTI -->
+                <a id="linkCrowdSecCti" href="#" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-slate-900/60 hover:bg-cyan-950/40 border border-slate-800 hover:border-cyan-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-cyan-950 flex items-center justify-center text-cyan-400 shrink-0">
+                        <i class="fa-solid fa-shield-halved text-xs"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-xs text-white truncate">CrowdSec CTI</div>
+                        <div class="text-[10px] text-slate-400 truncate">Reputasi Global Community</div>
+                    </div>
+                </a>
+
+                <!-- Shodan Search -->
+                <a id="linkShodan" href="#" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-slate-900/60 hover:bg-red-950/40 border border-slate-800 hover:border-red-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-red-950 flex items-center justify-center text-red-400 shrink-0">
+                        <i class="fa-solid fa-radar text-xs"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-xs text-white truncate">Shodan Search</div>
+                        <div class="text-[10px] text-slate-400 truncate">Open Ports & Services</div>
+                    </div>
+                </a>
+
+                <!-- Censys Host -->
+                <a id="linkCensys" href="#" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-slate-900/60 hover:bg-blue-950/40 border border-slate-800 hover:border-blue-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-blue-950 flex items-center justify-center text-blue-400 shrink-0">
+                        <i class="fa-solid fa-network-wired text-xs"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-xs text-white truncate">Censys Host</div>
+                        <div class="text-[10px] text-slate-400 truncate">TLS & Certificate Fingerprint</div>
+                    </div>
+                </a>
+
+                <!-- RIPEstat ASN -->
+                <a id="linkRipestat" href="#" target="_blank" rel="noopener noreferrer" class="p-2.5 rounded-xl bg-slate-900/60 hover:bg-emerald-950/40 border border-slate-800 hover:border-emerald-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-emerald-950 flex items-center justify-center text-emerald-400 shrink-0">
+                        <i class="fa-solid fa-globe text-xs"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-xs text-white truncate">RIPEstat Routing</div>
+                        <div class="text-[10px] text-slate-400 truncate">BGP Route & Prefix Owner</div>
+                    </div>
+                </a>
+
+                <!-- Criminal IP -->
+                <a id="linkCriminalIp" href="#" target="_blank" rel="noopener noreferrer" class="col-span-2 p-2.5 rounded-xl bg-slate-900/60 hover:bg-purple-950/40 border border-slate-800 hover:border-purple-500/50 transition flex items-center space-x-2.5 text-slate-300 hover:text-white">
+                    <div class="w-7 h-7 rounded-lg bg-purple-950 flex items-center justify-center text-purple-400 shrink-0">
+                        <i class="fa-solid fa-user-secret text-xs"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <div class="font-bold text-xs text-white truncate">Criminal IP Scanner</div>
+                        <div class="text-[10px] text-slate-400 truncate">Scoring Risiko Malware, VPN, Proxy & Scanner Abuse</div>
+                    </div>
+                </a>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+            <span class="text-[10px] text-slate-500 font-mono">SOC Aegis Threat Intel Engine</span>
+            <button onclick="closeThreatIntelModal()" class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white font-medium text-xs transition">
+                Tutup
+            </button>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    // Threat Intel Modal logic
+    let currentModalIp = '';
+
+    window.openThreatIntelModal = function(ip, country, scenario, host) {
+        if (!ip || ip === 'Unknown' || ip === '?') return;
+        currentModalIp = ip;
+        
+        document.getElementById('modalThreatIp').textContent = ip;
+        document.getElementById('modalThreatCountry').textContent = country ? `🌐 ${country}` : '🌐 Asal Luar';
+        document.getElementById('modalThreatScenario').textContent = scenario || 'Eksploitasi Jaringan';
+        
+        // Populate external links
+        document.getElementById('linkCrowdSecCti').href = `https://app.crowdsec.net/cti/${encodeURIComponent(ip)}`;
+        document.getElementById('linkShodan').href = `https://www.shodan.io/host/${encodeURIComponent(ip)}`;
+        document.getElementById('linkCensys').href = `https://search.censys.io/hosts/${encodeURIComponent(ip)}`;
+        document.getElementById('linkRipestat').href = `https://stat.ripe.net/${encodeURIComponent(ip)}`;
+        document.getElementById('linkCriminalIp').href = `https://www.criminalip.io/asset/report/${encodeURIComponent(ip)}`;
+
+        document.getElementById('threatIntelModal').classList.remove('hidden');
+    };
+
+    window.closeThreatIntelModal = function() {
+        document.getElementById('threatIntelModal').classList.add('hidden');
+    };
+
+    window.copyModalThreatIp = function() {
+        if (!currentModalIp) return;
+        navigator.clipboard.writeText(currentModalIp).then(() => {
+            showToast(`✅ IP ${currentModalIp} berhasil disalin ke clipboard!`);
+        }).catch(() => {
+            showToast(`✅ IP ${currentModalIp} disalin!`);
+        });
+    };
+
+    window.unbanModalThreatIp = async function() {
+        if (!currentModalIp) return;
+        if (!confirm(`Konfirmasi: Apakah Anda yakin ingin mencabut sanksi ban untuk IP ${currentModalIp}?`)) {
+            return;
+        }
+
+        try {
+            const res = await fetch(`/api/v1/decisions/delete?ip=${encodeURIComponent(currentModalIp)}`, {
+                method: 'POST'
+            });
+            if (res.ok) {
+                showToast(`✅ Sanksi ban untuk ${currentModalIp} berhasil dicabut.`);
+                closeThreatIntelModal();
+                if (window.loadThreatMapData) window.loadThreatMapData(true);
+            } else {
+                showToast(`⚠️ Gagal mencabut ban IP ${currentModalIp}.`);
+            }
+        } catch (e) {
+            console.error('Error unbanning IP:', e);
+            showToast(`⚠️ Error saat mencabut ban: ${e.message}`);
+        }
+    };
+
+    // Auto-init threat map on page load
+    document.addEventListener('DOMContentLoaded', () => {
+        window.initThreatMap();
+    });
+</script>
+{% endblock %}
+

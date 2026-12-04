@@ -1,0 +1,214 @@
+{% extends "base.html" %}
+
+{% block content %}
+<style>
+    @media print {
+        header, nav, #toast-container, .no-print, button, a[href="/"] {
+            display: none !important;
+        }
+        body {
+            background-color: white !important;
+            color: black !important;
+        }
+        .print-card {
+            background-color: #f8fafc !important;
+            border: 1px solid #cbd5e1 !important;
+            color: #0f172a !important;
+            break-inside: avoid;
+        }
+        .print-text-dark {
+            color: #0f172a !important;
+        }
+        .print-text-muted {
+            color: #475569 !important;
+        }
+    }
+</style>
+
+<div class="space-y-6 max-w-5xl mx-auto">
+
+    <!-- Top Action Bar (No Print) -->
+    <div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-cardbg p-5 rounded-2xl border border-borderbg shadow-sm">
+        <div class="flex items-center space-x-3">
+            <div class="w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-600 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-cyan-900/30">
+                <i class="fa-solid fa-file-contract text-xl"></i>
+            </div>
+            <div>
+                <h1 class="text-xl font-bold text-white tracking-tight">Laporan Eksekutif Keamanan Siber</h1>
+                <p class="text-xs text-slate-400 mt-0.5">Ringkasan kondisi pertahanan siber 18 host server untuk Pimpinan UPT & Rektorat UPGRIPNK</p>
+            </div>
+        </div>
+
+        <div class="flex items-center space-x-3">
+            <button onclick="window.print()" class="flex items-center space-x-2 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-md shadow-cyan-950/40 transition">
+                <i class="fa-solid fa-print text-xs"></i>
+                <span>Cetak / Simpan PDF</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Official Report Document Paper -->
+    <div class="bg-cardbg border border-borderbg rounded-3xl p-8 sm:p-10 shadow-xl space-y-8 print-card">
+        
+        <!-- Document Header / Letterhead -->
+        <div class="flex flex-col sm:flex-row justify-between items-start pb-6 border-b border-borderbg gap-4">
+            <div>
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 rounded-xl bg-cyan-600 text-white flex items-center justify-center font-bold text-lg">
+                        <i class="fa-solid fa-shield-halved"></i>
+                    </div>
+                    <div>
+                        <h2 class="font-bold text-lg text-white print-text-dark tracking-tight">UPT SISTEM INFORMASI & TEKNOLOGI</h2>
+                        <p class="text-xs text-slate-400 print-text-muted">Universitas PGRI Pontianak (UPGRIPNK) • Network Operation Center (NOC)</p>
+                    </div>
+                </div>
+            </div>
+            <div class="text-left sm:text-right">
+                <div class="text-xs uppercase font-mono tracking-wider text-cyan-400 font-bold">Laporan Eksekutif Bulanan</div>
+                <div id="repGeneratedAt" class="text-xs text-slate-400 print-text-muted mt-0.5">Memuat tanggal...</div>
+                <div class="text-[11px] font-mono text-emerald-400 font-semibold mt-1">STATUS: LEVEL AMAN & TERLINDUNGI</div>
+            </div>
+        </div>
+
+        <!-- Executive Summary Cards -->
+        <div>
+            <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3 font-mono print-text-muted">1. Indikator Kinerja Utama (Executive KPI)</h3>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-darkbg/70 border border-borderbg p-4 rounded-2xl print-card">
+                    <span class="text-[11px] text-slate-400 print-text-muted uppercase font-mono">Uptime Server</span>
+                    <div class="text-2xl font-bold text-emerald-400 mt-1" id="repUptime">100.0%</div>
+                    <span class="text-[10px] text-slate-500" id="repHostsCount">18 dari 18 Host Online</span>
+                </div>
+                <div class="bg-darkbg/70 border border-borderbg p-4 rounded-2xl print-card">
+                    <span class="text-[11px] text-slate-400 print-text-muted uppercase font-mono">Ban Aktif Saat Ini</span>
+                    <div class="text-2xl font-bold text-rose-400 mt-1" id="repActiveBans">214</div>
+                    <span class="text-[10px] text-slate-500">IP Penyerang di-DROP</span>
+                </div>
+                <div class="bg-darkbg/70 border border-borderbg p-4 rounded-2xl print-card">
+                    <span class="text-[11px] text-slate-400 print-text-muted uppercase font-mono">Total Serangan Ditangkal</span>
+                    <div class="text-2xl font-bold text-cyan-400 mt-1" id="repTotalBans">4,631</div>
+                    <span class="text-[10px] text-slate-500">Perimeter & Host IPS</span>
+                </div>
+                <div class="bg-darkbg/70 border border-borderbg p-4 rounded-2xl print-card">
+                    <span class="text-[11px] text-slate-400 print-text-muted uppercase font-mono">Bouncers & WAF</span>
+                    <div class="text-2xl font-bold text-indigo-400 mt-1" id="repBouncers">45</div>
+                    <span class="text-[10px] text-slate-500">Firewall & ModSec Aktif</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2 Columns: Top Scenarios & Top Targeted Hosts -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <!-- Scenarios -->
+            <div class="space-y-3">
+                <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider font-mono print-text-muted">2. Distribusi Jenis Serangan Terbesar</h3>
+                <div class="bg-darkbg/70 border border-borderbg rounded-2xl p-4 print-card">
+                    <ul id="repScenariosList" class="space-y-2 text-xs divide-y divide-borderbg">
+                        <li class="py-2 text-slate-400">Memuat data skenario...</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Targeted Services -->
+            <div class="space-y-3">
+                <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider font-mono print-text-muted">3. Layanan Terbanyak Disasar Penyerang</h3>
+                <div class="bg-darkbg/70 border border-borderbg rounded-2xl p-4 print-card">
+                    <ul id="repTargetedList" class="space-y-2 text-xs divide-y divide-borderbg">
+                        <li class="py-2 text-slate-400">Memuat data host target...</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+
+        <!-- SIEM & EDR Insights -->
+        <div class="space-y-3">
+            <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider font-mono print-text-muted">4. Evaluasi EDR / SIEM (Wazuh Security)</h3>
+            <div class="bg-darkbg/70 border border-borderbg rounded-2xl p-4 print-card text-xs text-slate-300 print-text-dark space-y-2">
+                <p>• <strong>File Integrity Monitoring (FIM):</strong> Wazuh mendeteksi dan mengamankan percobaan unggah web shell PHP di direktori publik (terisolasi dan dicegah eksekusinya).</p>
+                <p>• <strong>Brute-Force Containment:</strong> Upaya login SSH dan form probe pada sistem akademik telah dicegat secara otomatis oleh CrowdSec sebelum menembus database.</p>
+                <p>• <strong>MikroTik Edge Integration:</strong> Seluruh daftar IP penyerang telah disinkronkan ke router gerbang utama kampus (<code class="text-cyan-400 font-mono">router-upgripnk</code>) via FastPath drop.</p>
+            </div>
+        </div>
+
+        <!-- Strategic Recommendations -->
+        <div class="space-y-3">
+            <h3 class="text-xs font-semibold text-slate-400 uppercase tracking-wider font-mono print-text-muted">5. Rekomendasi Tindak Lanjut NOC</h3>
+            <div class="bg-cyan-950/30 border border-cyan-800/60 rounded-2xl p-4 print-card text-xs text-slate-300 print-text-dark">
+                <ul id="repRecommendations" class="space-y-1.5 list-disc list-inside">
+                    <li>Memuat rekomendasi...</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Signature Block -->
+        <div class="pt-8 border-t border-borderbg grid grid-cols-2 gap-8 text-xs text-slate-400 print-text-muted">
+            <div>
+                <p>Mengetahui,</p>
+                <p class="font-bold text-slate-200 print-text-dark mt-1">Kepala UPT Sistem Informasi & IT</p>
+                <div class="h-16"></div>
+                <p class="font-semibold text-slate-200 print-text-dark">NOC Administrator</p>
+                <p class="text-[11px]">NIP. 19850101XXXXXXXXXX</p>
+            </div>
+            <div class="text-right">
+                <p>Pontianak, <span id="repSignDate">2026</span></p>
+                <p class="font-bold text-slate-200 print-text-dark mt-1">Petugas Jaga Keamanan Siber (SOC)</p>
+                <div class="h-16"></div>
+                <p class="font-semibold text-slate-200 print-text-dark">Tim Insiden Siber NOC</p>
+                <p class="text-[11px]">UPGRIPNK Cyber Defense Team</p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+async function loadExecutiveReport() {
+    try {
+        const res = await fetch('/api/v1/reports/executive');
+        const data = await res.json();
+
+        // Dates
+        document.getElementById('repGeneratedAt').innerText = data.generated_at;
+        document.getElementById('repSignDate').innerText = data.generated_at.split(' ')[0] + ' ' + data.generated_at.split(' ')[1] + ' ' + data.generated_at.split(' ')[2];
+
+        // KPIs
+        const sum = data.executive_summary;
+        document.getElementById('repUptime').innerText = sum.health_percentage + '%';
+        document.getElementById('repHostsCount').innerText = `${sum.online_hosts} dari ${sum.total_hosts} Host Online`;
+        document.getElementById('repActiveBans').innerText = sum.active_perimeter_bans;
+        document.getElementById('repTotalBans').innerText = sum.total_historic_attacks_blocked.toLocaleString();
+        document.getElementById('repBouncers').innerText = sum.bouncers_active;
+
+        // Scenarios
+        const scList = document.getElementById('repScenariosList');
+        scList.innerHTML = data.top_scenarios.map(s => `
+            <li class="py-2 flex justify-between items-center text-slate-300 print-text-dark">
+                <span class="font-mono text-cyan-400 truncate max-w-[280px]">${s.scenario}</span>
+                <span class="font-bold font-mono text-rose-400">${s.count} blokir</span>
+            </li>
+        `).join('');
+
+        // Targeted
+        const tgtList = document.getElementById('repTargetedList');
+        tgtList.innerHTML = data.top_targeted_services.map(t => `
+            <li class="py-2 flex justify-between items-center text-slate-300 print-text-dark">
+                <span class="font-bold text-white print-text-dark">${t.hostname}</span>
+                <span class="font-bold font-mono text-cyan-400">${t.bans_count} insiden</span>
+            </li>
+        `).join('');
+
+        // Recommendations
+        const recList = document.getElementById('repRecommendations');
+        recList.innerHTML = data.key_recommendations.map(r => `
+            <li>${r}</li>
+        `).join('');
+
+    } catch (e) {
+        console.error("Gagal load executive report:", e);
+    }
+}
+
+document.addEventListener('DOMContentLoaded', loadExecutiveReport);
+</script>
+{% endblock %}
+

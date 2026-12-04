@@ -1,0 +1,1581 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="space-y-6">
+
+    <!-- Top Banner & Falcon Threat Intelligence Header -->
+    <div class="aegis-card p-6 relative overflow-hidden bg-gradient-to-r from-[#0c1527] via-[#0f1d38] to-[#0c1527] border border-cyan-500/30 shadow-2xl">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 relative z-10">
+            <div class="space-y-1">
+                <div class="flex items-center space-x-3">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-rose-600 via-red-600 to-amber-600 flex items-center justify-center shadow-lg shadow-rose-600/30 text-white">
+                        <i class="fa-solid fa-crosshairs text-xl"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-xl font-bold text-white tracking-tight">Threat Intelligence & Falcon Proactive Hunting</h1>
+                            <span class="px-2.5 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-800 text-[10px] font-mono font-bold">FALCON XDR</span>
+                        </div>
+                        <p class="text-xs text-slate-400">
+                            Perburuan ancaman proaktif multi-host, profil musuh siber (adversary), IOC database & intelijen MITRE ATT&CK.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 flex-wrap">
+                <button id="btnViewHuntResults" onclick="scrollToHuntResults()" class="hidden px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-950 to-red-950 hover:from-rose-900 hover:to-red-900 text-rose-200 border border-rose-600 text-xs font-semibold font-mono transition flex items-center space-x-1.5 shadow-lg shadow-rose-950/60 animate-pulse">
+                    <i class="fa-solid fa-crosshairs text-rose-400"></i>
+                    <span id="btnViewHuntResultsText">Hasil Hunt Aktif</span>
+                </button>
+                <button onclick="openSkillsCatalogModal()" class="px-3.5 py-2 rounded-xl bg-purple-950 hover:bg-purple-900 text-purple-200 border border-purple-700 text-xs font-semibold font-mono transition flex items-center space-x-1.5 shadow-md">
+                    <i class="fa-solid fa-book-skull text-purple-400"></i>
+                    <span>Library 818 Skills</span>
+                </button>
+                <button onclick="openAddPlaybookModal()" class="px-3.5 py-2 rounded-xl bg-indigo-950 hover:bg-indigo-900 text-indigo-200 border border-indigo-700 text-xs font-semibold font-mono transition flex items-center space-x-1.5 shadow-md">
+                    <i class="fa-solid fa-code text-indigo-400"></i>
+                    <span>Tambah Playbook</span>
+                </button>
+                <button onclick="openAddIocModal()" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold font-mono transition flex items-center space-x-1.5">
+                    <i class="fa-solid fa-plus text-cyan-400"></i>
+                    <span>Tambah IOC</span>
+                </button>
+                <button onclick="refreshHuntingData()" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold font-mono transition flex items-center space-x-1.5 shadow-md shadow-cyan-950/40">
+                    <i class="fa-solid fa-arrows-rotate"></i>
+                    <span>Refresh Intel</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- AiSOC Dynamic Natural Language Threat Hunting (HuntAgent) -->
+    <div class="aegis-card p-6 bg-gradient-to-r from-cyan-950/40 via-[#0c1527] to-indigo-950/40 border border-cyan-500/40 shadow-xl space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-cyan-500/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400">
+                    <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="text-sm font-bold text-white uppercase tracking-wider font-mono flex items-center gap-2">
+                        AiSOC Dynamic Hypothesis Threat Hunting
+                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800 font-mono">HuntAgent</span>
+                    </h3>
+                    <p class="text-xs text-slate-400">Ajukan hipotesis ancaman dalam bahasa alami — AI akan memetakan ke template audit non-destruktif yang aman secara otomatis.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5 flex-wrap">
+                <button type="button" onclick="setHuntHypothesis('Cari file .env atau backup database wp-config yang terekspos')" class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-mono border border-slate-700 transition">
+                    .env / Config
+                </button>
+                <button type="button" onclick="setHuntHypothesis('Cari entri crontab dan persistence task yang mencurigakan')" class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-mono border border-slate-700 transition">
+                    Crontab Persistence
+                </button>
+                <button type="button" onclick="setHuntHypothesis('Cari file webshell php di folder uploads atau cache')" class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-mono border border-slate-700 transition">
+                    Webshell PHP
+                </button>
+                <button type="button" onclick="setHuntHypothesis('Cari listening socket dan port tak dikenal')" class="px-2.5 py-1 rounded-full bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] font-mono border border-slate-700 transition">
+                    Open Ports
+                </button>
+            </div>
+        </div>
+
+        <form id="nlHuntForm" onsubmit="executeNLHunt(event)" class="flex gap-2">
+            <div class="relative flex-1">
+                <input type="text" id="nlHypothesisInput" placeholder="Ketik hipotesis perburuan siber... contoh: 'Audit file webshell php di direktori web'" class="w-full bg-slate-900/90 border border-slate-700 rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 font-mono transition" required />
+            </div>
+            <button type="submit" id="btnRunNLHunt" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 text-white font-semibold text-xs font-mono transition flex items-center space-x-2 shadow-lg shadow-cyan-950/50 shrink-0">
+                <i class="fa-solid fa-radar text-cyan-200"></i>
+                <span>Jalankan Hunt</span>
+            </button>
+        </form>
+    </div>
+
+    <!-- 5 Specialized Falcon Proactive Threat Hunts Grid -->
+    <div>
+        <div class="flex items-center justify-between mb-3">
+            <div>
+                <h3 class="text-sm font-bold text-white uppercase tracking-wider font-mono flex items-center gap-2">
+                    <i class="fa-solid fa-radar text-cyan-400"></i> Proactive Multi-Host Threat Hunts
+                </h3>
+                <p class="text-xs text-slate-400">Jalankan perburuan ancaman mendalam secara paralel di seluruh 18 host Linux</p>
+            </div>
+            <div class="text-xs font-mono text-slate-400">Target: <strong class="text-cyan-400">18 Cluster Hosts</strong></div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4" id="huntPlaybooksGrid">
+            <!-- Hunt 1: Webshell -->
+            <div class="aegis-card p-5 flex flex-col justify-between group hover:border-rose-500/50 transition">
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800 text-[10px] font-mono">T1505.003</span>
+                        <span class="text-[10px] text-slate-500 font-mono">Persistence</span>
+                    </div>
+                    <h4 class="text-sm font-bold text-white group-hover:text-rose-300 transition">Stealth Webshell & PHP Backdoor</h4>
+                    <p class="text-xs text-slate-400">Mencari wrapper obfuscated <code class="text-cyan-300 font-mono">eval(base64)</code>, <code class="text-cyan-300 font-mono">assert()</code>, dan backdoor tersembunyi di web root.</p>
+                </div>
+                <div class="mt-4 pt-3 border-t border-[#14223b] flex items-center justify-between">
+                    <span class="text-[11px] text-slate-500 font-mono">Parallel 18 Hosts</span>
+                    <button onclick="launchFalconHunt('webshell')" class="px-3 py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-white text-xs font-semibold font-mono transition flex items-center gap-1.5 shadow-md">
+                        <i class="fa-solid fa-play text-[10px]"></i>
+                        <span>Hunt Now</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hunt 2: Persistence Sentinel -->
+            <div class="aegis-card p-5 flex flex-col justify-between group hover:border-amber-500/50 transition">
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2 py-0.5 rounded bg-amber-950 text-amber-300 border border-amber-800 text-[10px] font-mono">T1053.003</span>
+                        <span class="text-[10px] text-slate-500 font-mono">Persistence</span>
+                    </div>
+                    <h4 class="text-sm font-bold text-white group-hover:text-amber-300 transition">Cron, Systemd & .bashrc Sentinel</h4>
+                    <p class="text-xs text-slate-400">Audit berkas penjadwalan cron, unit service systemd mencurigakan, dan injeksi command pada .bashrc user root.</p>
+                </div>
+                <div class="mt-4 pt-3 border-t border-[#14223b] flex items-center justify-between">
+                    <span class="text-[11px] text-slate-500 font-mono">Parallel 18 Hosts</span>
+                    <button onclick="launchFalconHunt('persistence')" class="px-3 py-1.5 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-xs font-semibold font-mono transition flex items-center gap-1.5 shadow-md">
+                        <i class="fa-solid fa-play text-[10px]"></i>
+                        <span>Hunt Now</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hunt 3: Reverse Shells -->
+            <div class="aegis-card p-5 flex flex-col justify-between group hover:border-cyan-500/50 transition">
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 border border-cyan-800 text-[10px] font-mono">T1071.001</span>
+                        <span class="text-[10px] text-slate-500 font-mono">C2 Beacons</span>
+                    </div>
+                    <h4 class="text-sm font-bold text-white group-hover:text-cyan-300 transition">Reverse Shells & Outbound Sockets</h4>
+                    <p class="text-xs text-slate-400">Pemeriksaan koneksi soket TCP/UDP keluar tak dikenal dari user www-data dan shell interaktif tersembunyi.</p>
+                </div>
+                <div class="mt-4 pt-3 border-t border-[#14223b] flex items-center justify-between">
+                    <span class="text-[11px] text-slate-500 font-mono">Parallel 18 Hosts</span>
+                    <button onclick="launchFalconHunt('network_beacon')" class="px-3 py-1.5 rounded-lg bg-cyan-600/80 hover:bg-cyan-500 text-white text-xs font-semibold font-mono transition flex items-center gap-1.5 shadow-md">
+                        <i class="fa-solid fa-play text-[10px]"></i>
+                        <span>Hunt Now</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hunt 4: Privilege Escalation -->
+            <div class="aegis-card p-5 flex flex-col justify-between group hover:border-purple-500/50 transition">
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800 text-[10px] font-mono">T1548.001</span>
+                        <span class="text-[10px] text-slate-500 font-mono">PrivEsc</span>
+                    </div>
+                    <h4 class="text-sm font-bold text-white group-hover:text-purple-300 transition">SUID Binaries & Sudoers Tampering</h4>
+                    <p class="text-xs text-slate-400">Mendeteksi binary dengan SUID bit aktif non-standar dan baris NOPASSWD ilegal pada direktori /etc/sudoers.d.</p>
+                </div>
+                <div class="mt-4 pt-3 border-t border-[#14223b] flex items-center justify-between">
+                    <span class="text-[11px] text-slate-500 font-mono">Parallel 18 Hosts</span>
+                    <button onclick="launchFalconHunt('privilege_escalation')" class="px-3 py-1.5 rounded-lg bg-purple-600/80 hover:bg-purple-500 text-white text-xs font-semibold font-mono transition flex items-center gap-1.5 shadow-md">
+                        <i class="fa-solid fa-play text-[10px]"></i>
+                        <span>Hunt Now</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hunt 5: SSH Keys -->
+            <div class="aegis-card p-5 flex flex-col justify-between group hover:border-emerald-500/50 transition">
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <span class="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono">T1098.004</span>
+                        <span class="text-[10px] text-slate-500 font-mono">Lateral Movement</span>
+                    </div>
+                    <h4 class="text-sm font-bold text-white group-hover:text-emerald-300 transition">SSH Key Injections & Backdoor UID 0</h4>
+                    <p class="text-xs text-slate-400">Audit seluruh file authorized_keys root dan user, serta mendeteksi akun liar dengan UID 0 (hak akses root siluman).</p>
+                </div>
+                <div class="mt-4 pt-3 border-t border-[#14223b] flex items-center justify-between">
+                    <span class="text-[11px] text-slate-500 font-mono">Parallel 18 Hosts</span>
+                    <button onclick="launchFalconHunt('ssh_keys')" class="px-3 py-1.5 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 text-white text-xs font-semibold font-mono transition flex items-center gap-1.5 shadow-md">
+                        <i class="fa-solid fa-play text-[10px]"></i>
+                        <span>Hunt Now</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Hunt Status Card -->
+            <div class="aegis-card p-5 flex flex-col justify-between bg-[#070b14]/90 border border-dashed border-[#162540]">
+                <div>
+                    <span class="text-[10px] font-mono text-cyan-400 uppercase tracking-wider">Falcon Hunt Engine</span>
+                    <h4 class="text-sm font-bold text-white mt-1">Autonomous Scheduled Hunting</h4>
+                    <p class="text-xs text-slate-400 mt-2">Mesin Agentic AI menjalankan audit integritas FIM dan deteksi webshell otomatis di latar belakang.</p>
+                </div>
+                <div class="mt-4 pt-3 flex items-center justify-between text-xs font-mono">
+                    <span class="text-emerald-400 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> Active Daemon
+                    </span>
+                    <span class="text-slate-400">18 Nodes Guarded</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Live Hunt Execution / Findings Container (Prominently displayed when triggered) -->
+    <div id="huntResultSection" class="aegis-card p-6 border-2 border-cyan-500/60 shadow-2xl shadow-cyan-950/60 hidden space-y-4 ring-1 ring-cyan-500/30 transition-all duration-300">
+        <div class="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-[#14223b] gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-950 via-rose-900 to-red-950 text-rose-400 border border-rose-700/60 flex items-center justify-center text-sm shadow-md">
+                    <i class="fa-solid fa-crosshairs"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h3 class="text-base font-bold text-white tracking-tight" id="liveHuntTitle">Hasil Falcon Threat Hunt</h3>
+                        <span id="liveHuntBadge" class="px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800 text-[10px] font-mono font-bold">READY</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5" id="liveHuntSummary">Memuat telemetri...</p>
+                </div>
+            </div>
+
+            <!-- Stats & Quick Actions -->
+            <div class="flex items-center gap-3">
+                <div class="flex items-center gap-2 text-xs font-mono">
+                    <span class="px-2.5 py-1 rounded-lg bg-[#070b14] border border-[#162540] text-slate-300" id="statTotalHosts">Target: <strong>18 Hosts</strong></span>
+                    <span class="px-2.5 py-1 rounded-lg bg-emerald-950/80 border border-emerald-800 text-emerald-300" id="statCleanHosts">Bersih: <strong id="statCleanCount">0</strong></span>
+                    <span class="px-2.5 py-1 rounded-lg bg-rose-950/80 border border-rose-800 text-rose-300" id="statThreatHosts">Temuan: <strong id="statThreatCount">0</strong></span>
+                </div>
+                <button onclick="closeHuntResultSection()" class="w-8 h-8 rounded-lg bg-slate-800/80 hover:bg-slate-700 text-slate-400 hover:text-white flex items-center justify-center text-xs transition" title="Tutup Panel Hasil">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Filter Tabs -->
+        <div class="flex items-center justify-between text-xs font-mono pt-1">
+            <div class="flex items-center gap-2">
+                <button onclick="filterHuntTable('all')" id="btnFilterAll" class="px-3 py-1 rounded-lg bg-cyan-950 text-cyan-300 border border-cyan-700 text-[11px] font-semibold">Semua (18)</button>
+                <button onclick="filterHuntTable('suspicious')" id="btnFilterSuspicious" class="px-3 py-1 rounded-lg bg-[#070b14] hover:bg-[#0c1527] text-rose-300 border border-[#162540] text-[11px]">Hanya Temuan ⚠️</button>
+                <button onclick="filterHuntTable('clean')" id="btnFilterClean" class="px-3 py-1 rounded-lg bg-[#070b14] hover:bg-[#0c1527] text-emerald-300 border border-[#162540] text-[11px]">Hanya Bersih ✓</button>
+            </div>
+            <div class="text-[11px] text-slate-500">
+                Waktu eksekusi: <span id="huntDurationText" class="text-cyan-400 font-bold">-</span>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-[#14223b]">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-[#070b14] border-b border-[#14223b] font-mono text-slate-400 uppercase text-[10px]">
+                    <tr>
+                        <th class="p-3">Host Target</th>
+                        <th class="p-3">IP Address</th>
+                        <th class="p-3">Hasil Pemeriksaan</th>
+                        <th class="p-3">Temuan Forensik</th>
+                        <th class="p-3">Aksi Mitigasi</th>
+                    </tr>
+                </thead>
+                <tbody id="liveHuntTableBody" class="divide-y divide-[#14223b] font-mono text-xs">
+                    <tr><td colspan="5" class="p-4 text-center text-slate-500">Belum ada perburuan aktif. Klik 'Hunt Now' di atas untuk memulai.</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Saved Threat Hunts & Forensics Archive (All hunts are permanently saved here) -->
+    <div class="aegis-card p-6 border border-cyan-500/30 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between pb-3 border-b border-[#14223b] gap-3">
+            <div class="flex items-center space-x-3">
+                <div class="w-9 h-9 rounded-xl bg-cyan-950 text-cyan-400 border border-cyan-800 flex items-center justify-center text-sm shadow-md">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <h3 class="text-sm font-bold text-white">Riwayat & Arsip Perburuan (Saved Falcon Hunts)</h3>
+                        <span id="savedHuntsBadge" class="px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-300 border border-indigo-800 text-[10px] font-mono font-bold">0 Hunts</span>
+                    </div>
+                    <p class="text-xs text-slate-400">Setiap perburuan multi-host otomatis tersimpan permanen di database. Klik "Buka Hasil & Forensik" untuk meninjau temuan dan investigasi.</p>
+                </div>
+            </div>
+
+            <button onclick="loadHuntingHistory()" class="px-3 py-1.5 rounded-xl bg-[#070b14] hover:bg-[#0c1527] text-slate-300 hover:text-cyan-300 border border-[#162540] text-xs font-mono transition flex items-center gap-1.5 self-start md:self-auto">
+                <i class="fa-solid fa-arrows-rotate text-cyan-400"></i>
+                <span>Refresh Arsip</span>
+            </button>
+        </div>
+
+        <div class="overflow-x-auto max-h-80 overflow-y-auto rounded-xl border border-[#14223b]">
+            <table class="w-full text-left text-xs">
+                <thead class="bg-[#070b14] border-b border-[#14223b] font-mono text-slate-400 uppercase text-[10px] sticky top-0 z-10">
+                    <tr>
+                        <th class="p-3">Waktu Mulai</th>
+                        <th class="p-3">Playbook / Judul Perburuan</th>
+                        <th class="p-3">Target Scope</th>
+                        <th class="p-3">Hasil & Temuan</th>
+                        <th class="p-3">Status</th>
+                        <th class="p-3 text-right">Aksi Forensik & Investigasi</th>
+                    </tr>
+                </thead>
+                <tbody id="huntingHistoryTableBody" class="divide-y divide-[#14223b] font-mono text-xs">
+                    <tr><td colspan="6" class="p-6 text-center text-slate-500 font-mono">Memuat riwayat perburuan...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Threat Intelligence (IOCs & Adversaries) + Whitelists -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column (8 cols): Falcon Threat Graph IOCs -->
+        <div class="lg:col-span-8 aegis-card p-6 flex flex-col justify-between">
+            <div class="flex items-center justify-between pb-3 border-b border-[#14223b]">
+                <div class="flex items-center space-x-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-cyan-950/80 border border-cyan-800 text-cyan-400 flex items-center justify-center text-xs">
+                        <i class="fa-solid fa-database"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Falcon Threat Graph Indicators (IOCs)</h3>
+                        <p class="text-xs text-slate-400">Repositori IP penyerang, domain C2, dan signature berbahaya yang aktif diblokir</p>
+                    </div>
+                </div>
+                <span class="px-2 py-0.5 rounded bg-cyan-950 text-cyan-300 font-mono text-[10px]" id="iocTotalBadge">0 IOCs</span>
+            </div>
+
+            <!-- Table of IOCs -->
+            <div class="my-4 overflow-x-auto max-h-80 overflow-y-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-[#070b14] border-b border-[#14223b] font-mono text-slate-400 uppercase text-[10px]">
+                        <tr>
+                            <th class="p-2.5">Tipe</th>
+                            <th class="p-2.5">Indikator (Value)</th>
+                            <th class="p-2.5">Klaster Musuh / Adversary</th>
+                            <th class="p-2.5">Level</th>
+                            <th class="p-2.5">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="iocsTableBody" class="divide-y divide-[#14223b] font-mono text-xs">
+                        <tr><td colspan="5" class="p-4 text-center text-slate-500">Memuat indikator ancaman...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="pt-2 text-[11px] text-slate-400 flex items-center justify-between">
+                <span>Sinkronisasi otomatis dengan CrowdSec & MikroTik address-list</span>
+                <span class="text-emerald-400 font-mono">● Auto-Enforced</span>
+            </div>
+        </div>
+
+        <!-- Right Column (4 cols): CrowdSec Whitelists (Reference: crowdsec_manager) -->
+        <div class="lg:col-span-4 aegis-card p-6 flex flex-col justify-between">
+            <div class="flex items-center justify-between pb-3 border-b border-[#14223b]">
+                <div class="flex items-center space-x-2">
+                    <i class="fa-solid fa-lock-open text-emerald-400 text-xs"></i>
+                    <h3 class="text-sm font-bold text-white">CrowdSec Whitelist Guardrail</h3>
+                </div>
+                <button onclick="openAddWhitelistModal()" class="text-xs text-cyan-400 hover:text-white font-mono transition">
+                    + Tambah
+                </button>
+            </div>
+
+            <div class="space-y-2.5 my-3 overflow-y-auto max-h-72" id="whitelistsContainer">
+                <div class="p-4 text-center text-xs text-slate-500 font-mono">Memuat aturan whitelist...</div>
+            </div>
+
+            <div class="pt-3 border-t border-[#14223b] text-[10px] text-slate-400 font-mono">
+                <i class="fa-solid fa-circle-info text-cyan-400 mr-1"></i>
+                IP yang ada di whitelist dilindungi dari auto-ban CrowdSec dan Agentic AI.
+            </div>
+        </div>
+
+    </div>
+
+</div>
+
+<!-- Modal: Add IOC -->
+<div id="addIocModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-[#0c1527] border border-[#162540] rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+        <button onclick="closeAddIocModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+        <div class="flex items-center space-x-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-rose-950 text-rose-400 flex items-center justify-center border border-rose-800">
+                <i class="fa-solid fa-shield-virus text-lg"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-white">Tambah Indikator Ancaman (IOC)</h3>
+                <p class="text-xs text-slate-400">Daftarkan IP penyerang, domain, atau hash malware baru</p>
+            </div>
+        </div>
+
+        <form onsubmit="submitAddIoc(event)" class="space-y-4">
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Tipe Indikator</label>
+                <select id="iocTypeSelect" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+                    <option value="ip">IP Address</option>
+                    <option value="domain">Domain C2</option>
+                    <option value="sha256">SHA-256 Hash</option>
+                    <option value="uri_pattern">URI Exploit Pattern</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Nilai Indikator (Value)</label>
+                <input type="text" id="iocValueInput" required placeholder="Contoh: 185.220.101.5 atau zorokun.xyz" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Klaster Musuh / Adversary</label>
+                <input type="text" id="iocAdversaryInput" value="Automated Attack Cluster" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Tingkat Keparahan</label>
+                <select id="iocLevelSelect" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+                    <option value="critical">Critical</option>
+                    <option value="high" selected>High</option>
+                    <option value="medium">Medium</option>
+                </select>
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Catatan</label>
+                <input type="text" id="iocDescInput" placeholder="Deskripsi temuan atau referensi insiden" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+            </div>
+
+            <div class="mt-6 flex justify-end space-x-2">
+                <button type="button" onclick="closeAddIocModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-medium">Batal</button>
+                <button type="submit" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-xl text-xs font-medium shadow-md">Simpan IOC</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Add Whitelist -->
+<div id="addWhitelistModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-[#0c1527] border border-[#162540] rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
+        <button onclick="closeAddWhitelistModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+        <div class="flex items-center space-x-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-emerald-950 text-emerald-400 flex items-center justify-center border border-emerald-800">
+                <i class="fa-solid fa-lock-open text-lg"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-white">Tambah Aturan Whitelist</h3>
+                <p class="text-xs text-slate-400">Lindungi IP atau subnet agar tidak terblokir CrowdSec</p>
+            </div>
+        </div>
+
+        <form onsubmit="submitAddWhitelist(event)" class="space-y-4">
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">IP Address atau CIDR Subnet</label>
+                <input type="text" id="wlIpInput" required placeholder="Contoh: 172.1.0.0/16 atau 103.111.80.25" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+            </div>
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Deskripsi / Peruntukan</label>
+                <input type="text" id="wlDescInput" required placeholder="Contoh: Subnet Ruang Server Rektorat" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3.5 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+            </div>
+
+            <div class="mt-6 flex justify-end space-x-2">
+                <button type="button" onclick="closeAddWhitelistModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-medium">Batal</button>
+                <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-medium shadow-md">Simpan Whitelist</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Add Custom Hunting Playbook -->
+<div id="addPlaybookModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-[#0c1527] border border-[#162540] rounded-3xl max-w-lg w-full p-6 shadow-2xl relative">
+        <button onclick="closeAddPlaybookModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+        <div class="flex items-center space-x-3 mb-4">
+            <div class="w-10 h-10 rounded-xl bg-indigo-950 text-indigo-400 flex items-center justify-center border border-indigo-800">
+                <i class="fa-solid fa-code text-lg"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-white">Tambah Custom Threat Hunting Playbook</h3>
+                <p class="text-xs text-slate-400">Rancang skrip audit keamanan yang dieksekusi paralel di seluruh 18 host</p>
+            </div>
+        </div>
+
+        <form onsubmit="submitAddPlaybook(event)" class="space-y-3.5">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Playbook Key (Slug)</label>
+                    <input type="text" id="pbKeyInput" required placeholder="misal: scan_env_files" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">MITRE ATT&CK TTP</label>
+                    <input type="text" id="pbTtpInput" required value="T1552.001" placeholder="misal: T1552.001" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Judul Playbook</label>
+                <input type="text" id="pbTitleInput" required placeholder="misal: Exposed .env & Credentials Audit" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori Ancaman</label>
+                <select id="pbCatInput" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 font-mono">
+                    <option value="Credential Access">Credential Access</option>
+                    <option value="Persistence">Persistence</option>
+                    <option value="Privilege Escalation">Privilege Escalation</option>
+                    <option value="Discovery">Discovery & Recon</option>
+                    <option value="Lateral Movement">Lateral Movement</option>
+                    <option value="Defense Evasion">Defense Evasion</option>
+                </select>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Perintah Shell Bash (Multi-Host Remote)</label>
+                <textarea id="pbCmdInput" required rows="3" placeholder="misal: find /var/www -maxdepth 3 -name &quot;.env&quot; 2>/dev/null | head -n 20" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3 py-2 text-xs text-cyan-300 focus:outline-none focus:border-cyan-500 font-mono"></textarea>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Deskripsi Singkat</label>
+                <input type="text" id="pbDescInput" placeholder="Penjelasan temuan yang dicari oleh playbook ini" class="w-full bg-[#070b14] border border-[#162540] rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
+            </div>
+
+            <div class="mt-5 flex justify-end space-x-2 pt-2 border-t border-[#14223b]">
+                <button type="button" onclick="closeAddPlaybookModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-medium">Batal</button>
+                <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-medium shadow-md">Simpan Playbook</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Modal: Anthropic Cybersecurity Skills Library (818 Skills) -->
+<div id="skillsCatalogModal" class="fixed inset-0 bg-black/85 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-[#0c1527] border border-purple-500/40 rounded-3xl max-w-4xl w-full p-6 shadow-2xl relative flex flex-col max-h-[88vh]">
+        <button onclick="closeSkillsCatalogModal()" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+        
+        <div class="flex items-center space-x-3 mb-4 shrink-0">
+            <div class="w-12 h-12 rounded-2xl bg-gradient-to-tr from-purple-600 to-indigo-600 text-white flex items-center justify-center shadow-lg shadow-purple-600/30">
+                <i class="fa-solid fa-book-skull text-xl"></i>
+            </div>
+            <div>
+                <div class="flex items-center gap-2">
+                    <h3 class="text-lg font-bold text-white">Anthropic Cybersecurity Skills Library</h3>
+                    <span class="px-2 py-0.5 rounded-full bg-purple-950 text-purple-300 border border-purple-800 text-[10px] font-mono">818 SKILLS</span>
+                    <span class="px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800 text-[10px] font-mono">MITRE ATT&CK v19.1</span>
+                </div>
+                <p class="text-xs text-slate-400">Pustaka panduan ancaman terstruktur open-standard agentskills.io siap diadopsi ke playbook cluster UPGRIPNK.</p>
+            </div>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="mb-4 shrink-0 relative">
+            <i class="fa-solid fa-magnifying-glass absolute left-4 top-3 text-slate-500 text-xs"></i>
+            <input type="text" id="skillsSearchInput" oninput="debounceSkillsSearch(this.value)" placeholder="Cari skill (misal: linux, webshell, apache, rootkit, brute force, privesc, cve)..." class="w-full bg-[#070b14] border border-[#162540] rounded-2xl pl-10 pr-4 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-purple-500 font-mono">
+        </div>
+
+        <!-- Skills Grid Container -->
+        <div class="overflow-y-auto space-y-3 pr-1 grow" id="skillsGridResults">
+            <div class="p-8 text-center text-slate-500 text-xs font-mono">Memuat koleksi 818 keahlian keamanan siber...</div>
+        </div>
+    </div>
+
+</div>
+
+<!-- Modal: View Full SKILL.md Detail -->
+<div id="skillDetailModal" class="fixed inset-0 bg-black/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-[#0c1527] border border-cyan-500/40 rounded-3xl max-w-3xl w-full p-6 shadow-2xl relative flex flex-col max-h-[85vh]">
+        <button onclick="closeSkillDetailModal()" class="absolute top-5 right-5 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+        <div class="flex items-center space-x-3 mb-3 shrink-0">
+            <i class="fa-solid fa-file-code text-cyan-400 text-xl"></i>
+            <div>
+                <h3 class="text-base font-bold text-white font-mono" id="skillDetailTitle">Skill Name</h3>
+                <span class="text-[10px] text-slate-400 font-mono">Standard agentskills.io format (Markdown)</span>
+            </div>
+        </div>
+        <div class="bg-[#070b14] p-4 rounded-2xl border border-[#162540] overflow-y-auto grow">
+            <pre class="text-xs text-slate-300 font-mono whitespace-pre-wrap" id="skillDetailContent"></pre>
+        </div>
+    </div>
+
+</div>
+
+<script>
+    async function refreshHuntingData() {
+        await Promise.all([loadIocs(), loadWhitelists(), loadAllPlaybooks()]);
+    }
+
+    async function loadIocs() {
+        try {
+            const data = await safeFetchJson('/api/v1/hunting/indicators');
+            const tbody = document.getElementById('iocsTableBody');
+            document.getElementById('iocTotalBadge').textContent = `${data.length} IOCs`;
+
+            if (!data || data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-4 text-center text-slate-500">Belum ada indikator ancaman.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = data.map(item => `
+                <tr class="hover:bg-[#0c1527] transition">
+                    <td class="p-2.5">
+                        <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px] uppercase">${item.indicator_type}</span>
+                    </td>
+                    <td class="p-2.5 font-bold text-white">${item.value}</td>
+                    <td class="p-2.5 text-slate-300">${item.adversary_name}</td>
+                    <td class="p-2.5">
+                        <span class="px-1.5 py-0.5 rounded text-[10px] ${item.threat_level === 'critical' ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-amber-950 text-amber-300 border border-amber-800'}">
+                            ${item.threat_level.toUpperCase()}
+                        </span>
+                    </td>
+                    <td class="p-2.5 text-emerald-400 font-semibold">● Blocked</td>
+                </tr>
+            `).join('');
+        } catch (e) {
+            console.error("Error loading IOCs:", e);
+        }
+    }
+
+    async function loadWhitelists() {
+        try {
+            const data = await safeFetchJson('/api/v1/crowdsec/whitelists');
+            const container = document.getElementById('whitelistsContainer');
+            if (!container) return;
+
+            if (!data || data.length === 0) {
+                container.innerHTML = `<div class="p-4 text-center text-xs text-slate-500 font-mono">Tidak ada whitelist aktif.</div>`;
+                return;
+            }
+
+            container.innerHTML = data.map(item => `
+                <div class="p-3 rounded-xl bg-[#070b14] border border-[#162540] flex items-center justify-between">
+                    <div>
+                        <div class="font-bold text-white text-xs font-mono">${item.ip_or_cidr}</div>
+                        <div class="text-[10px] text-slate-400">${item.description || 'Whitelist'}</div>
+                    </div>
+                    <button onclick="deleteWhitelistItem(${item.id})" class="text-slate-500 hover:text-rose-400 p-1" title="Hapus Whitelist">
+                        <i class="fa-solid fa-trash-can text-xs"></i>
+                    </button>
+                </div>
+            `).join('');
+        } catch (e) {
+            console.error("Error loading whitelists:", e);
+        }
+    }
+
+    // --- Falcon Threat Hunt Execution & Results Display ---
+
+    let currentHuntFilter = 'all';
+    window._latestHuntResults = [];
+
+    function scrollToHuntResults() {
+        const resultSection = document.getElementById('huntResultSection');
+        if (resultSection) {
+            resultSection.classList.remove('hidden');
+            resultSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            // Flash highlight border
+            resultSection.classList.add('ring-4', 'ring-cyan-400');
+            setTimeout(() => {
+                resultSection.classList.remove('ring-4', 'ring-cyan-400');
+            }, 1200);
+        }
+    }
+
+    function closeHuntResultSection() {
+        const resultSection = document.getElementById('huntResultSection');
+        if (resultSection) resultSection.classList.add('hidden');
+    }
+
+    function filterHuntTable(filterType) {
+        currentHuntFilter = filterType;
+        const btnAll = document.getElementById('btnFilterAll');
+        const btnSuspicious = document.getElementById('btnFilterSuspicious');
+        const btnClean = document.getElementById('btnFilterClean');
+
+        if (btnAll && btnSuspicious && btnClean) {
+            btnAll.className = filterType === 'all' ? "px-3 py-1 rounded-lg bg-cyan-950 text-cyan-300 border border-cyan-700 text-[11px] font-semibold" : "px-3 py-1 rounded-lg bg-[#070b14] hover:bg-[#0c1527] text-slate-300 border border-[#162540] text-[11px]";
+            btnSuspicious.className = filterType === 'suspicious' ? "px-3 py-1 rounded-lg bg-rose-950 text-rose-300 border border-rose-700 text-[11px] font-semibold" : "px-3 py-1 rounded-lg bg-[#070b14] hover:bg-[#0c1527] text-rose-300 border border-[#162540] text-[11px]";
+            btnClean.className = filterType === 'clean' ? "px-3 py-1 rounded-lg bg-emerald-950 text-emerald-300 border border-emerald-700 text-[11px] font-semibold" : "px-3 py-1 rounded-lg bg-[#070b14] hover:bg-[#0c1527] text-emerald-300 border border-[#162540] text-[11px]";
+        }
+
+        renderHuntTableRows();
+    }
+
+    function renderHuntTableRows() {
+        const tbody = document.getElementById('liveHuntTableBody');
+        if (!tbody) return;
+
+        let filtered = window._latestHuntResults || [];
+        if (currentHuntFilter === 'suspicious') {
+            filtered = filtered.filter(r => r.suspicious);
+        } else if (currentHuntFilter === 'clean') {
+            filtered = filtered.filter(r => !r.suspicious);
+        }
+
+        if (filtered.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-500 font-mono text-xs">Tidak ada host yang cocok dengan filter (${currentHuntFilter}).</td></tr>`;
+            return;
+        }
+
+        tbody.innerHTML = filtered.map(r => `
+            <tr class="hover:bg-[#0c1527] transition">
+                <td class="p-3 font-bold text-white">
+                    <div class="flex items-center gap-1.5">
+                        <i class="fa-solid fa-server text-[10px] text-slate-500"></i>
+                        <span>${r.hostname || 'Host'}</span>
+                    </div>
+                </td>
+                <td class="p-3 text-cyan-400 font-mono">${r.ip || '-'}</td>
+                <td class="p-3">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold ${r.suspicious ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'}">
+                        ${r.suspicious ? `⚠️ ${r.findings_count} Temuan` : '✓ Bersih'}
+                    </span>
+                </td>
+                <td class="p-3 text-slate-300 max-w-md truncate font-mono text-[11px]" title="${(r.snippet || r.output || '').replace(/"/g, '&quot;')}">
+                    ${r.snippet || r.output || 'Tidak ada ancaman.'}
+                </td>
+                <td class="p-3">
+                    ${r.suspicious ? `
+                        <button onclick="openInvestigateHostModal(${r.host_id}, '${(r.hostname || '').replace(/'/g, "\\'")}', '${r.ip}', ${r.findings_count})" class="px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-rose-600 to-red-600 hover:from-rose-500 hover:to-red-500 text-white text-[11px] font-semibold transition flex items-center gap-1.5 shadow-md shadow-rose-950/40">
+                            <i class="fa-solid fa-microscope text-[10px]"></i>
+                            <span>Investigasi AI</span>
+                        </button>
+                    ` : `
+                        <button onclick="openInvestigateHostModal(${r.host_id}, '${(r.hostname || '').replace(/'/g, "\\'")}', '${r.ip}', 0)" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[10px] font-mono transition flex items-center gap-1">
+                            <i class="fa-solid fa-terminal text-[9px] text-cyan-400"></i>
+                            <span>Log Host</span>
+                        </button>
+                    `}
+                </td>
+            </tr>
+        `).join('');
+    }
+
+    async function launchFalconHunt(huntType) {
+        const resultSection = document.getElementById('huntResultSection');
+        const titleEl = document.getElementById('liveHuntTitle');
+        const summaryEl = document.getElementById('liveHuntSummary');
+        const tbody = document.getElementById('liveHuntTableBody');
+        const badgeEl = document.getElementById('liveHuntBadge');
+        const jumpBtn = document.getElementById('btnViewHuntResults');
+        const jumpText = document.getElementById('btnViewHuntResultsText');
+        const startTime = Date.now();
+
+        try {
+            showToast(`Memulai Falcon Threat Hunt [${huntType}] di seluruh 18 host...`, "info");
+
+            // Show active hunting spinner in result section immediately
+            if (resultSection) {
+                resultSection.classList.remove('hidden');
+                if (titleEl) titleEl.textContent = `Falcon Threat Hunt: [${huntType}]`;
+                if (badgeEl) {
+                    badgeEl.textContent = 'RUNNING';
+                    badgeEl.className = 'px-2 py-0.5 rounded-full bg-amber-950 text-amber-300 border border-amber-800 text-[10px] font-mono font-bold animate-pulse';
+                }
+                if (summaryEl) summaryEl.innerHTML = `<span class="text-cyan-400 font-mono flex items-center gap-2"><i class="fa-solid fa-spinner fa-spin"></i> Menjalankan inspeksi SSH paralel di 18 host armada (estimasi ~10-25 detik)...</span>`;
+                if (tbody) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-400 font-mono"><i class="fa-solid fa-radar fa-spin text-2xl text-cyan-400 mb-2"></i><br>Eksekusi threat hunt paralel di seluruh 18 host armada UPGRIPNK...</td></tr>`;
+                }
+                scrollToHuntResults();
+            }
+
+            if (jumpBtn) jumpBtn.classList.remove('hidden');
+            if (jumpText) jumpText.textContent = `Hunting: ${huntType}...`;
+
+            const res = await safeFetchJson('/api/v1/hunting/execute', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ hunt_type: huntType })
+            });
+
+            if (res.status === 'error') {
+                throw new Error(res.message || "Gagal mengeksekusi threat hunt.");
+            }
+
+            const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
+            window._latestHuntResults = res.results || [];
+
+            // Update stats
+            const totalHosts = (res.results || []).length;
+            const threatHosts = (res.results || []).filter(r => r.suspicious).length;
+            const cleanHosts = totalHosts - threatHosts;
+
+            const statClean = document.getElementById('statCleanCount');
+            const statThreat = document.getElementById('statThreatCount');
+            const statDur = document.getElementById('huntDurationText');
+            if (statClean) statClean.textContent = cleanHosts;
+            if (statThreat) statThreat.textContent = threatHosts;
+            if (statDur) statDur.textContent = `${elapsedSec}s`;
+
+            if (badgeEl) {
+                if (threatHosts > 0) {
+                    badgeEl.textContent = `${threatHosts} THREATS FOUND`;
+                    badgeEl.className = 'px-2 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-800 text-[10px] font-mono font-bold';
+                } else {
+                    badgeEl.textContent = 'ALL CLEAN';
+                    badgeEl.className = 'px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono font-bold';
+                }
+            }
+
+            showToast(res.summary || `Threat Hunt selesai dalam ${elapsedSec}s.`, threatHosts > 0 ? "warning" : "success");
+
+            if (titleEl) titleEl.textContent = res.title || `Falcon Threat Hunt: ${huntType}`;
+            if (summaryEl) summaryEl.textContent = `${res.summary || 'Pemeriksaan selesai.'} (${totalHosts} host diperiksa dalam ${elapsedSec}s)`;
+
+            if (jumpText) jumpText.textContent = `Hasil Hunt (${threatHosts > 0 ? threatHosts + ' Temuan' : 'Bersih'})`;
+
+            // Render table rows
+            renderHuntTableRows();
+
+            // Scroll so user sees results clearly
+            scrollToHuntResults();
+
+            // Refresh saved hunting history archive
+            loadHuntingHistory();
+
+        } catch (e) {
+            console.error("Falcon Hunt error:", e);
+            let msg = e?.message || e;
+            if (typeof msg === 'object') {
+                try { msg = JSON.stringify(msg); } catch(_) { msg = String(msg); }
+            }
+            showToast("Gagal menjalankan hunt: " + msg, "error");
+            if (summaryEl) {
+                summaryEl.innerHTML = `<span class="text-rose-400 font-mono">Gagal: ${msg}</span>`;
+            }
+            if (badgeEl) {
+                badgeEl.textContent = 'ERROR';
+                badgeEl.className = 'px-2 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-800 text-[10px] font-mono font-bold';
+            }
+        }
+    }
+
+    function setHuntHypothesis(text) {
+        const inp = document.getElementById('nlHypothesisInput');
+        if (inp) {
+            inp.value = text;
+            inp.focus();
+        }
+    }
+
+    async function executeNLHunt(e) {
+        e.preventDefault();
+        const inp = document.getElementById('nlHypothesisInput');
+        const hypothesis = inp ? inp.value.trim() : '';
+        if (!hypothesis) return;
+
+        const btn = document.getElementById('btnRunNLHunt');
+        const oldHtml = btn ? btn.innerHTML : '';
+        if (btn) {
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-cyan-200"></i><span>Hunting...</span>';
+        }
+
+        const resultSection = document.getElementById('huntResultSection');
+        const titleEl = document.getElementById('liveHuntTitle');
+        const summaryEl = document.getElementById('liveHuntSummary');
+        const tbody = document.getElementById('liveHuntTableBody');
+        const badgeEl = document.getElementById('liveHuntBadge');
+        const jumpBtn = document.getElementById('btnViewHuntResults');
+        const jumpText = document.getElementById('btnViewHuntResultsText');
+        const startTime = Date.now();
+
+        try {
+            showToast(`AiSOC HuntAgent: Memulai perburuan "${hypothesis.substring(0, 40)}..."`, "info");
+
+            if (resultSection) {
+                resultSection.classList.remove('hidden');
+                if (titleEl) titleEl.textContent = `AiSOC Hunt: ${hypothesis}`;
+                if (badgeEl) {
+                    badgeEl.textContent = 'TRANSLATING & HUNTING';
+                    badgeEl.className = 'px-2 py-0.5 rounded-full bg-cyan-950 text-cyan-300 border border-cyan-800 text-[10px] font-mono font-bold animate-pulse';
+                }
+                if (summaryEl) summaryEl.innerHTML = `<span class="text-cyan-400 font-mono flex items-center gap-2"><i class="fa-solid fa-spinner fa-spin"></i> AiSOC HuntAgent mengeksekusi template audit aman secara paralel di seluruh 18 host...</span>`;
+                if (tbody) {
+                    tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-400 font-mono"><i class="fa-solid fa-wand-magic-sparkles fa-spin text-2xl text-cyan-400 mb-2"></i><br>AiSOC HuntAgent sedang mengaudit host UPGRIPNK...</td></tr>`;
+                }
+                scrollToHuntResults();
+            }
+
+            if (jumpBtn) jumpBtn.classList.remove('hidden');
+            if (jumpText) jumpText.textContent = `AiSOC NL Hunt...`;
+
+            const res = await safeFetchJson('/api/v1/hunting/nl-hunt', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ hypothesis: hypothesis })
+            });
+
+            if (res.status === 'error') {
+                throw new Error(res.message || "Gagal menjalankan perburuan hipotesis.");
+            }
+
+            const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
+            window._latestHuntResults = res.results || [];
+
+            const totalHosts = (res.results || []).length;
+            const threatHosts = (res.results || []).filter(r => r.suspicious).length;
+            const cleanHosts = totalHosts - threatHosts;
+
+            const statClean = document.getElementById('statCleanCount');
+            const statThreat = document.getElementById('statThreatCount');
+            const statDur = document.getElementById('huntDurationText');
+            if (statClean) statClean.textContent = cleanHosts;
+            if (statThreat) statThreat.textContent = threatHosts;
+            if (statDur) statDur.textContent = `${elapsedSec}s`;
+
+            if (badgeEl) {
+                if (threatHosts > 0) {
+                    badgeEl.textContent = `${threatHosts} TEMUAN KECURIGAAN`;
+                    badgeEl.className = 'px-2 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-800 text-[10px] font-mono font-bold';
+                } else {
+                    badgeEl.textContent = 'ALL HOSTS CLEAN';
+                    badgeEl.className = 'px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono font-bold';
+                }
+            }
+
+            const summaryText = `AiSOC HuntAgent: Kategori ${res.category || 'Discovery'} (${res.mitre_ttp || 'TTP'}). ${res.total_findings || 0} temuan terdeteksi di ${threatHosts} host dalam ${elapsedSec}s.`;
+            showToast(summaryText, threatHosts > 0 ? "warning" : "success");
+
+            if (titleEl) titleEl.textContent = `AiSOC Hunt: "${hypothesis}" [${res.mitre_ttp || 'TTP'}]`;
+            if (summaryEl) summaryEl.textContent = summaryText;
+            if (jumpText) jumpText.textContent = `Hasil AiSOC Hunt (${threatHosts > 0 ? threatHosts + ' Temuan' : 'Bersih'})`;
+
+            renderHuntTableRows();
+            scrollToHuntResults();
+            loadHuntingHistory();
+
+        } catch (e) {
+            console.error("NL Hunt error:", e);
+            let msg = e?.message || e;
+            if (typeof msg === 'object') {
+                try { msg = JSON.stringify(msg); } catch(_) { msg = String(msg); }
+            }
+            showToast("Gagal menjalankan perburuan AiSOC: " + msg, "error");
+            if (summaryEl) {
+                summaryEl.innerHTML = `<span class="text-rose-400 font-mono">Gagal: ${msg}</span>`;
+            }
+            if (badgeEl) {
+                badgeEl.textContent = 'ERROR';
+                badgeEl.className = 'px-2 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-800 text-[10px] font-mono font-bold';
+            }
+        } finally {
+            if (btn) {
+                btn.disabled = false;
+                btn.innerHTML = oldHtml;
+            }
+        }
+    }
+
+    function openAddIocModal() { document.getElementById('addIocModal').classList.remove('hidden'); }
+    function closeAddIocModal() { document.getElementById('addIocModal').classList.add('hidden'); }
+    function openAddWhitelistModal() { document.getElementById('addWhitelistModal').classList.remove('hidden'); }
+    function closeAddWhitelistModal() { document.getElementById('addWhitelistModal').classList.add('hidden'); }
+    function openAddPlaybookModal() { document.getElementById('addPlaybookModal').classList.remove('hidden'); }
+    function closeAddPlaybookModal() { document.getElementById('addPlaybookModal').classList.add('hidden'); }
+
+    async function submitAddPlaybook(e) {
+        e.preventDefault();
+        try {
+            const body = {
+                key: document.getElementById('pbKeyInput').value.trim(),
+                title: document.getElementById('pbTitleInput').value.trim(),
+                category: document.getElementById('pbCatInput').value,
+                mitre_ttp: document.getElementById('pbTtpInput').value.trim(),
+                bash_cmd: document.getElementById('pbCmdInput').value.trim(),
+                description: document.getElementById('pbDescInput').value.trim()
+            };
+
+            if (!body.key || !body.bash_cmd) {
+                showToast("Key playbook dan perintah bash wajib diisi.", "warning");
+                return;
+            }
+
+            const res = await safeFetchJson('/api/v1/hunting/custom-playbooks', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+
+            showToast(res.message || `Custom playbook '${body.title}' berhasil ditambahkan.`, "success");
+            closeAddPlaybookModal();
+            loadAllPlaybooks();
+        } catch (err) {
+            console.error("submitAddPlaybook error:", err);
+            let msg = err?.message || err;
+            if (typeof msg === 'object') {
+                try { msg = JSON.stringify(msg); } catch(_) { msg = String(msg); }
+            }
+            showToast("Gagal menambahkan playbook: " + msg, "error");
+        }
+    }
+
+    async function deleteCustomPlaybook(key) {
+        if (!confirm(`Hapus custom playbook '${key}'?`)) return;
+        try {
+            const res = await safeFetchJson(`/api/v1/hunting/custom-playbooks/${key}`, { method: 'DELETE' });
+            showToast(res.message, "success");
+            loadAllPlaybooks();
+        } catch(e) {
+            let msg = e?.message || e;
+            if (typeof msg === 'object') {
+                try { msg = JSON.stringify(msg); } catch(_) { msg = String(msg); }
+            }
+            showToast("Gagal menghapus playbook: " + msg, "error");
+        }
+    }
+
+    async function loadAllPlaybooks() {
+        try {
+            const res = await safeFetchJson('/api/v1/hunting/playbooks');
+            if (!res || !res.playbooks) return;
+            const customPlaybooks = res.playbooks.filter(p => p.is_custom);
+            const grid = document.getElementById('huntPlaybooksGrid');
+            if (!grid) return;
+
+            // Remove previous custom playbooks elements if any
+            document.querySelectorAll('.custom-playbook-card').forEach(el => el.remove());
+
+            customPlaybooks.forEach(pb => {
+                const card = document.createElement('div');
+                card.className = "aegis-card p-5 flex flex-col justify-between group hover:border-indigo-500/50 transition custom-playbook-card border-indigo-900/40";
+                card.innerHTML = `
+                    <div class="space-y-2">
+                        <div class="flex items-center justify-between">
+                            <span class="px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 text-[10px] font-mono">${pb.mitre_ttp}</span>
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-[10px] text-indigo-400 font-mono">Custom Hunt</span>
+                                <button onclick="deleteCustomPlaybook('${pb.key}')" class="text-slate-500 hover:text-rose-400 p-0.5" title="Hapus Playbook">
+                                    <i class="fa-solid fa-trash-can text-[10px]"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <h4 class="text-sm font-bold text-white group-hover:text-indigo-300 transition">${pb.title}</h4>
+                        <p class="text-xs text-slate-400">${pb.description || 'Custom multi-host security audit.'}</p>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-[#14223b] flex items-center justify-between">
+                        <span class="text-[11px] text-slate-400 font-mono">Kategori: <strong class="text-slate-200">${pb.category}</strong></span>
+                        <button onclick="launchFalconHunt('${pb.key}')" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs font-mono transition flex items-center space-x-1.5 shadow-md shadow-indigo-950/40">
+                            <i class="fa-solid fa-play text-[10px]"></i>
+                            <span>Execute Hunt</span>
+                        </button>
+                    </div>
+                `;
+                grid.appendChild(card);
+            });
+        } catch(e) {
+            console.error("Error loading custom playbooks:", e);
+        }
+    }
+
+    async function submitAddIoc(e) {
+        e.preventDefault();
+        try {
+            const body = {
+                indicator_type: document.getElementById('iocTypeSelect').value,
+                value: document.getElementById('iocValueInput').value.trim(),
+                adversary_name: document.getElementById('iocAdversaryInput').value.trim(),
+                threat_level: document.getElementById('iocLevelSelect').value,
+                description: document.getElementById('iocDescInput').value.trim()
+            };
+            const res = await safeFetchJson('/api/v1/hunting/indicators', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            showToast(res.message || "IOC berhasil ditambahkan.", "success");
+            closeAddIocModal();
+            loadIocs();
+        } catch (err) {
+            let msg = err?.message || err;
+            if (typeof msg === 'object') {
+                try { msg = JSON.stringify(msg); } catch(_) { msg = String(msg); }
+            }
+            showToast("Gagal menambahkan IOC: " + msg, "error");
+        }
+    }
+
+    async function submitAddWhitelist(e) {
+        e.preventDefault();
+        try {
+            const body = {
+                ip_or_cidr: document.getElementById('wlIpInput').value.trim(),
+                description: document.getElementById('wlDescInput').value.trim()
+            };
+            const res = await safeFetchJson('/api/v1/crowdsec/whitelists', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body)
+            });
+            showToast(res.message || "Whitelist berhasil ditambahkan.", "success");
+            closeAddWhitelistModal();
+            loadWhitelists();
+        } catch (err) {
+            let msg = err?.message || err;
+            if (typeof msg === 'object') {
+                try { msg = JSON.stringify(msg); } catch(_) { msg = String(msg); }
+            }
+            showToast("Gagal menambahkan whitelist: " + msg, "error");
+        }
+    }
+
+    async function deleteWhitelistItem(id) {
+        if (!confirm("Hapus aturan whitelist ini?")) return;
+        try {
+            const res = await safeFetchJson(`/api/v1/crowdsec/whitelists/${id}`, { method: 'DELETE' });
+            showToast(res.message, "success");
+            loadWhitelists();
+        } catch (err) {
+            showToast("Gagal menghapus whitelist: " + err.message, "error");
+        }
+    }
+
+    // --- Anthropic Cybersecurity Skills Library (818 Skills) ---
+
+    function openSkillsCatalogModal() {
+        document.getElementById('skillsCatalogModal').classList.remove('hidden');
+        searchSkillsLibrary('');
+    }
+    function closeSkillsCatalogModal() { document.getElementById('skillsCatalogModal').classList.add('hidden'); }
+    function closeSkillDetailModal() { document.getElementById('skillDetailModal').classList.add('hidden'); }
+
+    let skillsSearchTimeout = null;
+    function debounceSkillsSearch(val) {
+        clearTimeout(skillsSearchTimeout);
+        skillsSearchTimeout = setTimeout(() => searchSkillsLibrary(val), 280);
+    }
+
+    async function searchSkillsLibrary(query) {
+        const container = document.getElementById('skillsGridResults');
+        if (!container) return;
+        container.innerHTML = `<div class="p-8 text-center text-slate-500 text-xs font-mono"><i class="fa-solid fa-spinner fa-spin mr-2"></i>Mencari di 818 skill siber...</div>`;
+        try {
+            const res = await fetch(`/api/v1/hunting/skills/search?q=${encodeURIComponent(query)}&limit=20`);
+            const data = await res.json();
+            if (!data.results || data.results.length === 0) {
+                container.innerHTML = `<div class="p-8 text-center text-slate-500 text-xs font-mono">Tidak ada skill yang cocok dengan kata kunci "${query}".</div>`;
+                return;
+            }
+
+            // Store skills data for safe event handling (avoids inline onclick escaping issues)
+            window._skillsCatalogData = {};
+            data.results.forEach(s => { window._skillsCatalogData[s.name] = s; });
+
+            container.innerHTML = data.results.map(s => {
+                const safeTitle = (s.title || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const safeDesc = (s.description || 'Proactive security hunt procedure.').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                const safeName = (s.name || '').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return `
+                <div class="p-4 rounded-2xl bg-[#070b14] border border-[#162540] hover:border-purple-500/50 transition flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="space-y-1 min-w-0 grow">
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-bold text-white text-xs tracking-wide">${safeTitle}</span>
+                            ${(s.mitre_ttps || []).map(t => `<span class="px-1.5 py-0.2 rounded bg-purple-950 text-purple-300 border border-purple-800 text-[9px] font-mono">${t}</span>`).join('')}
+                        </div>
+                        <p class="text-[11px] text-slate-400 line-clamp-2">${safeDesc}</p>
+                        <div class="text-[10px] text-slate-500 font-mono">${safeName}</div>
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button data-skill-view="${s.name}" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-mono transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-eye text-cyan-400"></i>
+                            <span>Panduan</span>
+                        </button>
+                        <button data-skill-adopt="${s.name}" class="px-3 py-1.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-semibold text-xs font-mono transition shadow flex items-center gap-1.5">
+                            <i class="fa-solid fa-download"></i>
+                            <span>Adopsi</span>
+                        </button>
+                    </div>
+                </div>
+            `}).join('');
+
+            // Bind event listeners safely (no inline onclick string escaping needed)
+            container.querySelectorAll('[data-skill-view]').forEach(btn => {
+                btn.addEventListener('click', () => viewSkillMarkdown(btn.dataset.skillView));
+            });
+            container.querySelectorAll('[data-skill-adopt]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const sk = window._skillsCatalogData[btn.dataset.skillAdopt];
+                    if (sk) adoptSkillToPlaybook(sk.name, sk.title, (sk.mitre_ttps || [])[0] || 'T1059', sk.description || '');
+                });
+            });
+        } catch(e) {
+            container.innerHTML = `<div class="p-8 text-center text-rose-400 text-xs">Error memuat library: ${e.message}</div>`;
+        }
+    }
+
+    async function viewSkillMarkdown(skillName) {
+        try {
+            const res = await fetch(`/api/v1/hunting/skills/${skillName}`);
+            const data = await res.json();
+            if (data.status === 'success') {
+                document.getElementById('skillDetailTitle').textContent = data.skill_name;
+                document.getElementById('skillDetailContent').textContent = data.content;
+                document.getElementById('skillDetailModal').classList.remove('hidden');
+            }
+        } catch(e) {
+            showToast("Gagal memuat detail skill: " + e.message, "error");
+        }
+    }
+
+    function adoptSkillToPlaybook(name, title, ttp, desc) {
+        try {
+            closeSkillsCatalogModal();
+            openAddPlaybookModal();
+
+            // Sanitize inputs cleanly
+            const cleanKey = (name || '').toLowerCase().replace(/-/g, '_').replace(/[^a-z0-9_]/g, '').slice(0, 32);
+            const cleanTitle = (title || 'Custom Hunt').trim();
+            const cleanTtp = (ttp || 'T1059').trim();
+            const cleanDesc = (desc || '').replace(/[\r\n]+/g, ' ').replace(/["']/g, '').trim().slice(0, 180);
+
+            document.getElementById('pbKeyInput').value = cleanKey;
+            document.getElementById('pbTitleInput').value = cleanTitle;
+            document.getElementById('pbTtpInput').value = cleanTtp;
+            document.getElementById('pbDescInput').value = cleanDesc;
+
+            // Generate tailored, actionable audit bash script based on skill topic
+            const lowerTitle = cleanTitle.toLowerCase();
+            let bashAuditScript = "";
+
+            if (lowerTitle.includes("web") || lowerTitle.includes("triage") || lowerTitle.includes("php") || lowerTitle.includes("backdoor") || lowerTitle.includes("webshell") || lowerTitle.includes("vulnerability")) {
+                bashAuditScript = `# Audit Web Application & Vulnerability Triage
+echo "=== [1] PEMERIKSAAN FILE SENSITIF (.env, .sql, .git, .bak) ===";
+find /var/www -maxdepth 3 \\( -name ".env*" -o -name "*.sql" -o -name "*.bak" -o -name "web.config" -o -name "*.conf" \\) 2>/dev/null | head -n 15 || true;
+
+echo "=== [2] PEMERIKSAAN SCRIPT PHP DI FOLDER UPLOAD & ASSETS ===";
+find /var/www -type f -name "*.php" -path "*/upload*/*" 2>/dev/null | head -n 15 || true;
+
+echo "=== [3] FUNGSI BERBAHAYA DI FILE PHP YANG BARU DIUBAH (14 HARI) ===";
+timeout 8s find /var/www -type f -mtime -14 -name "*.php" -exec grep -lE "(eval\\(|base64_decode\\(|passthru\\(|shell_exec\\()" {} + 2>/dev/null | head -n 10 || true;`;
+            } else if (lowerTitle.includes("credential") || lowerTitle.includes("password") || lowerTitle.includes("token") || lowerTitle.includes("secret") || lowerTitle.includes("shadow") || lowerTitle.includes("dpapi")) {
+                bashAuditScript = `# Audit Kredensial, Private Keys & Secret Terbuka
+echo "=== [1] PRIVATE KEYS TANPA PROTEKSI ===";
+find /root /home -name "*.pem" -o -name "id_rsa" 2>/dev/null | head -n 10 || true;
+
+echo "=== [2] HARDCODED DATABASE / API KEYS DALAM KODE ===";
+timeout 8s grep -rnE "(DB_PASSWORD|APP_KEY|AWS_SECRET|JWT_SECRET)" /var/www 2>/dev/null | head -n 10 || true;`;
+            } else if (lowerTitle.includes("privilege") || lowerTitle.includes("suid") || lowerTitle.includes("sudo") || lowerTitle.includes("root")) {
+                bashAuditScript = `# Audit SUID Mencurigakan & Akses Root
+echo "=== [1] FILE SUID DI DIREKTORI PUBLIK ===";
+find /tmp /var/tmp /dev/shm /home -perm -4000 -type f 2>/dev/null | head -n 15 || true;
+
+echo "=== [2] ATURAN NOPASSWD SUDOERS ===";
+grep -rn "NOPASSWD" /etc/sudoers /etc/sudoers.d/ 2>/dev/null || true;`;
+            } else if (lowerTitle.includes("network") || lowerTitle.includes("beacon") || lowerTitle.includes("socket") || lowerTitle.includes("c2") || lowerTitle.includes("traffic") || lowerTitle.includes("port")) {
+                bashAuditScript = `# Audit Koneksi Outbound Mencurigakan & Reverse Shell
+echo "=== [1] KONEKSI AKTIF KE IP PUBLIK EKSTERNAL ===";
+ss -tunap 2>/dev/null | grep 'ESTAB' | grep -vE '(127.0.0.1|172.1.)' | head -n 20 || true;
+
+echo "=== [2] PROSES INTERAKTIF BASH / NC / PYTHON ===";
+ps aux | grep -iE "(nc |ncat |bash -i|python.*socket)" | grep -v grep | head -n 10 || true;`;
+            } else {
+                bashAuditScript = `# Audit Keamanan Multi-Host untuk ${cleanTitle}
+echo "=== [1] PROSES ANOMALI & KRIPTO MINER ===";
+ps aux | grep -iE "(crypto|miner|ncat|reverse|bash -i)" | grep -v grep | head -n 15 || true;
+
+echo "=== [2] CRON JOBS AKTIF DI HOST ===";
+cat /etc/crontab /etc/cron.d/* 2>/dev/null | grep -v '^#' | grep -v '^$' | head -n 15 || true;`;
+            }
+
+            document.getElementById('pbCmdInput').value = bashAuditScript;
+
+            showToast(`Skill '${cleanTitle}' berhasil dimuat ke Playbook Builder. Sesuaikan perintah bash dan klik Simpan.`, "info");
+        } catch (err) {
+            console.error("adoptSkillToPlaybook error:", err);
+            showToast("Gagal memuat skill ke Playbook: " + (err.message || err), "error");
+        }
+    }
+
+    // --- Saved Threat Hunts & Forensics Archive ---
+
+    async function loadHuntingHistory() {
+        const tbody = document.getElementById('huntingHistoryTableBody');
+        const badge = document.getElementById('savedHuntsBadge');
+        if (!tbody) return;
+
+        try {
+            const data = await safeFetchJson('/api/v1/hunting/history?limit=30');
+            if (badge) badge.textContent = `${data ? data.length : 0} Hunts`;
+
+            if (!data || data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-500 font-mono">Belum ada riwayat perburuan tersimpan di database.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = data.map(h => {
+                const hasThreats = (h.findings_count || 0) > 0;
+                return `
+                    <tr class="hover:bg-[#0c1527] transition">
+                        <td class="p-3 text-slate-400 font-mono text-[11px] whitespace-nowrap">${h.started_at || '-'}</td>
+                        <td class="p-3 font-bold text-white">
+                            <div class="flex items-center gap-2">
+                                <span class="text-cyan-400 font-mono text-[11px]">#${h.id}</span>
+                                <span>${h.title}</span>
+                            </div>
+                        </td>
+                        <td class="p-3 text-slate-300 font-mono text-[11px] whitespace-nowrap">${h.scope || '18 Hosts'}</td>
+                        <td class="p-3 whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-bold ${hasThreats ? 'bg-rose-950 text-rose-300 border border-rose-800' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'}">
+                                ${hasThreats ? `⚠️ ${h.findings_count} Temuan` : '✓ Bersih'}
+                            </span>
+                        </td>
+                        <td class="p-3 whitespace-nowrap">
+                            <span class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold ${h.status === 'completed' ? 'text-emerald-400 bg-emerald-950/60 border border-emerald-800' : 'text-amber-400 bg-amber-950/60 border border-amber-800'}">
+                                ${h.status ? h.status.toUpperCase() : 'COMPLETED'}
+                            </span>
+                        </td>
+                        <td class="p-3 text-right whitespace-nowrap">
+                            <div class="flex items-center justify-end gap-1.5">
+                                <button onclick="loadSavedHuntDetail(${h.id})" class="px-2.5 py-1.5 rounded-lg bg-indigo-600/90 hover:bg-indigo-500 text-white font-mono text-[11px] font-semibold transition flex items-center gap-1 shadow-sm" title="Muat telemetri dan temuan hunt ini">
+                                    <i class="fa-solid fa-microscope text-[10px]"></i>
+                                    <span>Buka Hasil & Forensik</span>
+                                </button>
+                                <button onclick="deleteHuntHistory(${h.id})" class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-950 hover:text-rose-400 text-slate-500 transition" title="Hapus arsip hunt">
+                                    <i class="fa-solid fa-trash-can text-xs"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        } catch (e) {
+            console.error("Error loading hunt history:", e);
+            tbody.innerHTML = `<tr><td colspan="6" class="p-4 text-center text-rose-400 font-mono text-xs">Gagal memuat arsip riwayat: ${e.message}</td></tr>`;
+        }
+    }
+
+    async function loadSavedHuntDetail(huntId) {
+        try {
+            showToast(`Memuat arsip perburuan #${huntId} dari database...`, "info");
+            const res = await safeFetchJson(`/api/v1/hunting/history/${huntId}`);
+
+            const resultSection = document.getElementById('huntResultSection');
+            const titleEl = document.getElementById('liveHuntTitle');
+            const summaryEl = document.getElementById('liveHuntSummary');
+            const badgeEl = document.getElementById('liveHuntBadge');
+            const jumpBtn = document.getElementById('btnViewHuntResults');
+            const jumpText = document.getElementById('btnViewHuntResultsText');
+
+            window._latestHuntResults = res.results || [];
+
+            const totalHosts = (res.results || []).length;
+            const threatHosts = (res.results || []).filter(r => r.suspicious).length;
+            const cleanHosts = totalHosts - threatHosts;
+
+            const statClean = document.getElementById('statCleanCount');
+            const statThreat = document.getElementById('statThreatCount');
+            const statDur = document.getElementById('huntDurationText');
+            if (statClean) statClean.textContent = cleanHosts;
+            if (statThreat) statThreat.textContent = threatHosts;
+            if (statDur) statDur.textContent = res.completed_at ? res.completed_at.slice(11) : 'Arsip';
+
+            if (resultSection) resultSection.classList.remove('hidden');
+            if (titleEl) titleEl.textContent = `${res.title} (Arsip #${res.hunt_id})`;
+            if (summaryEl) summaryEl.textContent = `${res.summary || 'Arsip tersimpan.'} (Waktu: ${res.started_at})`;
+
+            if (badgeEl) {
+                if (threatHosts > 0) {
+                    badgeEl.textContent = `${threatHosts} THREATS SAVED`;
+                    badgeEl.className = 'px-2 py-0.5 rounded-full bg-rose-950 text-rose-300 border border-rose-800 text-[10px] font-mono font-bold';
+                } else {
+                    badgeEl.textContent = 'ALL CLEAN';
+                    badgeEl.className = 'px-2 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-mono font-bold';
+                }
+            }
+
+            if (jumpBtn) jumpBtn.classList.remove('hidden');
+            if (jumpText) jumpText.textContent = `Arsip #${huntId} (${threatHosts > 0 ? threatHosts + ' Temuan' : 'Bersih'})`;
+
+            renderHuntTableRows();
+            scrollToHuntResults();
+
+            showToast(`Arsip #${huntId} (${res.title}) berhasil dimuat ke tabel telemetri.`, "success");
+        } catch (e) {
+            console.error("loadSavedHuntDetail error:", e);
+            showToast("Gagal memuat detail arsip hunt: " + (e.message || e), "error");
+        }
+    }
+
+    async function deleteHuntHistory(huntId) {
+        if (!confirm(`Hapus arsip hasil perburuan #${huntId} dari database?`)) return;
+        try {
+            const res = await safeFetchJson(`/api/v1/hunting/history/${huntId}`, { method: 'DELETE' });
+            showToast(res.message || `Arsip hunt #${huntId} berhasil dihapus.`, "success");
+            loadHuntingHistory();
+        } catch (e) {
+            showToast("Gagal menghapus arsip: " + (e.message || e), "error");
+        }
+    }
+
+    // --- Host Forensic & AI Investigation Modal ---
+
+    window._activeInvData = null;
+
+    function openInvestigateHostModal(hostId, hostname, ip, findingsCount) {
+        const item = (window._latestHuntResults || []).find(r => r.host_id === hostId || r.ip === ip);
+        const titleEl = document.getElementById('invHostTitle');
+        const badgeEl = document.getElementById('invHostBadge');
+        const subEl = document.getElementById('invHostSubtitle');
+        const snippetEl = document.getElementById('invSnippetBox');
+        const outputEl = document.getElementById('invFullOutputBox');
+        const aiBtn = document.getElementById('invAiConsoleBtn');
+        const aiExplainBox = document.getElementById('invAiExplainCard');
+
+        const snippet = item?.snippet || item?.output || "Tidak ada snippet temuan khusus.";
+        const fullOutput = item?.output || "(Tidak ada output SSH)";
+        const huntTitle = document.getElementById('liveHuntTitle')?.textContent || "Falcon Threat Hunt";
+
+        window._activeInvData = {
+            hostId: hostId,
+            hostname: hostname,
+            ip: ip,
+            findingsCount: findingsCount,
+            snippet: snippet,
+            fullOutput: fullOutput,
+            huntTitle: huntTitle
+        };
+
+        if (titleEl) titleEl.textContent = `Investigasi Host: ${hostname || 'Host #' + hostId}`;
+        if (subEl) subEl.textContent = `IP: ${ip} | Cluster Linux Node UPGRIPNK`;
+
+        // Check if output is just a benign timestamp or banner echo
+        const isBenignTimeEcho = (snippet.toLowerCase().includes("waktu:") || snippet.toLowerCase().includes("date:")) && !snippet.toLowerCase().includes("eval(") && !snippet.toLowerCase().includes("base64");
+
+        if (badgeEl) {
+            if (isBenignTimeEcho) {
+                badgeEl.textContent = `ℹ️ Informasi Waktu (Bukan Serangan)`;
+                badgeEl.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-950 text-cyan-300 border border-cyan-800 font-bold';
+            } else if (findingsCount > 0) {
+                badgeEl.textContent = `⚠️ ${findingsCount} Indikator Ancaman`;
+                badgeEl.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-rose-950 text-rose-300 border border-rose-800 font-bold';
+            } else {
+                badgeEl.textContent = `✓ Bersih (Normal)`;
+                badgeEl.className = 'px-2 py-0.5 rounded text-[10px] font-mono bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold';
+            }
+        }
+
+        if (snippetEl) {
+            if (isBenignTimeEcho) {
+                snippetEl.innerHTML = `<span class="text-cyan-300 font-semibold">[PEMBERITAHUAN FORENSIK]</span> Output ini merupakan baris timestamp tanggal dari template audit awal, <strong class="text-emerald-300">bukan exploit/kerentanan aktif</strong>.<br><br><code class="text-slate-300">${snippet}</code>`;
+            } else {
+                snippetEl.textContent = snippet;
+            }
+        }
+        if (outputEl) outputEl.textContent = fullOutput;
+
+        // Reset AI Explanation Box
+        if (aiExplainBox) {
+            aiExplainBox.classList.add('hidden');
+            aiExplainBox.innerHTML = '';
+        }
+
+        if (aiBtn) {
+            const safeSnippet = (snippet || '').replace(/[\r\n\t]+/g, ' ').trim().slice(0, 300);
+            const promptText = `Investigasi temuan Falcon Threat Hunt [${huntTitle}] pada host ${hostname || 'Host #' + hostId} (${ip}). Temuan terdeteksi: "${safeSnippet}". Mohon analisis apakah ini eksploitasi aktif, evaluasi risiko keamanan, dan berikan langkah remediasi root via SSH.`;
+            aiBtn.href = `/ai-investigator?host_id=${hostId}&hunt_title=${encodeURIComponent(huntTitle)}&prompt=${encodeURIComponent(promptText)}&analyze=1`;
+        }
+
+        const modal = document.getElementById('huntInvestigateModal');
+        if (modal) modal.classList.remove('hidden');
+    }
+
+    async function runQuickAiTriage() {
+        if (!window._activeInvData) return;
+        const box = document.getElementById('invAiExplainCard');
+        const btn = document.getElementById('btnRunAiTriage');
+        if (!box) return;
+
+        box.classList.remove('hidden');
+        box.innerHTML = `<div class="p-3 text-cyan-400 font-mono text-xs flex items-center gap-2"><i class="fa-solid fa-spinner fa-spin"></i> Aegis SOC AI sedang membedah output telemetri host...</div>`;
+        if (btn) btn.disabled = true;
+
+        try {
+            const res = await safeFetchJson('/api/v1/hunting/ai-explain-finding', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    hostname: window._activeInvData.hostname,
+                    ip: window._activeInvData.ip,
+                    hunt_title: window._activeInvData.huntTitle,
+                    snippet: window._activeInvData.snippet,
+                    full_output: window._activeInvData.fullOutput,
+                    host_id: window._activeInvData.hostId
+                })
+            });
+
+            const formattedHtml = (res.explanation || '')
+                .replace(/^### (.*$)/gim, '<h4 class="font-bold text-white text-xs mb-1">$1</h4>')
+                .replace(/\*\*(.*?)\*\*/gim, '<strong class="text-slate-100 font-bold">$1</strong>')
+                .replace(/`([^`]+)`/gim, '<code class="px-1 py-0.5 rounded bg-black/60 text-cyan-300 font-mono text-[10px]">$1</code>')
+                .replace(/\n/gim, '<br>');
+
+            box.innerHTML = `
+                <div class="p-3 rounded-xl bg-gradient-to-r from-[#0c192f] to-[#0f2343] border border-cyan-500/40 text-xs text-slate-200 space-y-1.5 font-sans leading-relaxed">
+                    ${formattedHtml}
+                </div>
+            `;
+        } catch (e) {
+            box.innerHTML = `<div class="p-3 rounded-xl bg-rose-950/60 border border-rose-800 text-rose-300 text-xs">Gagal membedah temuan: ${e.message}</div>`;
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    }
+
+    function closeInvestigateModal() {
+        const modal = document.getElementById('huntInvestigateModal');
+        if (modal) modal.classList.add('hidden');
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+        refreshHuntingData();
+        loadAllPlaybooks();
+        loadHuntingHistory();
+    });
+</script>
+
+<!-- Modal: Host Forensic & AI Investigation -->
+<div id="huntInvestigateModal" class="fixed inset-0 bg-black/80 backdrop-blur-md z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-[#0c1527] border border-cyan-500/40 rounded-3xl max-w-2xl w-full p-6 shadow-2xl relative space-y-4 max-h-[90vh] flex flex-col">
+        <button onclick="closeInvestigateModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+            <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+        
+        <div class="flex items-center space-x-3 border-b border-[#14223b] pb-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-rose-950 to-red-950 text-rose-400 border border-rose-800 flex items-center justify-center">
+                <i class="fa-solid fa-microscope text-lg"></i>
+            </div>
+            <div>
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <span id="invHostTitle">Host Forensics & Telemetry</span>
+                    <span id="invHostBadge" class="px-2 py-0.5 rounded text-[10px] font-mono bg-rose-950 text-rose-300 border border-rose-800 font-bold">⚠️ Temuan</span>
+                </h3>
+                <p class="text-xs text-slate-400" id="invHostSubtitle">IP: - | Cluster UPGRIPNK</p>
+            </div>
+        </div>
+
+        <div class="space-y-3 flex-1 overflow-y-auto pr-1">
+            <!-- AI Explanation Box (Triggered on demand) -->
+            <div id="invAiExplainCard" class="hidden"></div>
+
+            <div>
+                <div class="flex items-center justify-between mb-1">
+                    <label class="block text-xs font-semibold text-slate-300 font-mono">Ringkasan Snippet Temuan:</label>
+                    <button type="button" id="btnRunAiTriage" onclick="runQuickAiTriage()" class="px-2.5 py-1 rounded-lg bg-cyan-950 hover:bg-cyan-900 text-cyan-300 border border-cyan-700 text-[10px] font-mono font-semibold transition flex items-center gap-1 shadow-sm">
+                        <i class="fa-solid fa-brain text-cyan-400"></i>
+                        <span>Tanya Analisis AI Bedah Temuan</span>
+                    </button>
+                </div>
+                <div id="invSnippetBox" class="p-3 rounded-xl bg-[#070b14] border border-[#162540] text-rose-300 text-xs font-mono whitespace-pre-wrap max-h-36 overflow-y-auto"></div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1 font-mono">Output Mentah SSH Host:</label>
+                <pre id="invFullOutputBox" class="p-3 rounded-xl bg-[#070b14] border border-[#162540] text-slate-300 text-[11px] font-mono whitespace-pre-wrap max-h-48 overflow-y-auto"></pre>
+            </div>
+        </div>
+
+        <div class="pt-3 border-t border-[#14223b] flex items-center justify-between gap-2">
+            <span class="text-[11px] text-slate-400 font-mono">Aegis SOC Forensic Engine</span>
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="closeInvestigateModal()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl text-xs font-medium font-mono">Tutup</button>
+                <a id="invAiConsoleBtn" href="#" target="_blank" class="px-4 py-2 bg-gradient-to-r from-amber-600 to-rose-600 hover:from-amber-500 hover:to-rose-500 text-white rounded-xl text-xs font-bold font-mono shadow-md flex items-center gap-1.5">
+                    <i class="fa-solid fa-terminal"></i>
+                    <span>Buka di AI Investigator Console</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

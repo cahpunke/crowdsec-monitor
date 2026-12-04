@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  crowdsec-noc-dashboard:
+    build:
+      context: ./server
+      dockerfile: Dockerfile
+    container_name: crowdsec-central-noc
+    restart: always
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./server/data:/app/data
+    environment:
+      - APP_NAME=CrowdSec Central NOC
+      - ENROLLMENT_TOKEN=crowdsec-noc-enroll-key-2026
+      - TELEGRAM_BOT_TOKEN=
+      - TELEGRAM_CHAT_ID=
